@@ -141,7 +141,15 @@ def select_source(
         return CredentialSource("config", path=path, warnings=tuple(_file_warnings(path)))
     if profile is not None:
         path = profile_path(profile, platform, home=home)
-        if not path.is_file():
+        try:
+            # Path.is_file hides or raises a permission error, by Python version.
+            found = stat.S_ISREG(os.stat(path).st_mode)
+        except (FileNotFoundError, NotADirectoryError):
+            found = False
+        except (OSError, ValueError):
+            # e.g., the user may not search the profile folder.
+            raise InvalidSnapshotError(f"Profile could not be read: {path}") from None
+        if not found:
             raise CredentialSourceError("profile_not_found", f"Profile not found: {path}")
         # The file exists, so the source is known before its content is checked.
         # A failed check carries it, so the caller can still report the warning

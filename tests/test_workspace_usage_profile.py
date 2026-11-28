@@ -76,8 +76,9 @@ def test_quiet_hides_the_source_line_and_keeps_the_warning(tmp_path, home, acqui
     assert main([*command(tmp_path), "--profile", "prod", "--quiet"]) == 0
     err = capsys.readouterr().err
     assert "credential source" not in err
-    assert err.count("can be read by the group or by other users") == 1
-    assert f"sdr-visualizer: warning: credential file {path} can be read" in err
+    if os.name != "nt":  # Mode bits do not describe access on Windows.
+        assert err.count("can be read by the group or by other users") == 1
+        assert f"sdr-visualizer: warning: credential file {path} can be read" in err
 
 
 @pytest.mark.skipif(os.name == "nt", reason="mode bits do not describe access on Windows")
@@ -268,7 +269,8 @@ def test_library_rejects_a_profile_and_a_config_file_together(tmp_path):
 def test_mode_checks_are_skipped_where_they_mean_nothing(tmp_path, monkeypatch):
     path = write_json(tmp_path / "config.json", PROFILE)
     path.chmod(0o644)
-    assert readable_by_others(path)
+    if os.name != "nt":
+        assert readable_by_others(path)
     assert not readable_by_others(tmp_path / "missing.json")
     monkeypatch.setattr(credential_source.os, "name", "nt")
     try:
@@ -346,3 +348,79 @@ def test_profile_is_passed_to_the_generator_child(monkeypatch, capsys, mode, too
     assert main([mode, "instance"]) == 3
     assert "--profile" not in commands[1]
     assert "credential source" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("platform", ["aa", "cja"])
+@pytest.mark.parametrize("option", ["--output", "--json", "--workspace-usage-output"])
+def test_an_output_cannot_replace_the_profile_file(
+    tmp_path, home, acquired, capsys, platform, option
+):
+    path = write_json(profile_file(home, platform), PROFILE)
+    before = path.read_bytes()
+    assert main([*command(tmp_path, platform), "--profile", "prod", option, str(path)]) == 3
+    assert acquired == []
+    assert path.read_bytes() == before
+    assert "aliases credential profile; choose distinct paths" in capsys.readouterr().err
+
+
+def test_an_output_cannot_replace_the_profile_file_the_generator_reads(home, monkeypatch, capsys):
+    snapshot = json.loads(
+        (Path(__file__).parent / "fixtures" / "cja_snapshot_clean.json").read_text("utf-8")
+    )
+    monkeypatch.setattr(
+        "sdr_visualizer.cli.main.shell_cja", lambda identifier, profile=None: (snapshot, "child")
+    )
+    path = write_json(profile_file(home), PROFILE)
+    before = path.read_bytes()
+    assert main(["--dataview", "instance", "--profile", "prod", "--output", str(path)]) == 3
+    assert path.read_bytes() == before
+    assert "HTML output aliases credential profile" in capsys.readouterr().err
+
+
+def test_profile_paths_are_not_protected_when_the_home_folder_is_unknown(monkeypatch):
+    from sdr_visualizer.cli import main as cli
+
+    def no_home():
+        raise RuntimeError("no home")
+
+    monkeypatch.setattr(Path, "home", no_home)
+    args = cli._build_parser().parse_args(["--dataview", "instance", "--profile", "prod"])
+    assert cli._protected_input_paths(args) == []
+
+
+@pytest.mark.skipif(
+    os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
+    reason="needs a folder that the user cannot search",
+)
+def test_profile_folder_that_cannot_be_searched_exits_3(tmp_path, home, acquired, capsys):
+    path = write_json(profile_file(home), PROFILE)
+    path.parent.chmod(0o000)
+    try:
+        with pytest.raises(InvalidSnapshotError, match="Profile could not be read") as raised:
+            select_source("cja", profile="prod", expected_org="org")
+        assert not isinstance(raised.value, CredentialSourceError)
+        assert main([*command(tmp_path), "--profile", "prod"]) == 3
+    finally:
+        path.parent.chmod(0o700)
+    assert acquired == []
+    # The output check meets the folder first and stops the run with exit 3 too.
+    assert "unexpected error" not in capsys.readouterr().err
+
+
+def test_credential_file_read_works_without_the_unix_only_open_flag(tmp_path, monkeypatch):
+    """Windows has no os.O_NONBLOCK and needs os.O_BINARY for a byte read."""
+    from sdr_visualizer.usage import auth
+
+    path = write_json(tmp_path / "config.json", PROFILE)
+    flags = []
+    real_open = os.open
+
+    def spy(target, flag, *args, **kwargs):
+        flags.append(flag)
+        return real_open(target, flag & ~0x10000000, *args, **kwargs)
+
+    monkeypatch.delattr(auth.os, "O_NONBLOCK", raising=False)
+    monkeypatch.setattr(auth.os, "O_BINARY", 0x10000000, raising=False)
+    monkeypatch.setattr(auth.os, "open", spy)
+    assert auth.read_source_file(path) == PROFILE
+    assert flags == [os.O_RDONLY | 0x10000000]

@@ -94,7 +94,9 @@ including corrupt, skipped, retained, and capped-out members. The check covers
 resolved paths, symlinks, symlinked parents, existing hard links, and new
 names in one directory that differ only in letter case or Unicode
 normalization (which a case-insensitive filesystem stores as one file); a
-collision is invalid input and leaves source bytes unchanged.
+collision is invalid input and leaves source bytes unchanged. With
+`--profile NAME`, the profile files `~/.aa/orgs/NAME/config.json` and
+`~/.cja/orgs/NAME/config.json` are protected in the same way.
 
 Offline is a transport property, not a confidentiality classification.
 Generated reports can contain implementation names, component names and

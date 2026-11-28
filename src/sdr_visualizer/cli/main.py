@@ -372,6 +372,17 @@ def _protected_input_paths(args: argparse.Namespace) -> list[tuple[str, Path]]:
             protected.append((role, path))
     if args.workspace_usage is not None:
         protected.append(("Workspace usage input", Path(args.workspace_usage)))
+    if args.profile is not None:
+        from sdr_visualizer.usage.credential_source import PROFILE_FOLDERS, profile_path
+
+        # The run reads one of these files, or the generator does. Both are
+        # protected, because the platform may not be known yet.
+        for platform in PROFILE_FOLDERS:
+            try:
+                protected.append(("credential profile", profile_path(args.profile, platform)))
+            except RuntimeError:
+                # No home folder is known, so no profile path can be built.
+                break
     return protected
 
 

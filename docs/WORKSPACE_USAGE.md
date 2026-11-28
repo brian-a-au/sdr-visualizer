@@ -171,7 +171,10 @@ the generator, which reads the profile itself. A profile name holds letters,
 digits, dots, underscores and hyphens. It starts with a letter or a digit and
 has 64 characters or fewer. The name is checked before any path is built. A
 profile that does not exist, or that lacks one of the four fields, stops the
-run with exit 3. The visualizer does not fall back to the environment.
+run with exit 3. A profile file that cannot be read also stops the run with
+exit 3. The visualizer does not fall back to the environment. An output path
+that names the profile file stops the run with exit 3, and the file is not
+changed.
 
 The main process reads the profile and gives the four values to the collection
 worker in the worker's environment. The worker still has no home directory, and

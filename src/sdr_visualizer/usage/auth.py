@@ -33,7 +33,9 @@ PROFILE_KEYS = CONFIG_KEYS | {"sandbox"}
 def read_source_file(path, *, allowed=CONFIG_KEYS):
     """Return the bounded, strictly keyed JSON object in one credential file."""
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        # O_NONBLOCK exists only on Unix. Windows needs O_BINARY for a byte read.
+        flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+        fd = os.open(path, flags)
         with os.fdopen(fd, "rb") as stream:
             if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
                 raise ValueError
