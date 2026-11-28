@@ -290,8 +290,10 @@ def test_the_cases_the_tool_runs():
     partial = [f"partial-{n:03d}" for n in range(1, 7)]
     names = [f"name-{n:03d}" for n in range(1, 14)]
     masks = [f"mask-{n:03d}" for n in (1, 2, 3, 4, 5, 6, 9)]
+    # The read warning case is skipped on Windows, where mode bits mean nothing.
+    warned = [] if os.name == "nt" else ["perm-004"]
     assert ran == sorted(
-        ["check-009", "check-010", "check-011", "perm-004", *lookup, *partial, *names, *masks]
+        ["check-009", "check-010", "check-011", *warned, *lookup, *partial, *names, *masks]
     )
 
 
@@ -302,6 +304,13 @@ def test_known_differences_file_has_the_shared_shape():
     )
     jsonschema.validate(KNOWN, schema)
     assert KNOWN["tool"] == TOOL
+
+
+def test_rules_for_commands_the_tool_lacks_are_listed_as_differences():
+    """The tool looks up a credential and calls Adobe, so these rules apply to it."""
+    rules = {"L2.4", "L2.5", "L2.6"}
+    assert rules <= {entry["rule"] for entry in KNOWN["differences"]}
+    assert not rules & {entry["rule"] for entry in KNOWN.get("not_applicable", [])}
 
 
 def test_copied_cases_match_their_recorded_checksums():

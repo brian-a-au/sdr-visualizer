@@ -29,9 +29,15 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 - When `AA_PROFILE` or `CJA_PROFILE` is set and you gave no credential option,
   a collection run prints the notice `profile_variable_not_used`. The variable
   is still not read, and the run uses the same credential as before.
+- An output path that names the profile file of `--profile NAME` stops the
+  run with exit 3, and the file is not changed. This covers `--output`,
+  `--json` and `--workspace-usage-output`.
+- A profile file that cannot be read, e.g., in a folder that you may not
+  search, stops the run with exit 3.
 - `known-differences.json` lists the rules of the Adobe credentials standard
   v1 that this tool does not meet yet. The shared cases of the standard now
-  run in the test suite.
+  run in the test suite. The file lists the missing config check command and
+  the missing live test command as differences.
 
 ### Changed
 

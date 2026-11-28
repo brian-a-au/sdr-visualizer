@@ -5,19 +5,7 @@
   "not_applicable": [
     {
       "rule": "L1.3 (write rules)",
-      "reason": "The tool writes no credential file and creates no credential folder, so cases perm-001, perm-002 and perm-003 do not apply. The warning on read applies and is met."
-    },
-    {
-      "rule": "L2.4",
-      "reason": "The tool has no config check command. A run that collects Workspace usage prints one line that names the credential source and the masked client ID. Cases with the config_check command are skipped, except those that test only a profile read."
-    },
-    {
-      "rule": "L2.5",
-      "reason": "The tool has no live test command. Workspace collection is optional and reports a failed lookup as one fixed category."
-    },
-    {
-      "rule": "L2.6",
-      "reason": "The tool has no live test command, so it has no product access message."
+      "reason": "The tool writes no credential file and creates no credential folder, so cases perm-001, perm-002 and perm-003 do not apply. The warning on read applies and is met. Cases perm-005, perm-006 and perm-007 need a default config file and the config check command. The tool has neither, so they are skipped, and the tool's own tests cover the warning for a file given with --workspace-usage-config."
     },
     {
       "rule": "L2.2 (AHD_ names)",
@@ -31,7 +19,19 @@
     },
     {
       "rule": "L2.1",
-      "summary": "A file with a key that the tool does not know is rejected, not ignored. A profile may also hold sandbox, which is ignored. The tool removes spaces around each scope and removes repeated scopes before it sends them."
+      "summary": "A file with a key that the tool does not know is rejected, not ignored. A profile may also hold sandbox, which is ignored. The tool removes spaces around each scope and removes repeated scopes before it sends them. Cases check-007 and check-008 test this rule through the config check command, so they are skipped."
+    },
+    {
+      "rule": "L2.4",
+      "summary": "The tool looks up a credential and has no config check command and no config-check-v1 output. A run that collects Workspace usage prints one line that names the credential source and the masked client ID. Cases with the config_check command are skipped, except those that test only a profile read."
+    },
+    {
+      "rule": "L2.5",
+      "summary": "The tool calls Adobe when it collects Workspace usage and has no live test command and no live-test-v1 output. Workspace collection reports a failed lookup as one fixed category. Cases with the live_test command are skipped."
+    },
+    {
+      "rule": "L2.6",
+      "summary": "The tool has no live test command, so it has no product access message for either product."
     },
     {
       "rule": "L3.1",
