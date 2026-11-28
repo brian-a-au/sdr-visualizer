@@ -13,6 +13,7 @@ import pytest
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.usage import collector
 from sdr_visualizer.usage.auth import resolve_credentials
+from sdr_visualizer.usage.credential_source import select_source
 
 FIXTURES = json.loads(
     (Path(__file__).parent / "standard_cases" / "fixtures.json").read_text(encoding="utf-8")
@@ -83,8 +84,15 @@ def launch(monkeypatch, config_path=None, platform="cja", org=A["org_id"], crede
 
 
 def lookup(monkeypatch, config_path=None, platform="cja", org=A["org_id"]):
-    """Resolve the credential as the worker does, from what the parent gave it."""
-    request, environment, _ = launch(monkeypatch, config_path, platform, org)
+    """Resolve the credential as the worker does, from what the parent gave it.
+
+    The parent's source choice was added with --profile. It runs here too, so
+    these tests fail when that choice starts to read a source it did not read.
+    """
+    source = select_source(platform, config_path=config_path, expected_org=org)
+    request, environment, _ = launch(
+        monkeypatch, config_path, platform, org, credentials=source.credentials
+    )
     found = resolve_credentials(request["config_path"], expected_org=org, environ=environment)
     return {field: getattr(found, field) for field in FIELDS}
 
