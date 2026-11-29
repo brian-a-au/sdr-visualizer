@@ -62,7 +62,8 @@
         "lookup-009",
         "partial-004"
       ],
-      "summary": "Workspace collection does not read .env in the working folder. This is a decision of the tool, made to keep the protection added in 1.2.12. It is not a gap that a release will close."
+      "summary": "Workspace collection does not read .env in the working folder. This is a decision of the tool, made to keep the protection added in 1.2.12. It is not a gap that a release will close.",
+      "decision": true
     },
     {
       "rule": "L3.1",
@@ -71,7 +72,8 @@
         "lookup-008",
         "partial-006"
       ],
-      "summary": "Workspace collection has no default config file. A config file is read only when --workspace-usage-config names it. This is a decision of the tool, made to keep the protection added in 1.2.12. It is not a gap that a release will close."
+      "summary": "Workspace collection has no default config file. A config file is read only when --workspace-usage-config names it. This is a decision of the tool, made to keep the protection added in 1.2.12. It is not a gap that a release will close.",
+      "decision": true
     },
     {
       "rule": "L3.1",

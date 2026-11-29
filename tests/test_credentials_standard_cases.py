@@ -308,6 +308,20 @@ def test_known_differences_file_has_the_shared_shape():
     assert KNOWN["tool"] == TOOL
 
 
+def test_differences_kept_on_purpose_are_marked_as_decisions():
+    """The .env and default config differences are decisions, so no release is planned."""
+    decisions = [entry for entry in KNOWN["differences"] if entry.get("decision")]
+    assert sorted(case for entry in decisions for case in entry["cases"]) == [
+        "lookup-006",
+        "lookup-007",
+        "lookup-008",
+        "lookup-009",
+        "partial-004",
+        "partial-006",
+    ]
+    assert all(entry["rule"] == "L3.1" and "planned" not in entry for entry in decisions)
+
+
 def test_rules_for_commands_the_tool_lacks_are_listed_as_differences():
     """The tool looks up a credential and calls Adobe, so these rules apply to it."""
     rules = {"L2.4", "L2.5", "L2.6"}
