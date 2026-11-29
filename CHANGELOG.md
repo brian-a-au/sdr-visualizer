@@ -4,10 +4,13 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-29
+
 ### Added
 
 - `--profile NAME` uses a named credential profile. In the `--dataview` and
-  `--rsid` modes the name is passed to the generator. With
+  `--rsid` modes the name is passed to the generator, and the run prints one
+  line on stderr that names the profile. `--quiet` hides the line. With
   `--collect-workspace-usage` the profile is read from `~/.cja/orgs/NAME` for
   a CJA run and from `~/.aa/orgs/NAME` for an AA run. The main process reads
   the profile and gives the values to the collection worker in its
@@ -37,10 +40,13 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 - `known-differences.json` lists the rules of the Adobe credentials standard
   v1 that this tool does not meet yet. The shared cases of the standard now
   run in the test suite. The file lists the missing config check command and
-  the missing live test command as differences. The cases are the revision of
-  the standard from 2026-11-29. The file lists rule L3.4, which is about values
-  in `.env`, as a rule that does not apply, because the tool reads no `.env`
-  file. The output of the tool does not change.
+  the missing live test command as differences. The cases are the final
+  revision of version 1 of the standard, from 2026-11-29. The file lists rule
+  L3.4, which is about values in `.env`, as a rule that does not apply, because
+  the tool reads no `.env` file. Two differences are marked as decisions of the
+  tool, so no release will remove them. The tool does not read `.env` for
+  Workspace usage, and it has no default config file. The output of the tool
+  does not change.
 
 ### Changed
 
@@ -1031,7 +1037,8 @@ The following are explicitly internal and may change without notice:
 - Workspace project visualization (v0.4)
 - Schema map view (v0.5)
 
-[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.2.12...HEAD
+[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.0
 [1.2.12]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.2.12
 [1.2.11]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.2.11
 [1.2.10]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.2.10
