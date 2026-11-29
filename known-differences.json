@@ -4,12 +4,27 @@
   "tool_version": "1.3.0",
   "not_applicable": [
     {
-      "rule": "L1.3 (write rules)",
-      "reason": "The tool writes no credential file and creates no credential folder, so cases perm-001, perm-002 and perm-003 do not apply. The warning on read applies and is met. Cases perm-005, perm-006 and perm-007 need a default config file and the config check command. The tool has neither, so they are skipped, and the tool's own tests cover the warning for a file given with --workspace-usage-config."
+      "rule": "L1.3",
+      "reason": "The tool writes no credential file and creates no credential folder, so cases perm-001, perm-002 and perm-003 do not apply. The warning on read applies and is met. Cases perm-005, perm-006 and perm-007 need a default config file and the config check command. The tool has neither, so they are skipped, and the tool's own tests cover the warning for a file given with --workspace-usage-config.",
+      "cases": [
+        "perm-001",
+        "perm-002",
+        "perm-003"
+      ]
     },
     {
-      "rule": "L2.2 (AHD_ names)",
-      "reason": "The AHD_ variable names belong to aa-health-duckdb only."
+      "rule": "L2.2",
+      "reason": "The AHD_ variable names belong to aa-health-duckdb only. The tool reads the plain names.",
+      "cases": [
+        "forms-001",
+        "forms-002",
+        "forms-003",
+        "forms-005"
+      ]
+    },
+    {
+      "rule": "L3.4",
+      "reason": "The tool reads no .env file, so it has no .env value to read as written. Workspace collection does not read .env, as the L3.1 entry says. In the --dataview and --rsid modes and in cja-lineage --live, cja_auto_sdr or aa_auto_sdr looks up the credential and reads .env itself."
     }
   ],
   "differences": [

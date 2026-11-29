@@ -9,6 +9,7 @@ other case that applies must pass.
 
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -199,7 +200,8 @@ def check_lookup(case, product, monkeypatch, home, work):
 
 
 def _holds_secret(arguments, secret):
-    windows = {secret[index : index + 8] for index in range(len(secret) - 7)}
+    """Apply the check of the cases README: no 4 characters in a row from the secret."""
+    windows = {secret[index : index + 4] for index in range(len(secret) - 3)}
     return any(window in str(argument) for argument in arguments for window in windows)
 
 
@@ -311,6 +313,19 @@ def test_rules_for_commands_the_tool_lacks_are_listed_as_differences():
     rules = {"L2.4", "L2.5", "L2.6"}
     assert rules <= {entry["rule"] for entry in KNOWN["differences"]}
     assert not rules & {entry["rule"] for entry in KNOWN.get("not_applicable", [])}
+
+
+def test_rules_that_do_not_apply_are_named_by_id_and_their_cases_are_skipped():
+    """The cases README lists a rule ID alone and names the cases the tool skips."""
+    by_id = {case["id"]: case for case in CASES}
+    rules = [entry["rule"] for entry in KNOWN["not_applicable"]]
+    assert all(re.fullmatch(r"L[123]\.[0-9]+", rule) for rule in rules)
+    # The tool reads no .env file, so the rule about .env values does not apply.
+    assert "L3.4" in rules
+    for entry in KNOWN["not_applicable"]:
+        for case_id in entry.get("cases", []):
+            assert by_id[case_id]["rule"] == entry["rule"]
+            assert all(skip_reason(by_id[case_id], product) for product in PRODUCTS)
 
 
 def test_copied_cases_match_their_recorded_checksums():

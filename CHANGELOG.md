@@ -37,7 +37,10 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 - `known-differences.json` lists the rules of the Adobe credentials standard
   v1 that this tool does not meet yet. The shared cases of the standard now
   run in the test suite. The file lists the missing config check command and
-  the missing live test command as differences.
+  the missing live test command as differences. The cases are the revision of
+  the standard from 2026-11-29. The file lists rule L3.4, which is about values
+  in `.env`, as a rule that does not apply, because the tool reads no `.env`
+  file. The output of the tool does not change.
 
 ### Changed
 
