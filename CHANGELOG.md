@@ -23,6 +23,9 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   (collection_error, 0 requests); retaining available evidence`. A count of 0
   means that no request was made. The run still exits 0 and writes the
   evidence, as before.
+- The copied cases of the Adobe credentials standard now come from commit
+  `ba04324`. Only the codes file changed. It adds four notice codes that this
+  tool does not print. The output of the tool does not change.
 
 ### Notes
 
