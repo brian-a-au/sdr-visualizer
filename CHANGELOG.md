@@ -4,6 +4,8 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-11-29
+
 ### Fixed
 
 - `--collect-workspace-usage` now works on a CJA snapshot that holds a derived
@@ -1076,7 +1078,8 @@ The following are explicitly internal and may change without notice:
 - Workspace project visualization (v0.4)
 - Schema map view (v0.5)
 
-[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.1
 [1.3.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.0
 [1.2.12]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.2.12
 [1.2.11]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.2.11
