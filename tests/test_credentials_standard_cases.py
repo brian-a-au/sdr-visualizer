@@ -11,6 +11,7 @@ import json
 import os
 import re
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -306,6 +307,11 @@ def test_known_differences_file_has_the_shared_shape():
     )
     jsonschema.validate(KNOWN, schema)
     assert KNOWN["tool"] == TOOL
+
+
+def test_known_differences_file_names_the_current_release():
+    project = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
+    assert KNOWN["tool_version"] == project["project"]["version"]
 
 
 def test_differences_kept_on_purpose_are_marked_as_decisions():

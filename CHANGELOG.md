@@ -4,6 +4,26 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- A test sends a repeated component ID that holds a newline and an escape
+  character through the Workspace usage refusal message. It checks that the
+  message shows each control character as a visible escape.
+
+### Changed
+
+- A report with Workspace usage for a snapshot of 100 components or fewer may
+  now be up to 1,000,000 bytes. The limit was 500,000 bytes. Every report holds
+  the D3 library and the report JavaScript, and these two files alone use about
+  346,000 bytes. A small data view with real usage evidence therefore went over
+  the old limit, and the run stopped with exit 3 and wrote no file. With a
+  comparison or trend, the limit is now 1,500,000 bytes. The limits for larger
+  snapshots do not change. A report without usage keeps its 500,000-byte
+  budget. A report over the limit still stops with exit 3 and writes no file.
+- `known-differences.json` now names release 1.3.1. A test checks that it
+  names the version in `pyproject.toml`, and the release steps in `AGENTS.md`
+  now list it with the other files that the release commit updates.
+
 ## [1.3.1] - 2026-11-29
 
 ### Fixed

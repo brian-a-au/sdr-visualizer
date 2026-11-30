@@ -51,11 +51,22 @@ def test_many_components_retain_repeated_project_occurrences():
     assert len(render(impl).encode()) < 4_000_000
 
 
+def long_names(encoded, extra):
+    import json
+
+    evidence = json.loads(encoded)
+    for project in evidence["results"][0]["projects"]:
+        project["name"] += "x" * extra
+    return json.dumps(evidence, separators=(",", ":")).encode("utf-8")
+
+
 def test_small_snapshot_large_usage_rejects_without_truncation():
     case = helper()
     impl = adapt(snapshot(0.083))
-    case.attach_usage(impl, case.usage_json(impl, project_count=10_000))
-    with pytest.raises(InvalidSnapshotError, match="narrower"):
+    # Longer names keep the normalized usage under its 1 MiB cap and push the
+    # HTML over the 1,000,000-byte limit of the smallest tier.
+    case.attach_usage(impl, long_names(case.usage_json(impl, project_count=10_000), 20))
+    with pytest.raises(InvalidSnapshotError, match=r"usage html .* limit 1,000,000\. .*narrower"):
         render(impl)
     assert (
         len(impl.supplementary_data["workspace_usage"].evidence["results"][0]["projects"]) == 10_000
@@ -67,8 +78,8 @@ def test_supplemented_boundary_fixtures_still_exercise_the_intended_caps():
 
     case = helper()
     small = adapt(snapshot(0.083))
-    case.attach_usage(small, case.usage_json(small, project_count=500))
-    assert 450_000 <= len(render(small).encode()) < 500_000
+    case.attach_usage(small, case.usage_json(small, project_count=10_000))
+    assert 900_000 <= len(render(small).encode()) < 1_000_000
 
     xl = adapt(snapshot(1.67))
     case.attach_usage(xl, case.usage_json(xl))

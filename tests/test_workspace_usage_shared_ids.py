@@ -211,6 +211,19 @@ def test_refusal_names_only_the_first_three_ids():
         collector.preflight_collection(impl, organization_context="org")
 
 
+def test_refusal_shows_control_characters_in_an_id_as_escapes():
+    snapshot = raw()
+    metric = deepcopy(snapshot["metrics"][0])
+    metric["id"] = "metrics/line\nbreak\x1b[31m\x7f\x85end"
+    snapshot["metrics"] += [metric, deepcopy(metric)]
+    impl = implementation(snapshot)
+    with pytest.raises(InvalidSnapshotError) as caught:
+        collector.preflight_collection(impl, organization_context="org")
+    message = str(caught.value)
+    assert "metrics/line\\u000Abreak\\u001B[31m\\u007F\\u0085end (metric, metric)" in message
+    assert not any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in message)
+
+
 def test_selector_avoids_a_refused_repeat(monkeypatch):
     impl = implementation(conflicting_snapshot("metric_and_dimension"))
     with pytest.raises(InvalidSnapshotError, match="metrics/example_orders"):

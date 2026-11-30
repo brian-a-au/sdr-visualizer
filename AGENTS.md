@@ -182,7 +182,8 @@ as directed by [SECURITY.md](SECURITY.md). Do not run live collection or read
 maintainer credential sources as an unannounced test.
 
 Keep changes under `Unreleased` during development. The release commit bumps
-`pyproject.toml`, `src/sdr_visualizer/__init__.py`, and `uv.lock` together. In the
+`pyproject.toml`, `src/sdr_visualizer/__init__.py`, `uv.lock`, and the
+`tool_version` in `known-differences.json` together. In the
 same commit, rename `Unreleased` to the version and release date, add that version's
 link definition, update the comparison target, and add a fresh empty `Unreleased`
 section. Tag the release commit itself; never tag a commit containing `[skip ci]`.

@@ -396,7 +396,12 @@ limits or completeness guarantees. Collection may take up to 210 seconds plus
 process cleanup, separately from exporter time and the local
 [build/render budgets](PERFORMANCE.md). With usage enabled, HTML must fit the
 smallest applicable published tier, plus the existing comparison/trend allowance;
-outside that envelope HTML is capped at 16,000,000 bytes. Full report JSON has
+outside that envelope HTML is capped at 16,000,000 bytes. The limits are
+1,000,000 bytes up to 100 components, 2,000,000 up to 500, 4,000,000 up to
+1,000, and 8,000,000 up to 2,000. The comparison/trend allowance adds 500,000
+bytes. The 100-component limit is larger than the 500,000-byte budget for a
+report without usage. Every report holds the D3 library and the report
+JavaScript, and these two files alone use about 346,000 bytes. Full report JSON has
 the same 16,000,000-byte cap. Oversized evidence rejects without truncation and
 asks for a narrower scope. No-usage acceptance behavior is unchanged.
 

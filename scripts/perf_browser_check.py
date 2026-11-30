@@ -441,7 +441,7 @@ def main() -> int:
                 )
                 checked += 1
 
-                project_count = 500 if case.expected_components == 100 else 10_000
+                project_count = 10_000
                 encoded = usage_fixture.usage_json(implementation, project_count=project_count)
                 usage_fixture.attach_usage(implementation, encoded)
                 usage_path = Path(tmp) / f"{case.path.stem}-usage.html"
