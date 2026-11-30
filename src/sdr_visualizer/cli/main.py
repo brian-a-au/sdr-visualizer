@@ -116,6 +116,8 @@ def main(argv: list[str] | None = None) -> int:
         args.platform = None
 
     usage_enabled = args.collect_workspace_usage or args.workspace_usage is not None
+    usage = None
+    usage_output_path = None
     try:
         if usage_enabled or any(
             getattr(args, name) is not None
@@ -148,7 +150,6 @@ def main(argv: list[str] | None = None) -> int:
                 )
             usage_cli.validate_destinations(known_outputs, _protected_input_paths(args), args)
         _validate_workspace_replay_options(args)
-        usage = None
         if args.workspace_usage is not None:
             from sdr_visualizer.input.workspace_usage import load_workspace_usage
 
@@ -168,7 +169,6 @@ def main(argv: list[str] | None = None) -> int:
             contributing_impls = [impl, *([baseline] if baseline is not None else [])]
         output_path = _resolve_output_path(args.output, impl.instance_id)
         json_output_path = Path(args.json) if args.json else None
-        usage_output_path = None
         if usage_enabled:
             outputs = [("HTML output", output_path)]
             if json_output_path is not None:
@@ -251,6 +251,8 @@ def main(argv: list[str] | None = None) -> int:
         )
     except (InvalidSnapshotError, UnknownPlatformError) as exc:
         print(f"sdr-visualizer: {exc}", file=sys.stderr)
+        if usage_output_path is not None and usage is not None:
+            return _keep_evidence_after_size_refusal(exc, usage, usage_output_path)
         return INPUT_VALIDATION_ERROR
     except KeyboardInterrupt:
         if not usage_enabled:
@@ -269,12 +271,7 @@ def main(argv: list[str] | None = None) -> int:
         if json_output_path is not None:
             artifacts.append((json_output_path, json_text, False))
         if usage_output_path is not None:
-            # The already checked 1 MiB usage branch includes this envelope.
-            # Compact UTF-8 keeps the saved file below the 2 MiB replay input cap.
-            usage_text = (
-                json.dumps(usage, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n"
-            )
-            artifacts.append((usage_output_path, usage_text, True))
+            artifacts.append((usage_output_path, _evidence_text(usage), True))
         try:
             usage_cli.write_artifacts(artifacts)
         except KeyboardInterrupt:
@@ -315,6 +312,40 @@ def main(argv: list[str] | None = None) -> int:
             print(f"sdr-visualizer: wrote {args.json}", file=sys.stderr)
 
     return SUCCESS
+
+
+def _evidence_text(usage) -> str:
+    # The already checked 1 MiB usage branch includes this envelope.
+    # Compact UTF-8 keeps the saved file below the 2 MiB replay input cap.
+    return json.dumps(usage, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n"
+
+
+def _keep_evidence_after_size_refusal(exc, usage, usage_output_path) -> int:
+    """Save collected evidence when only the finished HTML or JSON is over its limit.
+
+    The evidence passed its own checks and its destination was verified before
+    collection, so a collection that took minutes is not lost. No report is
+    written, and the exit code stays 3 unless the write is interrupted.
+    """
+    from sdr_visualizer.cli import workspace_usage as usage_cli
+    from sdr_visualizer.render.workspace_usage import ReportSizeError
+
+    if not isinstance(exc, ReportSizeError):
+        return INPUT_VALIDATION_ERROR
+    try:
+        usage_cli.write_artifacts([(usage_output_path, _evidence_text(usage), True)])
+    except KeyboardInterrupt:
+        print("sdr-visualizer: Workspace artifact writing interrupted", file=sys.stderr)
+        return RUNTIME_ERROR
+    except OSError as error:
+        print(f"sdr-visualizer: {error}", file=sys.stderr)
+        return INPUT_VALIDATION_ERROR
+    print(
+        f"sdr-visualizer: kept the collected Workspace usage in {usage_output_path}; "
+        "no report was written",
+        file=sys.stderr,
+    )
+    return INPUT_VALIDATION_ERROR
 
 
 def _validate_workspace_replay_options(args: argparse.Namespace) -> None:

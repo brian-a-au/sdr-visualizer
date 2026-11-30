@@ -443,7 +443,7 @@ def main() -> int:
 
                 project_count = 10_000
                 # Each "<" takes six bytes in the HTML, so the 100-component
-                # report lands just under its 2,000,000-byte usage limit.
+                # file is written at about 1,840,000 bytes.
                 suffix = "<" * 15 if case.expected_components == 100 else ""
                 encoded = usage_fixture.usage_json(
                     implementation, project_count=project_count, name_suffix=suffix

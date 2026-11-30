@@ -1,6 +1,7 @@
 """Synthetic resource-boundary cases used by both performance gates."""
 
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -51,22 +52,51 @@ def test_many_components_retain_repeated_project_occurrences():
     assert len(render(impl).encode()) < 4_000_000
 
 
-def test_small_snapshot_large_usage_rejects_without_truncation():
+def test_small_snapshot_over_its_limit_rejects_without_truncation():
     case = helper()
     impl = adapt(snapshot(0.083))
-    # Each "<" takes six bytes in the HTML. These names keep the normalized usage
-    # under its 1 MiB cap and push the HTML over the 2,000,000-byte limit.
-    case.attach_usage(impl, case.usage_json(impl, project_count=10_000, name_suffix="<" * 20))
+    # Ordinary names put the usage at its 1 MiB cap. The long title then pushes
+    # the HTML over the 2,000,000-byte limit.
+    case.attach_usage(impl, case.usage_json(impl, project_count=10_000, name_suffix="x" * 49))
     with pytest.raises(InvalidSnapshotError, match=r"usage html .* limit 2,000,000\. .*narrower"):
-        render(impl)
+        render(impl, title="x" * 600_000)
     assert (
         len(impl.supplementary_data["workspace_usage"].evidence["results"][0]["projects"]) == 10_000
     )
 
 
-def test_small_snapshot_with_usage_at_its_normalized_cap_fits():
-    import json
+def test_less_than_signs_in_usage_names_do_not_change_the_counted_size():
+    """Two reports differ only in "x" or "<" in each name. Both fit the limit."""
+    case = helper()
+    written = {}
+    for mark in ("x", "<"):
+        impl = adapt(snapshot(0.083))
+        case.attach_usage(impl, case.usage_json(impl, project_count=10_000, name_suffix=mark * 20))
+        written[mark] = len(render(impl).encode())
+    assert written["x"] < 2_000_000 < written["<"]
+    # Each of the 200,000 "<" characters takes five more bytes in the HTML.
+    assert written["<"] - written["x"] == 5 * 20 * 10_000
 
+
+def test_small_snapshot_with_the_most_less_than_signs_in_usage_fits():
+    from conftest import extract_payload
+
+    case = helper()
+    impl = adapt(snapshot(0.083))
+    # 256-character names and 512-character IDs, the longest that are accepted.
+    projects = [{"id": "<" * 507 + f"{index:05d}", "name": "<" * 256} for index in range(1290)]
+    evidence = json.loads(case.usage_json(impl, project_count=1))
+    evidence["results"][0]["projects"] = projects
+    case.attach_usage(impl, json.dumps(evidence).encode())
+    usage = build_payload_with_options(impl)["workspace_usage"]
+    assert 1_040_000 <= len(json.dumps(usage, ensure_ascii=False).encode()) <= 1024 * 1024
+    html = render(impl)
+    assert len(html.encode()) > 6_000_000
+    kept = extract_payload(html)["workspace_usage"]["evidence"]["results"][0]["projects"]
+    assert kept == projects
+
+
+def test_small_snapshot_with_usage_at_its_normalized_cap_fits():
     case = helper()
     impl = adapt(snapshot(0.083))
     case.attach_usage(impl, case.usage_json(impl, project_count=10_000, name_suffix="x" * 49))
@@ -76,8 +106,6 @@ def test_small_snapshot_with_usage_at_its_normalized_cap_fits():
 
 
 def test_supplemented_boundary_fixtures_still_exercise_the_intended_caps():
-    import json
-
     case = helper()
     small = adapt(snapshot(0.083))
     case.attach_usage(small, case.usage_json(small, project_count=10_000, name_suffix="<" * 15))

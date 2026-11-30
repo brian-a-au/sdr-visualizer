@@ -11,6 +11,14 @@ from sdr_visualizer.core.workspace_usage import (
     bind_workspace_usage,
 )
 
+# The renderer writes each "<" of the embedded JSON as the six-byte escape
+# "\u003c" (render/renderer.py). The usage cap counts that character as one byte.
+ESCAPE_EXTRA_BYTES = len("\\u003c") - 1
+
+
+class ReportSizeError(InvalidSnapshotError):
+    """A finished HTML or JSON report is over its limit; the usage evidence is valid."""
+
 
 def project_usage(implementation, generated_at):
     bound = implementation.supplementary_data["workspace_usage"]
@@ -32,7 +40,8 @@ def check_artifact_size(payload, text, *, kind):
     """Apply optional-usage limits without changing legacy report acceptance."""
     if "workspace_usage" not in payload:
         return
-    usage_size = len(json.dumps(payload["workspace_usage"], ensure_ascii=False).encode("utf-8"))
+    usage_text = json.dumps(payload["workspace_usage"], ensure_ascii=False)
+    usage_size = len(usage_text.encode("utf-8"))
     if usage_size > MAX_PAYLOAD_BYTES:
         _oversize("normalized usage", usage_size, MAX_PAYLOAD_BYTES)
     limit = 16_000_000
@@ -54,12 +63,17 @@ def check_artifact_size(payload, text, *, kind):
                 limit += 500_000
             exclusive = True
     size = len(text.encode("utf-8"))
+    if kind == "html":
+        # Count the usage text as its own cap does, so that "<" characters in
+        # project names or IDs cannot push usage within its cap over this limit.
+        # Snapshot text is still counted as written.
+        size -= ESCAPE_EXTRA_BYTES * usage_text.count("<")
     if size > limit or (exclusive and size == limit):
-        _oversize(kind, size, limit)
+        _oversize(kind, size, limit, ReportSizeError)
 
 
-def _oversize(kind, size, limit):
-    raise InvalidSnapshotError(
+def _oversize(kind, size, limit, error=InvalidSnapshotError):
+    raise error(
         f"Workspace usage {kind} is {size:,} bytes; limit {limit:,}. "
         "Choose a narrower component/project scope or omit optional usage."
     )

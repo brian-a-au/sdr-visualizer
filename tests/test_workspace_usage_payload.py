@@ -105,6 +105,55 @@ def test_small_tier_accepts_report_sizes_seen_on_small_data_views(size):
     check_artifact_size(payload, "x" * size, kind="html")
 
 
+def test_html_size_counts_usage_text_as_the_usage_cap_does():
+    """The HTML writes each "<" in the usage text as six bytes. The cap counts one."""
+    from sdr_visualizer.render.workspace_usage import check_artifact_size
+
+    payload = {
+        "workspace_usage": {"name": "<" * 10},
+        "meta": {"component_count": 100},
+        "graph": {"edges": []},
+    }
+    check_artifact_size(payload, "x" * (1_999_999 + 50), kind="html")
+    with pytest.raises(InvalidSnapshotError, match=r"is 2,000,000 bytes; limit 2,000,000\."):
+        check_artifact_size(payload, "x" * (2_000_000 + 50), kind="html")
+
+
+def test_html_size_still_counts_the_escape_of_snapshot_text():
+    from sdr_visualizer.render.workspace_usage import check_artifact_size
+
+    payload = {
+        "workspace_usage": {},
+        "components": [{"description": "<" * 10}],
+        "meta": {"component_count": 100},
+        "graph": {"edges": []},
+    }
+    with pytest.raises(InvalidSnapshotError, match="html"):
+        check_artifact_size(payload, "x" * 2_000_000, kind="html")
+
+
+def test_json_size_is_counted_as_written():
+    from sdr_visualizer.render.workspace_usage import check_artifact_size
+
+    payload = {"workspace_usage": {"name": "<" * 10}}
+    check_artifact_size(payload, "x" * 16_000_000, kind="json")
+    with pytest.raises(InvalidSnapshotError, match="json"):
+        check_artifact_size(payload, "x" * 16_000_001, kind="json")
+
+
+def test_only_report_size_refusals_are_marked_as_such():
+    from sdr_visualizer.render.workspace_usage import ReportSizeError, check_artifact_size
+
+    small = {"workspace_usage": {}, "meta": {"component_count": 1}, "graph": {"edges": []}}
+    with pytest.raises(ReportSizeError):
+        check_artifact_size(small, "x" * 2_000_000, kind="html")
+    with pytest.raises(ReportSizeError):
+        check_artifact_size(small, "x" * 16_000_001, kind="json")
+    with pytest.raises(InvalidSnapshotError) as caught:
+        check_artifact_size({"workspace_usage": {"unexpected": "x" * 1_048_576}}, "", kind="json")
+    assert not isinstance(caught.value, ReportSizeError)
+
+
 def test_json_and_normalized_caps_preserve_legacy_behavior():
     from sdr_visualizer.render.workspace_usage import check_artifact_size
 
