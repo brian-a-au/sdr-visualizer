@@ -4,6 +4,8 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-11-30
+
 ### Changed
 
 - When `--collect-workspace-usage` has collected usage and the finished HTML
@@ -1137,7 +1139,8 @@ The following are explicitly internal and may change without notice:
 - Workspace project visualization (v0.4)
 - Schema map view (v0.5)
 
-[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.3.2...HEAD
+[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.3.3...HEAD
+[1.3.3]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.3
 [1.3.2]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.2
 [1.3.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.1
 [1.3.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.0
