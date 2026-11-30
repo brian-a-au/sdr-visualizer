@@ -1101,10 +1101,10 @@ def test_tested_generator_version_does_not_warn(tmp_path, capsys):
 @pytest.mark.parametrize(
     ("platform", "version", "warns"),
     [
-        ("cja", "3.13.11", False),
-        ("cja", "3.13.12", True),
-        ("aa", "1.25.0", False),
-        ("aa", "1.25.1", True),
+        ("cja", "3.14.0", False),
+        ("cja", "3.14.1", True),
+        ("aa", "1.26.0", False),
+        ("aa", "1.26.1", True),
     ],
 )
 def test_catalog_generator_warning_boundary(platform, version, warns, tmp_path, capsys):

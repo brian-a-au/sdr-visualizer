@@ -57,6 +57,19 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   exit 3. `.env` is not read.
 - `--p` is no longer a short form of `--platform`, because it now also fits
   `--profile`. Write `--pl` or the full name.
+- The tool now names `cja_auto_sdr` 3.14.0 and `aa_auto_sdr` 1.26.0 as the
+  newest tested generator versions, for both catalog snapshots and live
+  lineage. Snapshots from these versions no longer print the "newer than
+  tested" warning, and `cja-lineage --live` with `cja_auto_sdr` 3.14.0 no
+  longer warns. A review of the generator changelogs and source code found
+  no change to the snapshot format or to the fields that this tool reads.
+- Both generators now always read a `.env` file. `cja_auto_sdr` 3.14.0 looks
+  in the folder where you run the command and in its parent folders, and
+  `aa_auto_sdr` 1.26.0 looks in the folder where you run the command. The
+  `--dataview` and `--rsid` modes and `cja-lineage --live` run the generator
+  in that folder, so such a file can change the credential that the generator
+  uses. The README and the lineage guide now say this. The Workspace usage
+  lookup of this tool still does not read `.env`.
 
 ## [1.2.12] - 2026-11-27
 
