@@ -1,0 +1,118 @@
+{
+  "metadata": {
+    "Data View ID": "dv_shared_ids_test",
+    "Data View Name": "Shared Derived ID Test View",
+    "Generation Timestamp": "2026-11-20 09:00:00",
+    "Tool Version": "3.14.0"
+  },
+  "data_view": {"id": "dv_shared_ids_test"},
+  "metrics": [
+    {
+      "id": "metrics/example_orders",
+      "name": "Example Orders",
+      "description": "A standard metric.",
+      "type": "int",
+      "dataType": "integer",
+      "sourceFieldType": "standard",
+      "owner": "owner@example.com",
+      "tags": [],
+      "created": "2025-09-01T00:00:00Z",
+      "modified": "2026-11-20T09:00:00Z"
+    },
+    {
+      "id": "metrics/example_derived_flag",
+      "name": "Example Derived Flag",
+      "description": "A derived metric.",
+      "type": "int",
+      "dataType": "integer",
+      "sourceFieldType": "derived",
+      "fieldDefinition": "[{\"func\": \"raw-field\", \"id\": \"example.flag\"}]",
+      "owner": "owner@example.com",
+      "tags": [],
+      "created": "2025-09-01T00:00:00Z",
+      "modified": "2026-11-20T09:00:00Z"
+    }
+  ],
+  "dimensions": [
+    {
+      "id": "variables/example_page",
+      "name": "Example Page",
+      "description": "A standard dimension.",
+      "type": "string",
+      "dataType": "string",
+      "sourceFieldType": "standard",
+      "owner": "owner@example.com",
+      "tags": [],
+      "created": "2025-09-01T00:00:00Z",
+      "modified": "2026-11-20T09:00:00Z"
+    },
+    {
+      "id": "variables/example_derived_channel",
+      "name": "Example Derived Channel",
+      "description": "A derived dimension.",
+      "type": "string",
+      "dataType": "string",
+      "sourceFieldType": "derived",
+      "fieldDefinition": "[{\"func\": \"raw-field\", \"id\": \"example.channel\"}]",
+      "owner": "owner@example.com",
+      "tags": [],
+      "created": "2025-09-01T00:00:00Z",
+      "modified": "2026-11-20T09:00:00Z"
+    }
+  ],
+  "derived_fields": {
+    "summary": {
+      "data_view_id": "dv_shared_ids_test",
+      "data_view_name": "Shared Derived ID Test View",
+      "total_derived_fields": 2,
+      "metrics_count": 1,
+      "dimensions_count": 1
+    },
+    "fields": [
+      {
+        "component_id": "metrics/example_derived_flag",
+        "component_name": "Example Derived Flag",
+        "component_type": "Metric",
+        "description": "A derived metric.",
+        "complexity_score": 5.0,
+        "functions_used": ["Raw Field"],
+        "functions_used_internal": ["raw-field"],
+        "branch_count": 0,
+        "nesting_depth": 1,
+        "operator_count": 0,
+        "schema_field_count": 1,
+        "schema_fields": ["example.flag"],
+        "lookup_references": [],
+        "component_references": [],
+        "rule_names": [],
+        "rule_descriptions": [],
+        "logic_summary": "Reads example.flag",
+        "inferred_output_type": "numeric",
+        "definition_json": "[{\"func\": \"raw-field\", \"id\": \"example.flag\"}]"
+      },
+      {
+        "component_id": "variables/example_derived_channel",
+        "component_name": "Example Derived Channel",
+        "component_type": "Dimension",
+        "description": "A derived dimension.",
+        "complexity_score": 5.0,
+        "functions_used": ["Raw Field"],
+        "functions_used_internal": ["raw-field"],
+        "branch_count": 0,
+        "nesting_depth": 1,
+        "operator_count": 0,
+        "schema_field_count": 1,
+        "schema_fields": ["example.channel"],
+        "lookup_references": [],
+        "component_references": [],
+        "rule_names": [],
+        "rule_descriptions": [],
+        "logic_summary": "Reads example.channel",
+        "inferred_output_type": "string",
+        "definition_json": "[{\"func\": \"raw-field\", \"id\": \"example.channel\"}]"
+      }
+    ]
+  },
+  "segments": {"segments": []},
+  "calculated_metrics": {"metrics": []}
+}

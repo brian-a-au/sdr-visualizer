@@ -13,7 +13,6 @@ it.
 from __future__ import annotations
 
 import sys
-from collections import Counter
 from datetime import UTC, datetime
 from itertools import chain
 from typing import Any
@@ -32,6 +31,7 @@ from sdr_visualizer.core.models import (
     Implementation,
     Segment,
 )
+from sdr_visualizer.core.workspace_usage import shared_component_ids
 
 
 def build_payload(impl: Implementation) -> dict[str, Any]:
@@ -62,8 +62,11 @@ def build_payload(impl: Implementation) -> dict[str, Any]:
     for tree in chain(segment_trees.values(), formula_trees.values()):
         _resolve_tree_links(tree, index.resolve)
 
-    id_counts = Counter(e["id"] for e in (*components, *segments, *calc_metrics))
-    duplicates = sorted(i for i, n in id_counts.items() if n > 1)
+    # A derived field shares its ID with its metric or dimension row by design.
+    _, conflicts = shared_component_ids(
+        (e["type"], e["id"]) for e in (*components, *segments, *calc_metrics)
+    )
+    duplicates = sorted(identity for identity, _ in conflicts)
     if duplicates:
         shown = ", ".join(duplicates[:5])
         more = f" (+{len(duplicates) - 5} more)" if len(duplicates) > 5 else ""

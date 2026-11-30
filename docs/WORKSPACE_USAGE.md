@@ -240,6 +240,23 @@ Types are `metric`, `dimension`, `derived_field`, `segment`, and
 collection. Aliases are not inferred. Catalogs above 2,000 entries require a
 bounded selection; an empty catalog cannot request collection.
 
+### Derived fields that share an ID
+
+`cja_auto_sdr` writes each derived field twice. It is a row in the metrics or
+dimensions list, and it is also an entry in the derived field list with the
+same ID. Collection treats these two entries as one component. It asks about
+the ID once, and the report shows the same usage on both entries. You can
+select such a component with either type, e.g.,
+`--workspace-usage-component 'derived_field=variables/example'`. The run then
+requests both entries, and each entry counts toward the 2,000 limit.
+
+Any other repeated ID stops the run with exit 3 before collection. This covers
+an ID that a metric and a dimension share, and an ID that repeats within one
+type. The message names the first three repeated IDs with their types. Use
+`--workspace-usage-component TYPE=ID` to choose components whose IDs do not
+repeat. Saved evidence follows the same rule. It must request both entries of
+a derived field together and give them the same result.
+
 ## Collection behavior and limits
 
 Collection uses `cjapy==0.3.2` for CJA and `aanalytics2==0.5.6` for AA.
@@ -248,6 +265,16 @@ definitions in a separate, credential-free process. Characterized helpers can
 miss structures or return false positives. **All SDK results remain unverified
 candidates**, even when API traversal completes. Neither integration promises
 visibility into every Workspace project or parity of matching behavior.
+
+Because the SDK match is unverified, every result that collection writes has
+the status `partial` by design. A result whose lookup failed has the status
+`failed`. The collection status is `partial`, or `failed` when there are no
+results and no fetched projects. It is never `complete`. To see how complete
+the project traversal was, read `collection.retrieval.status` and the
+limitations. `collection.retrieval.status` is `complete` only when the run
+recorded no retrieval limitation, e.g., when every discovered project was
+fetched. The retrieval limitations are also copied into
+`collection.limitations`.
 
 Permission visibility is `limited` or `unknown`, never “all projects.” A
 successful traversal describes only the declared scope accessible to the
@@ -372,6 +399,12 @@ smallest applicable published tier, plus the existing comparison/trend allowance
 outside that envelope HTML is capped at 16,000,000 bytes. Full report JSON has
 the same 16,000,000-byte cap. Oversized evidence rejects without truncation and
 asks for a narrower scope. No-usage acceptance behavior is unchanged.
+
+The HTML limit comes from the number of components and reference edges in the
+snapshot, not from the usage scope. A narrower usage scope makes the evidence
+smaller, but it does not change the limit. When a report with usage is over
+its limit, the run stops with exit 3 and writes no file, not even the usage
+sidecar. Narrow the component or project scope before you collect again.
 
 All intended feature artifacts are serialized and checked before writing.
 Sibling temporary files are staged before final replacement. New HTML and full

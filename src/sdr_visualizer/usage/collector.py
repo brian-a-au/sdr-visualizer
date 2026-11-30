@@ -12,7 +12,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections import Counter
+from copy import deepcopy
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -22,6 +22,7 @@ from sdr_visualizer.core.workspace_usage import (
     NO_RESULTS_LIMITATION,
     bind_workspace_usage,
     component_inventory,
+    shared_component_ids,
     snapshot_digest,
 )
 from sdr_visualizer.usage import aa_api, auth, cja_api
@@ -88,10 +89,21 @@ def preflight_collection(
     ):
         raise InvalidSnapshotError("Invalid explicit Workspace project scope")
     inventory = component_inventory(implementation)
-    selected = validate_components(platform, inventory if components is None else components)
-    counts = Counter(c["id"] for c in inventory)
-    if any(c not in inventory or counts[c["id"]] != 1 for c in selected):
-        raise InvalidSnapshotError("Unknown or ambiguous Workspace component identity")
+    pairs, conflicts = shared_component_ids((c["type"], c["id"]) for c in inventory)
+    if components is None:
+        refused = conflicts
+    else:
+        selected = validate_components(platform, components)
+        if any(c not in inventory for c in selected):
+            raise InvalidSnapshotError("Unknown Workspace component identity")
+        chosen = {c["id"] for c in selected}
+        refused = [conflict for conflict in conflicts if conflict[0] in chosen]
+    if refused:
+        raise InvalidSnapshotError(_repeated_ids_message(refused))
+    # A derived field and its metric or dimension row are one component: select both.
+    wanted = {(c["type"], c["id"]) for c in (inventory if components is None else selected)}
+    wanted.update(pairs[key] for key in list(wanted) if key in pairs)
+    selected = validate_components(platform, [{"type": t, "id": i} for t, i in wanted])
     name, version = SDK_VERSIONS[platform]
     try:
         installed = importlib.metadata.version(name)
@@ -103,6 +115,21 @@ def preflight_collection(
     if installed != version:
         raise InvalidSnapshotError("Workspace collection requires the pinned selected SDK version")
     return selected
+
+
+def _repeated_ids_message(conflicts, shown=3):
+    def visible(text):
+        return "".join(
+            f"\\u{ord(c):04X}" if ord(c) < 32 or 127 <= ord(c) <= 159 else c for c in text
+        )
+
+    names = [f"{visible(identity)} ({', '.join(kinds)})" for identity, kinds in conflicts[:shown]]
+    more = f", and {len(conflicts) - shown} more" if len(conflicts) > shown else ""
+    return (
+        "Workspace usage cannot check a component ID that repeats in the snapshot. "
+        f"These IDs repeat: {', '.join(names)}{more}. "
+        "Use --workspace-usage-component TYPE=ID to choose components whose IDs do not repeat."
+    )
 
 
 def _initial(scope, project_ids, started_at):
@@ -791,15 +818,28 @@ def collect_workspace_usage(
             report("info", source.describe(acquired.get("client_id")))
         retrieval = acquired["retrieval"]
         limitations = list(retrieval["limitations"]) + acquired.get("matching_limitations", [])
+        # Ask the SDK about a shared derived-field ID once, under its metric or
+        # dimension type, then give the derived-field entry the same result.
+        pairs, _ = shared_component_ids((c["type"], c["id"]) for c in selected)
+        lookup = [
+            c for c in selected if c["type"] != "derived_field" or (c["type"], c["id"]) not in pairs
+        ]
         matches = (
             match_projects(
-                implementation.platform, acquired["projects"], selected, acquired["checked_at"]
+                implementation.platform, acquired["projects"], lookup, acquired["checked_at"]
             )
             if acquired["projects"]
             else None
         )
     if matches is not None:
-        results = matches.results
+        results = list(matches.results)
+        for record in matches.results:
+            partner = pairs.get((record["component"]["type"], record["component"]["id"]))
+            if partner is not None:
+                results.append(
+                    {**deepcopy(record), "component": {"type": partner[0], "id": partner[1]}}
+                )
+        results.sort(key=lambda r: (r["component"]["type"], r["component"]["id"]))
         limitations.extend(matches.limitations)
     elif retrieval["status"] == "complete" and retrieval["projects_discovered"] == 0:
         results = [candidate_record(c, acquired["checked_at"], []) for c in selected]

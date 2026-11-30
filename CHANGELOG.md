@@ -4,6 +4,32 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- `--collect-workspace-usage` now works on a CJA snapshot that holds a derived
+  field. `cja_auto_sdr` writes each derived field twice, as a metric or
+  dimension row and as a derived field entry with the same ID. Before this,
+  the run stopped with exit 3 and the message "Unknown or ambiguous Workspace
+  component identity". Now the two entries count as one component. The tool
+  asks about the ID once, and the report shows the same usage on both entries.
+  `--workspace-usage-component TYPE=ID` accepts such a component under either
+  type. The saved evidence format does not change, and evidence from 1.3.0
+  still loads.
+- Any other repeated component ID still stops collection with exit 3. The
+  message now names the first three repeated IDs with their types and points
+  to `--workspace-usage-component TYPE=ID`.
+- The warning "duplicate component ids in snapshot" no longer names a derived
+  field and the metric or dimension row that shares its ID. It still names
+  every other repeated ID.
+
+### Changed
+
+- The Workspace usage guide now says that every collected result has the
+  status `partial` by design, and that `collection.retrieval.status` and the
+  limitations show how complete the project traversal was. It also says that
+  the HTML size limit comes from the snapshot and not from the usage scope,
+  and that a report over the limit writes no file.
+
 ## [1.3.0] - 2026-11-29
 
 ### Added
