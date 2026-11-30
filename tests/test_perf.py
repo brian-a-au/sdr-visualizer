@@ -162,6 +162,27 @@ def test_fixture_and_corpus_tier_budgets_agree_exactly():
     assert perf_check.TREND_SIZE_BUDGET_BYTES == 4_500_000
 
 
+def test_usage_tier_budgets_match_the_renderer_limits():
+    from sdr_visualizer.core.exceptions import InvalidSnapshotError
+    from sdr_visualizer.render.workspace_usage import check_artifact_size
+
+    assert perf_check.USAGE_SMALL_SIZE_BUDGET_BYTES == 2_000_000
+    for count, budget in (
+        (100, perf_check.USAGE_SMALL_SIZE_BUDGET_BYTES),
+        (500, perf_check.MEDIUM_SIZE_BUDGET_BYTES),
+        (1000, perf_check.SIZE_BUDGET_BYTES),
+        (2000, perf_check.XL_SIZE_BUDGET_BYTES),
+    ):
+        payload = {
+            "workspace_usage": {},
+            "meta": {"component_count": count},
+            "graph": {"edges": []},
+        }
+        check_artifact_size(payload, "x" * (budget - 1), kind="html")
+        with pytest.raises(InvalidSnapshotError):
+            check_artifact_size(payload, "x" * budget, kind="html")
+
+
 @pytest.mark.parametrize("delta,expected", [(-1, None), (0, "90%"), (1, "90%")])
 def test_headroom_note_boundary(delta, expected):
     note = perf_check._headroom_note("CJA-100", 450_000 + delta, 500_000)

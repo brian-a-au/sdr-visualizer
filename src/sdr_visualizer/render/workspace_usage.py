@@ -43,7 +43,7 @@ def check_artifact_size(payload, text, *, kind):
             limit = next(
                 cap
                 for size, cap in (
-                    (100, 500_000),
+                    (100, 2_000_000),
                     (500, 2_000_000),
                     (1000, 4_000_000),
                     (2000, 8_000_000),

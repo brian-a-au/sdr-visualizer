@@ -202,7 +202,11 @@ Workspace project lists render lazily in pages of 50, retaining all accepted
 projects in the payload. Usage-specific file, project, subprocess, and output
 caps are documented in [WORKSPACE_USAGE.md](WORKSPACE_USAGE.md#bounds-persistence-and-privacy).
 These new rejection limits apply only when usage is enabled. They do not loosen
-the existing report budgets or change no-usage acceptance.
+the existing report budgets or change no-usage acceptance. One usage limit is
+larger than the matching report budget. At the 100-component tier, HTML with
+usage may be up to 2,000,000 bytes, while the budget for a report without usage
+stays at 500,000 bytes. [PERFORMANCE.md](PERFORMANCE.md#published-performance-budgets)
+gives the reason.
 
 These are display bounds, not data-loss rules: filtering and progressive
 disclosure continue to operate on the complete embedded data.

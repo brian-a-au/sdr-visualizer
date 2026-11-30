@@ -441,8 +441,13 @@ def main() -> int:
                 )
                 checked += 1
 
-                project_count = 500 if case.expected_components == 100 else 10_000
-                encoded = usage_fixture.usage_json(implementation, project_count=project_count)
+                project_count = 10_000
+                # Each "<" takes six bytes in the HTML, so the 100-component
+                # report lands just under its 2,000,000-byte usage limit.
+                suffix = "<" * 15 if case.expected_components == 100 else ""
+                encoded = usage_fixture.usage_json(
+                    implementation, project_count=project_count, name_suffix=suffix
+                )
                 usage_fixture.attach_usage(implementation, encoded)
                 usage_path = Path(tmp) / f"{case.path.stem}-usage.html"
                 usage_path.write_text(render(implementation), encoding="utf-8")

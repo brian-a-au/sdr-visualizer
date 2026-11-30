@@ -66,15 +66,16 @@ def test_bound_evidence_cannot_move_to_changed_snapshot():
 @pytest.mark.parametrize(
     ("count", "edges", "extra", "limit", "exclusive"),
     [
-        (0, 0, None, 500_000, True),
-        (100, 0, None, 500_000, True),
+        (0, 0, None, 2_000_000, True),
+        (100, 0, None, 2_000_000, True),
         (101, 0, None, 2_000_000, True),
         (501, 0, None, 4_000_000, True),
         (1001, 0, None, 8_000_000, True),
         (2001, 0, None, 16_000_000, False),
         (100, 8001, None, 16_000_000, False),
-        (100, 0, "changes", 1_000_000, True),
-        (100, 0, "trend", 1_000_000, True),
+        (100, 0, "changes", 2_500_000, True),
+        (100, 0, "trend", 2_500_000, True),
+        (101, 0, "changes", 2_500_000, True),
     ],
 )
 def test_html_size_tiers_and_utf8_bytes(count, edges, extra, limit, exclusive):
@@ -95,6 +96,15 @@ def test_html_size_tiers_and_utf8_bytes(count, edges, extra, limit, exclusive):
         check_artifact_size(payload, "é" * limit, kind="html")
 
 
+@pytest.mark.parametrize("size", [513_132, 567_598])
+def test_small_tier_accepts_report_sizes_seen_on_small_data_views(size):
+    """Two small data views with Workspace usage gave reports of these sizes."""
+    from sdr_visualizer.render.workspace_usage import check_artifact_size
+
+    payload = {"workspace_usage": {}, "meta": {"component_count": 90}, "graph": {"edges": []}}
+    check_artifact_size(payload, "x" * size, kind="html")
+
+
 def test_json_and_normalized_caps_preserve_legacy_behavior():
     from sdr_visualizer.render.workspace_usage import check_artifact_size
 
@@ -110,7 +120,7 @@ def test_real_renderer_rejects_oversize_without_dropping_evidence():
     impl, evidence = attached()
     payload = build_payload_with_options(impl)
     with pytest.raises(InvalidSnapshotError, match="html"):
-        render_payload(payload, title="é" * 250_000)
+        render_payload(payload, title="é" * 1_000_000)
     assert payload["workspace_usage"]["evidence"] == evidence
 
 

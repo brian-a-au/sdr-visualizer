@@ -35,6 +35,17 @@ HTML size is measured in UTF-8 bytes using decimal units (1 KB = 1,000 bytes;
 4,000,000, and 8,000,000 bytes. The comparison/trend allowance is 500,000
 bytes, applied once.
 
+A report with optional [Workspace usage](WORKSPACE_USAGE.md) has one different
+size limit. At the 100-component tier, its HTML limit is 2,000,000 bytes
+instead of 500,000, the same as the 500-component tier. Every report holds the
+D3 library and the report JavaScript, and these two files alone use about
+346,000 bytes. The normalized usage may be up to 1,048,576 bytes. A synthetic
+100-component report with usage at that cap is 1,431,035 bytes, so it fits.
+The HTML writes each `<` as the six-byte escape `\u003c`. A report whose project
+names or IDs hold many `<` characters can therefore still go over the limit.
+The other three tiers are the same with or without usage. The build time and
+browser targets in the table do not change.
+
 In plain terms:
 
 - **Build time** is how long Python takes to adapt the snapshot, analyze it,
@@ -78,10 +89,11 @@ accept/reject limits.
 
 ## What happens when a view reaches its display limit
 
-Optional [Workspace usage](WORKSPACE_USAGE.md) adds bounded evidence without
-relaxing these budgets. Supplemented HTML must fit the smallest containing tier
-(decimal UTF-8 byte limits: 500,000; 2,000,000; 4,000,000; 8,000,000), plus the
-existing 500,000-byte comparison/trend allowance once. Outside the component/edge
+Optional [Workspace usage](WORKSPACE_USAGE.md) adds bounded evidence. Supplemented
+HTML must fit the smallest containing tier (decimal UTF-8 byte limits: 2,000,000;
+2,000,000; 4,000,000; 8,000,000), plus the existing 500,000-byte comparison/trend
+allowance once. Only the 100-component limit differs from the table above, as
+described there. Outside the component/edge
 envelope, supplemented HTML is capped at 16,000,000 bytes; speed remains best-effort.
 Full JSON output with usage is capped at 16,000,000 bytes, and its normalized
 usage branch at 1,048,576 bytes. Oversized input rejects rather than dropping
@@ -159,9 +171,13 @@ Two CI gates cover all four budget columns.
 - a deterministic graph case stays just inside the 8,000-edge envelope;
 - a comparison runs the large CJA fixture against a mutated baseline, with a
   build budget of 1.5 times the 1,000-component tier and 0.5 MB of additional
-  size allowance; and
+  size allowance;
 - a six-snapshot trend allows one second of build time per snapshot and 0.5 MB
-  of additional size.
+  of additional size; and
+- each of the five tier fixtures runs again with synthetic Workspace usage of
+  10,000 projects, measured against the usage HTML limit of its tier. In the
+  100-component case, each project name ends with 15 `<` characters, so the
+  report is about 1,840,000 bytes, close to its 2,000,000-byte limit.
 
 Build time is the median of three runs.
 
@@ -220,8 +236,8 @@ One representative Python-side run looks like this:
 [CJA-XL] build time: 0.08s   (budget 12.0s, median of 3)
 [CJA-XL] HTML size : 1.09MB  (budget 8MB)
 [cja_snapshot_small-usage] build time: 0.02s   (budget 1.0s, median of 3)
-[cja_snapshot_small-usage] HTML size : 0.48MB  (budget 0.5MB)
-warning: [cja_snapshot_small-usage] HTML size at 95% of budget
+[cja_snapshot_small-usage] HTML size : 1.84MB  (budget 2MB)
+warning: [cja_snapshot_small-usage] HTML size at 92% of budget
 [cja_snapshot_medium-usage] build time: 0.24s   (budget 3.0s, median of 3)
 [cja_snapshot_medium-usage] HTML size : 1.18MB  (budget 2MB)
 [cja_snapshot_large-usage] build time: 0.30s   (budget 6.0s, median of 3)
