@@ -6,6 +6,9 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [1.3.4] - 2026-11-30
 
+No exit code changes in this release. The credential lookup chooses the same
+source and the same values as before.
+
 ### Added
 
 - A release check, `scripts/workspace_collection_smoke.py`, installs the built
@@ -32,8 +35,9 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 ### Notes
 
 - Releases 1.3.2 and 1.3.3 loosened a published size budget, although each
-  had only a new patch version. `docs/PRODUCT_CONTRACT.md` says that loosening a published
-  performance budget is a breaking change. The two changes are these:
+  had only a new patch version. `docs/PRODUCT_CONTRACT.md` says that
+  loosening a published performance budget is a breaking change. The two
+  changes are these:
   - 1.3.2 raised the limit for a report with Workspace usage for a snapshot of
     100 components or fewer from 500,000 to 2,000,000 bytes. With a comparison
     or trend, that limit went from 1,000,000 to 2,500,000 bytes.
@@ -83,8 +87,6 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   import path, then the package folder, then site-packages. The worker still
   gets only the fixed list of environment variables, still has no home folder
   and still never loads a module from the working folder.
-- No exit code changes in this release. The credential lookup chooses the same
-  source and the same values as before.
 
 ## [1.3.3] - 2026-11-30
 
