@@ -45,9 +45,14 @@ are mutually exclusive and apply only to `--live`. The executable and explicit
 configuration paths must be absolute. Live discovery accepts
 `cja_auto_sdr` 3.11.8 or newer, reported as a plain `X.Y.Z` version. Older
 versions, pre-release or local builds, and other tools fail closed before
-credentials are used. Versions newer than 3.13.11 run with a warning. Live and
+credentials are used. Versions newer than 3.14.0 run with a warning. Live and
 saved discovery output are both validated by shape. No generator is installed
 automatically.
+
+Live discovery runs `cja_auto_sdr` in the folder where you run the command.
+`cja_auto_sdr` 3.14.0 and newer reads a `.env` file from that folder or from
+one of its parent folders, and such a file can change the credential that it
+uses. See the `cja_auto_sdr` documentation for its lookup order.
 
 The command currently targets macOS and Linux, using POSIX process and
 owner-only output protections. Windows execution is not qualified. The generated

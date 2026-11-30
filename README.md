@@ -135,6 +135,12 @@ Add `--profile NAME` to either live command to run the generator with a named
 credential profile, e.g., `sdr-visualizer --dataview dv_prod_web --profile
 client-a`. The generator reads the profile from `~/.cja/orgs` or `~/.aa/orgs`.
 
+sdr-visualizer runs the generator in the folder where you run the command.
+`cja_auto_sdr` 3.14.0 and newer reads a `.env` file from that folder or from
+one of its parent folders, and `aa_auto_sdr` 1.26.0 and newer reads a `.env`
+file from that folder. Such a file can change the credential that the
+generator uses. See the generator's own documentation for its lookup order.
+
 AA live mode reads the generator's JSON snapshot from stdout and embeds the
 supported normalized component catalog in the report. Keep the original
 generator snapshot when you need platform-specific details that the visualizer
