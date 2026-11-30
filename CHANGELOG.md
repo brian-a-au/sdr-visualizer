@@ -16,6 +16,22 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   lists it. The 1.3.3 release check rendered a fixture only, so it could not
   find the fault below.
 
+### Notes
+
+- Releases 1.3.2 and 1.3.3 loosened a published size budget in patch
+  releases. `docs/PRODUCT_CONTRACT.md` says that loosening a published
+  performance budget is a breaking change. The two changes are these:
+  - 1.3.2 raised the limit for a report with Workspace usage for a snapshot of
+    100 components or fewer from 500,000 to 2,000,000 bytes. With a comparison
+    or trend, that limit went from 1,000,000 to 2,500,000 bytes.
+  - 1.3.3 counts each `<` in the usage data as one byte in the HTML size
+    check, while the file writes it as six bytes. A written file can
+    therefore be up to 5,242,880 bytes over its limit.
+
+  Both changes only let more reports through, and neither refuses a report
+  that passed before. The entries for 1.3.2 and 1.3.3 below are left as
+  released.
+
 ### Fixed
 
 - `--collect-workspace-usage` now works when the `workspace-aa` extra is
