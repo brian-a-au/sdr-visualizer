@@ -135,7 +135,7 @@ def test_stub_blocks_connections_and_answers_only_known_routes(tmp_path):
 import json, runpy, socket
 stub = runpy.run_path({str(stub)!r})
 try:
-    socket.create_connection(("cja.adobe.io", 443))
+    socket.create_connection(("192.0.2.1", 9), timeout=2)
 except OSError:
     pass
 else:
@@ -178,3 +178,67 @@ def test_release_workflow_and_checklist_run_the_check():
     command = "uv run python scripts/workspace_collection_smoke.py dist/packages/"
     assert command in workflow
     assert command in releasing
+
+
+REAL_HOSTS = ("adobe.io", "adobelogin.com", "adobe.com")
+
+
+def test_probe_targets_no_real_host():
+    assert not any(host in smoke.PROBE_CODE for host in REAL_HOSTS)
+    assert "192.0.2.1" in smoke.PROBE_CODE
+    assert ".invalid" in smoke.PROBE_CODE
+
+
+def test_probe_runs_under_the_jail():
+    python = Path("/venv/bin/python")
+    assert smoke.probe_command(python, ["jail", "-x"]) == [
+        "jail",
+        "-x",
+        str(python),
+        "-c",
+        smoke.PROBE_CODE,
+    ]
+    assert smoke.probe_command(python, []) == [str(python), "-c", smoke.PROBE_CODE]
+
+
+def test_probe_fails_when_the_stub_did_not_block_the_attempt():
+    """A block that is not the stub's own, e.g. a firewall, does not count."""
+    other_block = (
+        "import socket\n"
+        "def refuse(*args, **kwargs):\n"
+        "    raise OSError('refused by something else')\n"
+        "socket.socket.connect = refuse\n"
+        "socket.create_connection = refuse\n"
+        "socket.getaddrinfo = refuse\n"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-I", "-c", other_block + smoke.PROBE_CODE],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert completed.returncode != 0
+    assert "stub did not block" in completed.stderr
+
+
+def _run_result(returncode):
+    return subprocess.CompletedProcess([], returncode)
+
+
+@pytest.mark.parametrize("platform", ["darwin", "linux"])
+def test_jail_is_used_only_when_it_works(monkeypatch, platform):
+    monkeypatch.setattr(smoke.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(smoke.subprocess, "run", lambda *args, **kwargs: _run_result(1))
+    assert smoke.network_jail(platform) == []
+    monkeypatch.setattr(smoke.subprocess, "run", lambda *args, **kwargs: _run_result(0))
+    assert smoke.network_jail(platform)[0] == (
+        "sandbox-exec" if platform == "darwin" else "unshare"
+    )
+
+
+def test_no_jail_without_the_tool_or_on_other_platforms(monkeypatch):
+    monkeypatch.setattr(smoke.shutil, "which", lambda name: None)
+    assert smoke.network_jail("darwin") == []
+    assert smoke.network_jail("linux") == []
+    assert smoke.network_jail("win32") == []

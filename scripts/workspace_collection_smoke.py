@@ -321,31 +321,53 @@ def check_run(
     return served
 
 
-def network_jail() -> list[str]:
+SANDBOX_PROFILE = "(version 1)(allow default)(deny network*)"
+
+
+def network_jail(platform: str = sys.platform) -> list[str]:
     """Return an OS command prefix that denies all network access, when one works here.
 
     The stub already blocks every connection inside each Python process. This is a
-    second wall for the platforms that offer one without extra privileges.
+    second wall for the platforms that offer one without extra privileges. Each
+    prefix is tried once with ``true``, because it can fail where it exists, e.g.
+    ``sandbox-exec`` inside another sandbox.
     """
-    if sys.platform == "darwin" and shutil.which("sandbox-exec"):
-        return ["sandbox-exec", "-p", "(version 1)(allow default)(deny network*)"]
-    if sys.platform.startswith("linux") and shutil.which("unshare"):
-        prefix = ["unshare", "--net", "--map-root-user"]
-        probe = subprocess.run([*prefix, "true"], capture_output=True, check=False)
-        if probe.returncode == 0:
-            return prefix
-    return []
+    if platform == "darwin":
+        tool, prefix = "sandbox-exec", ["sandbox-exec", "-p", SANDBOX_PROFILE]
+    elif platform.startswith("linux"):
+        tool, prefix = "unshare", ["unshare", "--net", "--map-root-user"]
+    else:
+        return []
+    if not shutil.which(tool):
+        return []
+    probe = subprocess.run([*prefix, "true"], capture_output=True, check=False)
+    return prefix if probe.returncode == 0 else []
 
 
+# The probe aims only at targets that no real host can answer, so it reaches
+# nothing even when the stub is missing and no jail exists. 192.0.2.1 is in the
+# documentation range TEST-NET-1, and .invalid is a reserved name that never
+# resolves. Each attempt must fail with the stub's own error.
 PROBE_CODE = """
 import socket
-try:
-    socket.create_connection(("ims-na1.adobelogin.com", 443), timeout=5)
-except OSError:
-    pass
-else:
-    raise SystemExit("a connection was opened")
+STUB = "blocked by the release check stub"
+for attempt in (
+    lambda: socket.create_connection(("192.0.2.1", 9), timeout=2),
+    lambda: socket.getaddrinfo("sdr-visualizer-probe.invalid", 443),
+):
+    try:
+        attempt()
+    except OSError as error:
+        if STUB not in str(error):
+            raise SystemExit("the stub did not block the attempt: " + str(error))
+    else:
+        raise SystemExit("the stub did not block the attempt: a connection was opened")
 """
+
+
+def probe_command(python: Path, jail: list[str]) -> list[str]:
+    """Return the probe command, under the same jail as the collection."""
+    return [*jail, str(python), "-c", PROBE_CODE]
 
 
 def _venv_paths(venv: Path) -> tuple[Path, Path]:
@@ -415,8 +437,8 @@ def smoke_install_set(
         (site / f"{STUB_MODULE}.py").write_text(stub_source(log), encoding="utf-8")
         (site / f"{STUB_MODULE}.pth").write_text(f"import {STUB_MODULE}\n", encoding="utf-8")
         # Prove that the block is active in this environment before any collection.
-        _run([str(python), "-c", PROBE_CODE], label=label, stage="probe", cwd=work, env=run_env)
-        if [event["kind"] for event in read_log(log)] != ["loaded", "network"]:
+        _run(probe_command(python, jail), label=label, stage="probe", cwd=work, env=run_env)
+        if [event["kind"] for event in read_log(log)] != ["loaded", "network", "network"]:
             raise CollectionSmokeFailure(f"[{label}: probe] the stub did not block a connection")
         for platform in platforms:
             fixture, _, component = snapshot_target(platform)

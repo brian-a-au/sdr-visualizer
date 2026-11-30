@@ -129,9 +129,12 @@ Installing the extras downloads their packages from PyPI. Each environment then
 runs `sdr-visualizer --collect-workspace-usage` from the installed wheel for
 each platform that its extras support. A stub module in that environment
 answers with synthetic Adobe data and blocks every network connection in the
-CLI and in both workers. On macOS it also runs the collection under
-`sandbox-exec` with all network access denied, and on Linux under
-`unshare --net` when the runner allows it. The check fails when a collection
+CLI and in both workers. Before any collection, a probe checks that the stub
+blocks a connection. The probe aims only at a documentation address and a
+reserved `.invalid` name, so it reaches no real host even without the stub. The
+probe and the collection also run under `sandbox-exec` on macOS or
+`unshare --net` on Linux, with all network access denied, when that tool works
+on the machine. The check fails when a collection
 makes no request, reports a failed lookup, does not match the synthetic
 project, or tries to open a connection. It is not a live Adobe check. Record
 its output for each install set.
