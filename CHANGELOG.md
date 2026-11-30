@@ -4,6 +4,18 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- A release check, `scripts/workspace_collection_smoke.py`, installs the built
+  wheel into a fresh environment once for each optional extra and once with
+  all extras. Each environment runs a Workspace usage collection from the
+  installed wheel against a local stub of Adobe. The stub blocks every network
+  connection, so no request leaves the machine. The check fails when a
+  collection makes no request or reports a failed lookup. The release workflow
+  runs it after the installed-artifact smoke check, and `docs/RELEASING.md`
+  lists it. The 1.3.3 release check rendered a fixture only, so it could not
+  find the fault below.
+
 ### Fixed
 
 - `--collect-workspace-usage` now works when the `workspace-aa` extra is

@@ -144,6 +144,9 @@ jobs:
       - name: Smoke installed artifacts
         run: uv run python scripts/package_smoke_check.py dist/packages/ --browser
 
+      - name: Collect Workspace usage from the installed wheel
+        run: uv run python scripts/workspace_collection_smoke.py dist/packages/
+
       - name: Generate SHA256SUMS
         run: cd dist/packages && sha256sum -- *.whl *.tar.gz > ../SHA256SUMS
 

@@ -119,8 +119,22 @@ artifact in its own clean environment outside the checkout:
 ```bash
 uv build --out-dir dist/packages
 uv run python scripts/package_smoke_check.py dist/packages/ --browser
+uv run python scripts/workspace_collection_smoke.py dist/packages/
 (cd dist/packages && sha256sum *.whl *.tar.gz)
 ```
+
+The Workspace collection check installs the wheel into a fresh environment
+once for each optional extra in `pyproject.toml` and once with all extras.
+Installing the extras downloads their packages from PyPI. Each environment then
+runs `sdr-visualizer --collect-workspace-usage` from the installed wheel for
+each platform that its extras support. A stub module in that environment
+answers with synthetic Adobe data and blocks every network connection in the
+CLI and in both workers. On macOS it also runs the collection under
+`sandbox-exec` with all network access denied, and on Linux under
+`unshare --net` when the runner allows it. The check fails when a collection
+makes no request, reports a failed lookup, does not match the synthetic
+project, or tries to open a connection. It is not a live Adobe check. Record
+its output for each install set.
 
 The `--browser` smoke gate executes catalog, Trend, and lineage reports generated
 by each independently installed distribution in both Chromium and WebKit before
@@ -352,7 +366,7 @@ checklist remains authoritative.
 | R10 user-visible timing | cold/warm layout-inclusive browser gate | pending |
 | R11 immutable action pins | workflow-policy check | pending |
 | R12 PyPI-before-GitHub ordering | workflow-policy check + authorized tag run | pending |
-| R13 installed artifacts | wheel/sdist smoke + digests | pending |
+| R13 installed artifacts | wheel/sdist smoke + installed Workspace collection for each extra and all extras + digests | pending |
 | R14 minimal runtime dependencies | metadata/export/audit and project/D3 notice evidence | pending |
 | R15 shipped, consistent docs | Markdown links + source-distribution check | pending |
 | R16 safe sharing guidance | README review | pending |

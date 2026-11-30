@@ -93,6 +93,7 @@ obligations still apply.
 | Non-browser suite and coverage result | pending |
 | Package metadata, dependency export, audit, and project LICENSE / vendored D3 ISC notice signoff | pending |
 | Wheel and source-distribution smoke result | pending |
+| Installed Workspace collection result for each extra and all extras | pending |
 | Catalog automated browser accessibility and keyboard result | pending |
 | Manual assistive-technology testing (optional; no release blocker) | not performed (optional) |
 | Durable evidence permalink | pending |
@@ -250,7 +251,7 @@ renumber these requirements.
 | R10 user-visible timing | cold/warm layout-inclusive browser gate | pending |
 | R11 immutable action pins | workflow-policy check | pending |
 | R12 PyPI-before-GitHub ordering | workflow-policy check + authorized tag run | pending |
-| R13 installed artifacts | wheel/sdist smoke + digests | pending |
+| R13 installed artifacts | wheel/sdist smoke + installed Workspace collection for each extra and all extras + digests | pending |
 | R14 minimal runtime dependencies | metadata/export/audit and project/D3 notice evidence | pending |
 | R15 shipped, consistent docs | Markdown links + source-distribution check | pending |
 | R16 safe sharing guidance | README review | pending |
