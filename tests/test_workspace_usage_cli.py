@@ -750,3 +750,121 @@ def test_partial_collection_failure_warns_and_preserves_positive_results(
     assert evidence["collection"]["status"] == "partial"
     assert any(result["projects"] for result in evidence["results"])
     assert "Workspace lookup failed" in capsys.readouterr().err
+
+
+def _over_limit_title():
+    # The clean snapshot has under 100 components, so its limit is 2,000,000 bytes.
+    return ["--title", "x" * 2_100_000]
+
+
+def test_report_over_html_limit_keeps_collected_evidence(tmp_path, empty_lookup, capsys):
+    import stat
+
+    args = command(tmp_path)
+    saved = tmp_path / "report.workspace-usage.json"
+    # Files from an earlier run. The reports must stay, and the sidecar is replaced.
+    (tmp_path / "report.html").write_text("prior HTML")
+    (tmp_path / "report.json").write_text("prior JSON")
+    saved.write_text("prior evidence")
+    saved.chmod(0o644)
+    assert main(args + _over_limit_title()) == 3
+    assert len(empty_lookup) == 1
+    assert (tmp_path / "report.html").read_text() == "prior HTML"
+    assert (tmp_path / "report.json").read_text() == "prior JSON"
+    assert not list(tmp_path.glob(".*.tmp"))
+    assert json.loads(saved.read_text())["target"]["platform"] == "cja"
+    assert stat.S_IMODE(saved.stat().st_mode) == 0o600
+    err = capsys.readouterr().err
+    assert "limit 2,000,000" in err
+    assert f"kept the collected Workspace usage in {saved}" in err
+    assert "no report was written" in err
+    # The kept file replays without a new collection once the report fits.
+    replay = [args[0], "--workspace-usage", str(saved), "--workspace-usage-org", "org"]
+    assert main(replay + ["--output", str(tmp_path / "replay.html")]) == 0
+    assert len(empty_lookup) == 1
+    replayed = extract_payload((tmp_path / "replay.html").read_text())
+    assert replayed["workspace_usage"]["evidence"] == json.loads(saved.read_text())
+
+
+def test_report_over_json_limit_keeps_collected_evidence(tmp_path, monkeypatch, empty_lookup):
+    original = json.dumps
+
+    def oversized(value, *args, **kwargs):
+        if kwargs.get("indent") == 2:
+            return "x" * 16_000_001
+        return original(value, *args, **kwargs)
+
+    monkeypatch.setattr(json, "dumps", oversized)
+    destination = tmp_path / "evidence.json"
+    assert main(command(tmp_path) + ["--workspace-usage-output", str(destination)]) == 3
+    assert not (tmp_path / "report.html").exists()
+    assert not (tmp_path / "report.json").exists()
+    assert original(json.loads(destination.read_text()))
+    assert not (tmp_path / "report.workspace-usage.json").exists()
+
+
+def test_usage_over_its_own_cap_still_writes_nothing(tmp_path, monkeypatch, empty_lookup, capsys):
+    # Import the render module first. It copies the cap by name when it is first
+    # imported, so a first import during this test would keep the value 10 for
+    # every later test in the same process.
+    import sdr_visualizer.render.workspace_usage  # noqa: F401
+    from sdr_visualizer.core import workspace_usage as core
+
+    monkeypatch.setattr(core, "MAX_PAYLOAD_BYTES", 10)
+    assert main(command(tmp_path)) == 3
+    assert len(empty_lookup) == 1
+    assert not (tmp_path / "report.html").exists()
+    assert not (tmp_path / "report.workspace-usage.json").exists()
+    err = capsys.readouterr().err
+    assert "normalized payload byte limit" in err
+    assert "kept the collected" not in err
+
+
+def test_replay_over_html_limit_writes_no_evidence_file(tmp_path, empty_lookup, capsys):
+    args = command(tmp_path)
+    assert main(args) == 0
+    saved = tmp_path / "report.workspace-usage.json"
+    replay = [args[0], "--workspace-usage", str(saved), "--workspace-usage-org", "org"]
+    capsys.readouterr()
+    evidence = saved.read_bytes()
+    assert main(replay + ["--output", str(tmp_path / "replay.html")] + _over_limit_title()) == 3
+    assert saved.read_bytes() == evidence
+    assert not (tmp_path / "replay.html").exists()
+    assert not (tmp_path / "replay.workspace-usage.json").exists()
+    assert "kept the collected" not in capsys.readouterr().err
+
+
+def test_evidence_write_failure_after_size_refusal_is_reported(
+    tmp_path, monkeypatch, empty_lookup, capsys
+):
+    from sdr_visualizer.cli import workspace_usage as helper
+
+    def fail(*_args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(helper.os, "replace", fail)
+    saved = tmp_path / "report.workspace-usage.json"
+    saved.write_text("prior evidence")
+    # A failed write is a runtime failure, as in a run that is not refused.
+    assert main(command(tmp_path) + _over_limit_title()) == 1
+    assert saved.read_text() == "prior evidence"
+    assert not list(tmp_path.glob(".*.tmp"))
+    err = capsys.readouterr().err
+    assert "limit 2,000,000" in err
+    assert "disk full" in err
+    assert "kept the collected" not in err
+
+
+def test_interrupt_while_keeping_evidence_after_size_refusal(
+    tmp_path, monkeypatch, empty_lookup, capsys
+):
+    from sdr_visualizer.cli import workspace_usage as helper
+
+    def interrupt(*_args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(helper.os, "replace", interrupt)
+    assert main(command(tmp_path) + _over_limit_title()) == 1
+    assert not (tmp_path / "report.workspace-usage.json").exists()
+    assert not list(tmp_path.glob(".*.tmp"))
+    assert "Workspace artifact writing interrupted" in capsys.readouterr().err

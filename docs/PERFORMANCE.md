@@ -41,10 +41,22 @@ instead of 500,000, the same as the 500-component tier. Every report holds the
 D3 library and the report JavaScript, and these two files alone use about
 346,000 bytes. The normalized usage may be up to 1,048,576 bytes. A synthetic
 100-component report with usage at that cap is 1,431,035 bytes, so it fits.
-The HTML writes each `<` as the six-byte escape `\u003c`. A report whose project
-names or IDs hold many `<` characters can therefore still go over the limit.
 The other three tiers are the same with or without usage. The build time and
 browser targets in the table do not change.
+
+The HTML writes each `<` as the six-byte escape `\u003c`, and the cap on the
+normalized usage counts that character as one byte. The size check for a
+report with usage therefore counts each `<` in the usage data as one byte too.
+Project names or IDs with many `<` characters cannot push usage that is within
+its cap over the HTML limit. The written file can then be larger than its
+limit. The escape adds five bytes for each `<` in the usage data, which is at
+most 5,242,880 bytes, so the written file is never more than that over its
+limit. In a synthetic 100-component report the escape added 4,921,350 bytes.
+The written file was 6,388,904 bytes, which is 4,388,904 bytes over its
+2,000,000-byte limit, and it was counted as 1,467,554 bytes. That file rendered
+in 79 ms in a local Chromium run, against the 200 ms target. This local
+measurement is not a CI gate. A `<` in the snapshot's own text is counted as
+written, as before.
 
 In plain terms:
 
@@ -96,7 +108,9 @@ allowance once. Only the 100-component limit differs from the table above, as
 described there. Outside the component/edge
 envelope, supplemented HTML is capped at 16,000,000 bytes; speed remains best-effort.
 Full JSON output with usage is capped at 16,000,000 bytes, and its normalized
-usage branch at 1,048,576 bytes. Oversized input rejects rather than dropping
+usage branch at 1,048,576 bytes. The HTML size is counted as described under
+[Published performance budgets](#published-performance-budgets), with each `<`
+in the usage data as one byte. Oversized input rejects rather than dropping
 evidence; no-usage acceptance remains unchanged.
 
 The local build budget includes usage validation and rendering. Optional network
@@ -175,9 +189,10 @@ Two CI gates cover all four budget columns.
 - a six-snapshot trend allows one second of build time per snapshot and 0.5 MB
   of additional size; and
 - each of the five tier fixtures runs again with synthetic Workspace usage of
-  10,000 projects, measured against the usage HTML limit of its tier. In the
+  10,000 projects. The gate compares the written file size with the usage
+  HTML limit of its tier, without the `<` count described above. In the
   100-component case, each project name ends with 15 `<` characters, so the
-  report is about 1,840,000 bytes, close to its 2,000,000-byte limit.
+  written file is about 1,840,000 bytes, close to 2,000,000 bytes.
 
 Build time is the median of three runs.
 

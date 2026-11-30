@@ -404,17 +404,44 @@ larger than the 500,000-byte budget for a report without usage. Every report
 holds the D3 library and the report JavaScript, and these two files alone use
 about 346,000 bytes. With ordinary project names, a 100-component report whose
 usage is at the 1,048,576-byte cap fits. The HTML writes each `<` as a six-byte
-escape, so names or IDs with many `<` characters can still go over. Full report JSON has
+escape, while the usage cap counts it as one byte. The HTML size check counts
+each `<` in the usage data as one byte too, so names or IDs with many `<`
+characters do not put a report over its limit. The escape adds five bytes for
+each such `<`, so the written file can be up to 5,242,880 bytes over the
+limit. Full report JSON has
 the same 16,000,000-byte cap. Oversized evidence rejects without truncation and
 asks for a narrower scope. No-usage acceptance behavior is unchanged.
 
 The HTML limit comes from the number of components and reference edges in the
 snapshot, not from the usage scope. A narrower usage scope makes the evidence
-smaller, but it does not change the limit. When a report with usage is over
-its limit, the run stops with exit 3 and writes no file, not even the usage
-sidecar. Narrow the component or project scope before you collect again.
+smaller, but it does not change the limit. A snapshot whose own report is
+large for its tier can still put a report with usage over the limit.
 
-All intended feature artifacts are serialized and checked before writing.
+When the HTML or the full report JSON is over its limit, the run stops with
+exit 3 and writes no report. If the run collected usage with
+`--collect-workspace-usage`, it still writes the usage sidecar, and it prints
+the path of that file. The collection is then not lost. If that write fails,
+the run stops with exit 1.
+
+The kept sidecar has two limits:
+
+- The same snapshot and the same options give the same refusal on replay with
+  `--workspace-usage`. A replay fits only when the report is smaller for
+  another reason, e.g., a shorter `--title`. Removing `--compare-to` or
+  `--trend` removes the comparison data, but it also removes the 500,000-byte
+  allowance, so it helps only when that data is larger than the allowance.
+- A sidecar from a live run with `--dataview` or `--rsid` cannot be replayed,
+  because the raw snapshot is not saved. You can still read the evidence in
+  the file.
+
+To make the usage itself smaller, collect again with a narrower component or
+project scope. A replay that is over the limit writes no file. When the
+normalized usage is over its own 1,048,576-byte cap, the run writes no file at
+all, because that sidecar could never be replayed.
+
+All intended feature artifacts are serialized and checked before writing. The
+one exception is the usage sidecar that is kept after a report size refusal,
+as described above.
 Sibling temporary files are staged before final replacement. New HTML and full
 report JSON use normal umask-derived file creation permissions; replacements
 preserve their existing destination permissions. Standalone usage JSON uses
