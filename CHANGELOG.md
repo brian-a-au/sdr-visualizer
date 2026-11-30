@@ -16,6 +16,14 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   lists it. The 1.3.3 release check rendered a fixture only, so it could not
   find the fault below.
 
+### Changed
+
+- The warning for a failed Workspace lookup now names the failure category
+  and the number of requests, e.g., `Workspace lookup failed
+  (collection_error, 0 requests); retaining available evidence`. A count of 0
+  means that no request was made. The run still exits 0 and writes the
+  evidence, as before.
+
 ### Notes
 
 - Releases 1.3.2 and 1.3.3 loosened a published size budget in patch
