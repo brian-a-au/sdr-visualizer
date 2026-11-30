@@ -804,6 +804,10 @@ def test_report_over_json_limit_keeps_collected_evidence(tmp_path, monkeypatch, 
 
 
 def test_usage_over_its_own_cap_still_writes_nothing(tmp_path, monkeypatch, empty_lookup, capsys):
+    # Import the render module first. It copies the cap by name when it is first
+    # imported, so a first import during this test would keep the value 10 for
+    # every later test in the same process.
+    import sdr_visualizer.render.workspace_usage  # noqa: F401
     from sdr_visualizer.core import workspace_usage as core
 
     monkeypatch.setattr(core, "MAX_PAYLOAD_BYTES", 10)
