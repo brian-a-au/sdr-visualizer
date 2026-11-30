@@ -4,6 +4,8 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-11-30
+
 ### Added
 
 - A release check, `scripts/workspace_collection_smoke.py`, installs the built
@@ -29,8 +31,8 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Notes
 
-- Releases 1.3.2 and 1.3.3 loosened a published size budget in patch
-  releases. `docs/PRODUCT_CONTRACT.md` says that loosening a published
+- Releases 1.3.2 and 1.3.3 loosened a published size budget, although each
+  had only a new patch version. `docs/PRODUCT_CONTRACT.md` says that loosening a published
   performance budget is a breaking change. The two changes are these:
   - 1.3.2 raised the limit for a report with Workspace usage for a snapshot of
     100 components or fewer from 500,000 to 2,000,000 bytes. With a comparison
@@ -61,11 +63,12 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   table shows what each tier needs. The full tier keeps every rule that
   applied to every release before. A patch tier release needs the release
   workflow, the digest check after publication and a short record. A minor
-  tier release also needs the checks whose triggers its changes touch. A release that loosens a
-  published budget or contract is in the full tier, or its record names the
-  conflict. Each release has a record, and the record of the previous release
-  must exist before the next tag. New record templates for the patch and minor
-  tiers are in `docs/`. The release workflow does not change.
+  tier release also needs the checks whose triggers its changes touch. A
+  release that loosens a published budget or contract is in the full tier, or
+  its record names the conflict. Each release has a record, and the record of
+  the previous release must exist before the next tag. New record templates
+  for the patch and minor tiers are in `docs/`. The tiers do not change the
+  release workflow.
 
 ### Fixed
 
@@ -80,6 +83,8 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   import path, then the package folder, then site-packages. The worker still
   gets only the fixed list of environment variables, still has no home folder
   and still never loads a module from the working folder.
+- No exit code changes in this release. The credential lookup chooses the same
+  source and the same values as before.
 
 ## [1.3.3] - 2026-11-30
 
@@ -1216,7 +1221,8 @@ The following are explicitly internal and may change without notice:
 - Workspace project visualization (v0.4)
 - Schema map view (v0.5)
 
-[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.3.3...HEAD
+[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.3.4...HEAD
+[1.3.4]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.4
 [1.3.3]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.3
 [1.3.2]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.2
 [1.3.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.1
