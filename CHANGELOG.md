@@ -31,6 +31,12 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   Both changes only let more reports through, and neither refuses a report
   that passed before. The entries for 1.3.2 and 1.3.3 below are left as
   released.
+- The 1.3.0 entry says that a collection run prints the notice
+  `profile_variable_not_used` when `AA_PROFILE` or `CJA_PROFILE` is set. That
+  is not exact. The run checks only the variable of its own platform. That is
+  `CJA_PROFILE` for a CJA run and `AA_PROFILE` for an AA run, as the Workspace
+  usage guide says. Only that variable could change the credential in a later
+  release. The behavior does not change, and a test now covers it.
 
 ### Fixed
 
