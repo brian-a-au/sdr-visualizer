@@ -1,10 +1,158 @@
 # Releasing
 
+Every release falls into exactly one of three tiers: patch, minor or full. The
+tier sets which checks and which record the release needs. The owner releases
+this project alone, so the rules below are written for one person. The release
+workflow and its automated gates are the same in every tier.
+
+## Release tiers
+
+### Tier test
+
+Answer these questions in order. The first answer "yes" gives the tier. If you
+are not sure of an answer, take the higher tier.
+
+1. Is it a major version, or does it change or loosen a published contract,
+   budget, limit, schema or exit code? Does it change which credential the tool
+   uses, or make a broader public claim? If yes, it is a **full** release.
+   Published means stated in `README.md`, `docs/PRODUCT_CONTRACT.md`,
+   `docs/PERFORMANCE.md`, `docs/WORKSPACE_USAGE.md`, `docs/LINEAGE.md`, a
+   published schema, or the `--help` text.
+2. Does it add a feature or a new output, or does any
+   [minor trigger](#minor-triggers) apply to its changes? If yes, it is a
+   **minor** release.
+3. Otherwise it is a **patch** release. A patch is a fix, a docs change or an
+   addition that breaks nothing and that no minor trigger touches.
+
+`docs/PRODUCT_CONTRACT.md` says that loosening a published performance budget
+is a breaking change. Such a release is in the full tier. If the owner still
+ships it in a lower tier, the record names the conflict and the owner's
+decision, as the rule on setting rules aside below says.
+
+### What each tier needs
+
+| Need | Patch | Minor | Full |
+|---|---|---|---|
+| Every job and step of `release.yml` passes, including "Collect Workspace usage from the installed wheel" | yes | yes | yes |
+| Required pull request checks pass on the merged `main` commit that is tagged | yes | yes | yes |
+| Changelog, version files and lock agree | yes | yes | yes |
+| Owner's go for the exact commit, before the tag | yes | yes | as four separate decisions |
+| PyPI and GitHub release digests match `SHA256SUMS` after publication | yes | yes | yes, within the full public verification |
+| Link to the record of the previous release | yes | yes | yes |
+| Check for each minor trigger that applies, and the list of triggers that applied | no | yes | covered by the full rules |
+| Fresh generator snapshots and the private corpus run | no | when the input trigger applies | yes |
+| Sibling parity review | no | when the shared code trigger applies | yes |
+| Live check by the owner | no | when the Adobe trigger applies | yes |
+| Whole evidence matrix R1 to R37, local verification, settings inspection, artifact retention record, upstream freshness, Pages and package page checks, private corpus | no | no | yes |
+| Four separate decisions with their own times | no | no | yes |
+| Announcement | separate decision | separate decision | separate decision |
+| Record template | [patch record](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASE_RECORD_PATCH.md) | [minor record](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASE_RECORD_MINOR.md) | [release evidence template](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASE_EVIDENCE_TEMPLATE.md) |
+| When the record is due | It may be finished after the publication checks. It must exist before any announcement and before the next release is tagged. | The go and the trigger results are posted before the tag. The publication checks are added before any announcement. | As the full tier rules say. |
+
+The [requirement evidence matrix](#requirement-evidence-matrix) shows for each
+row R1 to R37 which tier needs it and when.
+
+### Rules for every tier
+
+- **Automated gates.** The release workflow runs every job and step in every
+  tier, in the same order. No tier skips, weakens or reorders a job or a step.
+  This includes the installed artifact smoke check and the step "Collect
+  Workspace usage from the installed wheel".
+- **Controls.** Branch protection, required checks, CodeQL, Dependabot alerts,
+  secret scanning, push protection and the protected `pypi` environment stay
+  on for every release. The full tier also inspects and records them.
+- **One person.** The owner is the only reviewer. Where the rules name several
+  roles, one person may hold all of them. The record says this once.
+- **Setting a rule aside.** If a rule of the tier is not met, the record names
+  the rule and says why. No rule is set aside without a word in the record.
+- **Contract conflicts.** A release that would loosen a published budget or
+  contract is in the full tier, or its record names the conflict and the
+  owner's decision.
+- **Record.** Each release has one record, posted as a comment on its release
+  pull request. The record of the previous release must exist before the next
+  release is tagged, and each record links the one before it. If the previous
+  record is missing, write it first and say that it was written late.
+- **Times.** The record gives the UTC time of the owner's go and the time it
+  was posted. A record or decision posted after the event it covers says so.
+- **Publication checks.** Every record holds the digest check after
+  publication.
+- **Announcement.** An announcement is a separate decision in every tier. A
+  green pull request, a tag or a publication is not an announcement decision.
+- **Recovery.** The recovery rules in
+  [Publication and recovery](#publication-and-recovery) hold in every tier.
+  Never move a tag, rebuild a published version or republish a version.
+
+## Patch tier
+
+A patch release needs the items below and nothing else.
+
+1. Merge the release pull request. Its release commit bumps the version files
+   and moves the changelog entries, as `AGENTS.md` says. The required checks,
+   `version-sync` and `examples` must pass on the merged `main` commit.
+2. Check that the record of the previous release exists.
+3. The owner gives the go for the exact merged commit and version. The go comes
+   before the tag.
+4. Push the annotated tag. The tag starts `release.yml`. All of its
+   jobs must pass: `browser-perf`, `build`, `publish` and `github-release`. The
+   `build` job runs the lint, the tests with coverage, the performance gate,
+   the build, the installed artifact smoke check and the installed Workspace
+   collection for each extra. The owner approves the `pypi` environment only
+   after `build` has passed.
+5. After publication, check that the PyPI digests, the GitHub release asset
+   digests and the `SHA256SUMS` asset agree:
+
+   ```bash
+   curl -s https://pypi.org/pypi/sdr-visualizer/X.Y.Z/json \
+     | python3 -c 'import json,sys; [print(u["digests"]["sha256"], u["filename"]) for u in json.load(sys.stdin)["urls"]]' \
+     | sort
+   gh release view vX.Y.Z --json assets --jq '.assets[] | "\(.digest) \(.name)"'
+   gh release download vX.Y.Z --pattern SHA256SUMS --output - | sort
+   ```
+
+6. Post the record from the
+   [patch record template](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASE_RECORD_PATCH.md)
+   on the release pull request.
+
+A patch release needs no fresh generator snapshots, no private corpus run, no
+sibling review, no live check, no settings inspection and no separate role
+sign-off. Its announcement, if any, is a separate decision.
+
+## Minor tier
+
+A minor release needs every item of the patch tier. It also needs the check of
+each minor trigger that applies to its changes. Compare the changed paths
+against the base release, e.g., `git diff --name-only vA.B.C HEAD`, and list
+which triggers applied and which did not.
+
+### Minor triggers
+
+| Trigger | It applies when the release changes | Check | Matrix rows |
+|---|---|---|---|
+| Input | `adapters/`, `input/`, `core/models.py`, `core/structure_limits.py`, or a generator version marker | Fresh snapshots from the current released generators and the private corpus run, as in [Upstream compatibility and private corpus](#upstream-compatibility-and-private-corpus), and the upstream freshness check | R6, R17, R37 |
+| Shared code | a shared runtime path or `render/color_packs.py`, as listed in [Sibling parity](#sibling-parity) | The sibling parity review and, for color packs, the comparator | R18 |
+| Adobe | code that calls Adobe or runs a live generator: `usage/`, `input/shell_out.py`, the live modes of the CLI, or `cja-lineage --live` | A live check by the owner of each changed path, e.g., a fresh live CJA Workspace collection | R1 |
+| Dependencies | the runtime dependencies or the pins of an extra | The runtime dependency export and audit in [Local verification](#local-verification) | R14 |
+| Sharing | the README sharing guidance, or a new output that can hold customer data | The README sharing review | R16 |
+| Public pages | `README.md`, the project metadata, the Pages workflow or the landing page | After publication, the package page, project URL and Pages checks in [Publication and recovery](#publication-and-recovery) | R34, R35 |
+
+The owner posts the minor record, from the
+[minor record template](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASE_RECORD_MINOR.md),
+on the release pull request before the tag. It holds the trigger list, the
+result of each check and the owner's go. The publication checks are added to
+it before any announcement.
+
+## Full tier
+
+A full release needs every rule in this section. These are the rules that
+applied to every release before the tiers, and they are not changed. Use the
+[release evidence template](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASE_EVIDENCE_TEMPLATE.md)
+for the record.
+
 This checklist separates reversible release-candidate work from irreversible
 publication. A candidate is not ready for a public announcement merely because
 its pull request and CI are green.
 
-## Readiness states
+### Readiness states
 
 - **Not ready:** any required check or external control is missing, failed, or
   unverified.
@@ -18,7 +166,7 @@ Do not create or move a release tag, publish a package, create a GitHub release,
 or announce the project as part of candidate preparation. Those actions need
 explicit maintainer authorization after candidate review.
 
-## Candidate identity
+### Candidate identity
 
 Record these first and repeat them in the release pull request:
 
@@ -51,7 +199,8 @@ Corpus privacy reviewer:
 Announcement approver:
 ```
 
-One person may fill multiple roles, but the release pull request must preserve
+One person may fill multiple roles. In a solo release the record says once
+that the owner holds every role. The release pull request must still preserve
 four separately timestamped decisions with durable release-PR permalinks:
 
 1. candidate GO after the complete pre-publication matrix and security cutoff;
@@ -68,7 +217,7 @@ local plans and release-evidence files are supplemental, not authoritative;
 the durable record is the release PR and its linked workflow/settings/public
 evidence. The GitHub release must link that evidence index.
 
-## Local verification
+### Local verification
 
 Run from a clean checkout of the candidate:
 
@@ -195,7 +344,7 @@ shipped artifacts. No separate resolved or optional Python dependency license
 review or license-owner approval is a release gate. This signoff scope does not
 change third-party license obligations.
 
-## Upstream compatibility and private corpus
+### Upstream compatibility and private corpus
 
 Bundled fixtures prove deterministic behavior; they do not prove current
 production compatibility. Before marking a candidate ready:
@@ -239,7 +388,7 @@ exercised by this run. If the corpus contradicts a structure or performance
 limit, the candidate is not ready; fix or recalibrate the limit with tests and
 rerun the complete gate.
 
-## Sibling parity
+### Sibling parity
 
 Review changes to `core/models.py`, `adapters/`,
 `input/{loader,detect,shell_out}.py`, and `render/color_packs.py` against
@@ -300,7 +449,7 @@ label or commit message is not sufficient evidence. Any shared-path change
 requires full sibling review; marker-only review may use the limited disposition
 above.
 
-## GitHub and community controls
+### GitHub and community controls
 
 Inspect repository settings immediately before the go/no-go decision and record
 the result:
@@ -348,54 +497,61 @@ candidate GO, only the four reopen classes below can reverse GO unless evidence
 for the exact candidate SHA is shown to be invalid; a newly surfaced
 non-critical item is backlog.
 
-## Requirement evidence matrix
+### Requirement evidence matrix
+
+The column "Needed in" maps each row to the tiers. "Every tier (workflow)" means
+that tests or gates in the required pull request checks and in `release.yml`
+cover the row. The green runs meet the row in the patch and minor tiers, with no
+separate evidence line. A row marked "minor when" is needed in a minor release
+only when that [minor trigger](#minor-triggers) applies. The full tier needs
+every row with durable evidence, as below.
 
 Start from the tracked [release evidence template](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASE_EVIDENCE_TEMPLATE.md),
 copy it into the release pull request, and replace every `pending` with durable
 evidence tied to the candidate SHA. The template is a copy source; this
 checklist remains authoritative.
 
-| Requirement | Required evidence | Result |
-|---|---|---|
-| R1 complete live CJA inventory | exact argv test + fresh live CJA run | pending |
-| R2 nullable compare timestamps | schema/CLI tests | pending |
-| R3 derived reference integrity | adapter/graph/payload tests | pending |
-| R4 selection-first trend cap | mixed-platform and corrupt-series tests | pending |
-| R5 UTC cutoff behavior | multi-time-zone tests | pending |
-| R6 hostile structure budgets | boundary/CLI/corpus tests | pending |
-| R7 safe identifiers/diagnostics | filename and terminal-control tests | pending |
-| R8 graph threshold validation | CLI tests | pending |
-| R9 bounded Changes/Trend DOM | functional + high-churn browser gate | pending |
-| R10 user-visible timing | cold/warm layout-inclusive browser gate | pending |
-| R11 immutable action pins | workflow-policy check | pending |
-| R12 PyPI-before-GitHub ordering | workflow-policy check + authorized tag run | pending |
-| R13 installed artifacts | wheel/sdist smoke + installed Workspace collection for each extra and all extras + digests | pending |
-| R14 minimal runtime dependencies | metadata/export/audit and project/D3 notice evidence | pending |
-| R15 shipped, consistent docs | Markdown links + source-distribution check | pending |
-| R16 safe sharing guidance | README review | pending |
-| R17 current compatibility | privacy-safe fresh/corpus record | pending |
-| R18 sibling parity | full sibling review; linked green merged sibling PR/commit unless the marker-only disposition applies; shared-contract comparator when color packs change | pending |
-| R19 protected/monitored `main` | settings/API inspection | pending |
-| R20 complete community surface | community profile + advertised public-link resolution | pending |
-| R21 one traced candidate | this matrix + final go/no-go | pending |
-| R22 decoder resource containment | focused adapter/CLI regressions | pending |
-| R23 Unicode-scalar input boundary | structure/adapter/render/trend regressions | pending |
-| R24 all shipped languages scanned | two successful CodeQL contexts + required-check inspection | pending |
-| R25 complete browser tier matrix | required 100/500/1,000/2,000 tier gate + missing-fixture tests | pending |
-| R26 output/input collision safety | lexical/symlink/hard-link/directory-candidate regressions | pending |
-| R27 unambiguous platform detection | hybrid direct/override/compare/trend tests | pending |
-| R28 bounded live generators | exact 600-second CJA/AA timeout and cleanup tests | pending |
-| R29 documented `derived_kind` | guide/schema/payload agreement tests | pending |
-| R30 all-input compatibility warnings | comparison/trend ordering, dedup, and exclusion tests | pending |
-| R31 decoded list structure budgets | exact decoded tag/reference depth and node boundary tests | pending |
-| R32 non-drifting test status | live workflow badge and fixed-count absence test | pending |
-| R33 one frozen announcement candidate | exact-SHA matrix, four decisions, public verification, and reopen rule | pending |
-| R34 portable built/public package metadata | wheel and source distribution long descriptions, Warehouse-rendered long description, and project URLs | pending |
-| R35 Pages content and provenance | required landing links, examples track current `main` disclosure, Pages deployment SHA, and both embedded example versions | pending |
-| R36 synchronized current release identity | project/module/lock/changelog/example version checks derived from the current candidate version | pending |
-| R37 reusable patch-release policy | generic release-language regression, upstream-freshness check, and diff-backed sibling-parity applicability | pending |
+| Requirement | Required evidence | Needed in | Result |
+|---|---|---|---|
+| R1 complete live CJA inventory | exact argv test + fresh live CJA run | every tier (workflow) for the argv test; minor when the Adobe trigger applies, and full, for the live run | pending |
+| R2 nullable compare timestamps | schema/CLI tests | every tier (workflow) | pending |
+| R3 derived reference integrity | adapter/graph/payload tests | every tier (workflow) | pending |
+| R4 selection-first trend cap | mixed-platform and corrupt-series tests | every tier (workflow) | pending |
+| R5 UTC cutoff behavior | multi-time-zone tests | every tier (workflow) | pending |
+| R6 hostile structure budgets | boundary/CLI/corpus tests | every tier (workflow) for the tests; minor when the input trigger applies, and full, for the corpus | pending |
+| R7 safe identifiers/diagnostics | filename and terminal-control tests | every tier (workflow) | pending |
+| R8 graph threshold validation | CLI tests | every tier (workflow) | pending |
+| R9 bounded Changes/Trend DOM | functional + high-churn browser gate | every tier (workflow) | pending |
+| R10 user-visible timing | cold/warm layout-inclusive browser gate | every tier (workflow) | pending |
+| R11 immutable action pins | workflow-policy check | every tier (workflow) | pending |
+| R12 PyPI-before-GitHub ordering | workflow-policy check + authorized tag run | every tier: the policy test runs in the workflow, and the record names the tag run | pending |
+| R13 installed artifacts | wheel/sdist smoke + installed Workspace collection for each extra and all extras + digests | every tier: the workflow runs the smoke checks, and the record holds the digest check | pending |
+| R14 minimal runtime dependencies | metadata/export/audit and project/D3 notice evidence | every tier (workflow) for the base dependency check; minor when the dependencies trigger applies, and full, for the export and audit | pending |
+| R15 shipped, consistent docs | Markdown links + source-distribution check | every tier (workflow) | pending |
+| R16 safe sharing guidance | README review | minor when the sharing trigger applies; full | pending |
+| R17 current compatibility | privacy-safe fresh/corpus record | minor when the input trigger applies; full | pending |
+| R18 sibling parity | full sibling review; linked green merged sibling PR/commit unless the marker-only disposition applies; shared-contract comparator when color packs change | minor when the shared code trigger applies; full | pending |
+| R19 protected/monitored `main` | settings/API inspection | full; the controls stay on in every tier | pending |
+| R20 complete community surface | community profile + advertised public-link resolution | full | pending |
+| R21 one traced candidate | this matrix + final go/no-go | every tier: the record names one commit, its tag and its run; full for this matrix | pending |
+| R22 decoder resource containment | focused adapter/CLI regressions | every tier (workflow) | pending |
+| R23 Unicode-scalar input boundary | structure/adapter/render/trend regressions | every tier (workflow) | pending |
+| R24 all shipped languages scanned | two successful CodeQL contexts + required-check inspection | every tier (workflow) for both CodeQL contexts; full for the required-check inspection | pending |
+| R25 complete browser tier matrix | required 100/500/1,000/2,000 tier gate + missing-fixture tests | every tier (workflow) | pending |
+| R26 output/input collision safety | lexical/symlink/hard-link/directory-candidate regressions | every tier (workflow) | pending |
+| R27 unambiguous platform detection | hybrid direct/override/compare/trend tests | every tier (workflow) | pending |
+| R28 bounded live generators | exact 600-second CJA/AA timeout and cleanup tests | every tier (workflow) | pending |
+| R29 documented `derived_kind` | guide/schema/payload agreement tests | every tier (workflow) | pending |
+| R30 all-input compatibility warnings | comparison/trend ordering, dedup, and exclusion tests | every tier (workflow) | pending |
+| R31 decoded list structure budgets | exact decoded tag/reference depth and node boundary tests | every tier (workflow) | pending |
+| R32 non-drifting test status | live workflow badge and fixed-count absence test | every tier (workflow) | pending |
+| R33 one frozen announcement candidate | exact-SHA matrix, four decisions, public verification, and reopen rule | full; the announcement is a separate decision in every tier | pending |
+| R34 portable built/public package metadata | wheel and source distribution long descriptions, Warehouse-rendered long description, and project URLs | minor when the public pages trigger applies; full | pending |
+| R35 Pages content and provenance | required landing links, examples track current `main` disclosure, Pages deployment SHA, and both embedded example versions | minor when the public pages trigger applies; full | pending |
+| R36 synchronized current release identity | project/module/lock/changelog/example version checks derived from the current candidate version | every tier (workflow) | pending |
+| R37 reusable patch-release policy | generic release-language regression, upstream-freshness check, and diff-backed sibling-parity applicability | every tier (workflow) for the language test; minor when the input or shared code trigger applies, and full, for the freshness and sibling parts | pending |
 
-### Documentation-patch evidence map
+#### Documentation-patch evidence map
 
 The current documentation patch uses P1-P15 to map its implementation contract
 onto the durable release rows above. This table records scope; it does not
@@ -441,7 +597,7 @@ Also account explicitly for the original 14 validated findings:
 | Surrogate code points crashed output and serialization paths | R23 | pending |
 | CodeQL omitted shipped browser JavaScript | R24 | pending |
 
-## Publication and recovery
+### Publication and recovery
 
 Before tagging, prove the candidate version is absent from remote tags, GitHub
 releases, and PyPI. Record the exact candidate SHA and confirm the annotated
@@ -525,7 +681,7 @@ every applicable matrix row is passing, both publication links and the live
 Pages/homepage URLs resolve, public provenance and digests pass, and the
 announcement approver records a UTC-timestamped go decision.
 
-## Post-matrix stop and reopen rule
+### Post-matrix stop and reopen rule
 
 After every applicable matrix row passes for the frozen candidate, do not start
 another unconstrained repository-readiness audit for this announcement. New

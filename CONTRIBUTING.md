@@ -11,5 +11,6 @@ validation. By participating, you agree to follow the
 [code of conduct](CODE_OF_CONDUCT.md). Report security issues privately as described
 in [SECURITY.md](SECURITY.md).
 
-For maintainer release work, use the full candidate, publication, and announcement
-checklist in [docs/RELEASING.md](docs/RELEASING.md).
+For maintainer release work, use the tiered release checklist in
+[docs/RELEASING.md](docs/RELEASING.md). It sets what a patch, a minor and a full
+release need.

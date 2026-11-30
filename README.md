@@ -318,9 +318,10 @@ sidecar share one schema, published at
 and validated in CI against every payload shape produced by the bundled
 fixtures. Removing or retyping a field is major; adding optional fields is
 minor. The `segment_trees` / `formula_trees` node internals are documented in
-the schema as loosely specified. Before each release, the maintainer also
-checks the payload against fresh generator output and a private set of real
-snapshots. Those snapshots contain customer data and are never published. See
+the schema as loosely specified. Before each release that changes input
+handling, and before each full release, the maintainer also checks the payload
+against fresh generator output and a private set of real snapshots. Those
+snapshots contain customer data and are never published. See
 [`docs/RELEASING.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASING.md).
 
 **CJA lineage.** `cja-lineage` adds a separate CJA-only command. Its documented
@@ -387,7 +388,7 @@ component catalogs for either CJA or Adobe Analytics (AA).
 - [`docs/PERFORMANCE.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/PERFORMANCE.md) — performance budgets and how they're enforced.
 - [`docs/EMBEDDED_DATA_FORMAT.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/EMBEDDED_DATA_FORMAT.md) — the JSON payload format embedded in the HTML output.
 - [`docs/PRODUCT_CONTRACT.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/PRODUCT_CONTRACT.md) — supported inputs, stable surfaces, limits, and compatibility policy.
-- [`docs/RELEASING.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASING.md) — candidate, corpus, repository-control, publication, and announcement gates.
+- [`docs/RELEASING.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASING.md) — release tiers, candidate, corpus, repository-control, publication, and announcement gates.
 
 ## Community
 

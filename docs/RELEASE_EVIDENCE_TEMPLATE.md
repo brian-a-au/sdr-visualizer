@@ -1,5 +1,9 @@
 # Release evidence template
 
+This is the record template for the full tier of the
+[release checklist](RELEASING.md). The patch and minor tiers use the shorter
+templates that the checklist names.
+
 Copy this template into the release pull request and replace every `pending`
 with evidence for one frozen candidate. This tracked file is a reusable copy
 source only; it is **not authoritative release evidence**. The release pull
@@ -25,6 +29,7 @@ the release pull request.
 | Sibling sdr-grader commit permalink | pending |
 | Evidence record started UTC | pending |
 | Operator | pending |
+| Previous release record | pending |
 
 ## Assigned roles
 
@@ -384,4 +389,5 @@ UTC timestamp, decision, and durable release-PR permalink are recorded.
 | Applicable matrix rows complete | pending |
 | Reopen-class review | pending |
 | Announcement status | pending |
+| Rules set aside, each with its reason | pending |
 | Final reviewer / UTC / durable permalink | pending |

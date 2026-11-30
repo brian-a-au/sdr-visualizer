@@ -110,10 +110,11 @@ uv run python scripts/workspace_collection_smoke.py dist/packages/
 Use an output directory containing exactly one wheel and one source distribution.
 Keep runtime dependencies limited to imports used by shipped code; tooling-only
 dependencies belong in `dev`. The sdist has an explicit allowlist in
-`pyproject.toml`; include new public documents there when needed. Release
-qualification requires the full [release checklist](docs/RELEASING.md), including
-fresh private-corpus/live-generator and explicit-commit sibling evidence; local
-fixtures and CI do not substitute for that evidence.
+`pyproject.toml`; include new public documents there when needed. Each release
+falls into one tier of the [release checklist](docs/RELEASING.md): patch, minor
+or full. The tier decides whether fresh private-corpus, live-generator and
+explicit-commit sibling evidence is needed. Where a tier needs that evidence,
+local fixtures and CI do not substitute for it.
 
 ## Architecture and invariants
 
@@ -189,8 +190,8 @@ same commit, rename `Unreleased` to the version and release date, add that versi
 link definition, update the comparison target, and add a fresh empty `Unreleased`
 section. Tag the release commit itself; never tag a commit containing `[skip ci]`.
 
-Follow [RELEASING.md](docs/RELEASING.md) for separately authorized tags, publication,
-and announcement gates. PyPI publication precedes the GitHub release; both verify
+Follow [RELEASING.md](docs/RELEASING.md) for the release tiers, separately
+authorized tags, publication, the release record and announcement gates. PyPI publication precedes the GitHub release; both verify
 the same `SHA256SUMS` manifest. If publication succeeds but the GitHub-release job
 fails, rerun only the failed `github-release` job against the retained artifact;
 never rerun successful publication or republish the same version. A green PR is
