@@ -4,6 +4,20 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- `--collect-workspace-usage` now works when the `workspace-aa` extra is
+  installed. `aanalytics2` 0.5.6 installs the old PyPI package `pathlib` 1.0.1
+  as a file named `pathlib.py` in site-packages. The collection worker put
+  site-packages before the standard library, so it loaded that file in place
+  of the standard `pathlib` and stopped at once. The run made no request,
+  printed "Workspace lookup failed" and wrote empty evidence. This happened
+  with any installed copy that had the AA extra, for a CJA or an AA
+  collection. Both workers now start with the standard library first on their
+  import path, then the package folder, then site-packages. The worker still
+  gets only the fixed list of environment variables, still has no home folder
+  and still never loads a module from the working folder.
+
 ## [1.3.3] - 2026-11-30
 
 ### Changed

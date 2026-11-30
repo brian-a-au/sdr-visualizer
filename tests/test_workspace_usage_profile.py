@@ -313,7 +313,7 @@ def test_worker_started_for_a_profile_gets_only_the_allowed_variables(home, monk
     source = select_source("cja", profile="prod", expected_org="org")
     request, environment, argv = launch(monkeypatch, org="org", credentials=source.credentials)
     allowed = {"PATH", "SYSTEMROOT", "WINDIR", "ORG_ID", "CLIENT_ID", "SECRET", "SCOPES"}
-    added = {"PYTHONPATH", "PYTHONDONTWRITEBYTECODE", "PYTHONIOENCODING"}
+    added = {"PYTHONDONTWRITEBYTECODE", "PYTHONIOENCODING"}
     assert set(environment) <= allowed | added
     assert "HOME" not in environment and "USERPROFILE" not in environment
     # All four values come from the profile. None stays from the environment.

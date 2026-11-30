@@ -6,7 +6,9 @@ import contextlib
 import json
 import math
 import signal
+import sys
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
@@ -24,8 +26,28 @@ CANDIDATE_LIMITATION = (
 
 
 # Worker interpreters run in safe-path mode (-P) so modules in the caller's
-# working directory never shadow the standard library or SDK imports.
-WORKER_PYTHON_FLAGS = ("-P", "-m")
+# working directory never shadow the standard library or SDK imports. They also
+# start without site (-S), so sys.path holds only the standard library. The
+# bootstrap then appends the package folder and runs site, which appends the
+# site-packages folders. No installed module can then replace a standard library
+# module, e.g. the PyPI "pathlib" 1.0.1 that aanalytics2 0.5.6 installs.
+WORKER_PYTHON_FLAGS = ("-P", "-S", "-c")
+WORKER_BOOTSTRAP = (
+    "import sys\n"
+    "root, name = sys.argv[1:]\n"
+    "del sys.argv[1:]\n"
+    "sys.path.append(root)\n"
+    "import site\n"
+    "site.main()\n"
+    "import runpy\n"
+    "runpy.run_module(name, run_name='__main__', alter_sys=True)\n"
+)
+
+
+def worker_command(module: str) -> list[str]:
+    """Return the argv that starts one worker module with the standard library first."""
+    root = str(Path(__file__).resolve().parents[2])
+    return [sys.executable, *WORKER_PYTHON_FLAGS, WORKER_BOOTSTRAP, root, module]
 
 
 @contextlib.contextmanager

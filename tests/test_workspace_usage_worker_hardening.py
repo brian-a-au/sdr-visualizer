@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -12,6 +13,7 @@ import pytest
 from test_workspace_usage_cli import acquisition, command
 
 from sdr_visualizer.cli.main import main
+from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.usage import collector, normalize, sdk_worker
 
 
@@ -54,7 +56,8 @@ def _capture_argv(monkeypatch, module):
 @pytest.mark.parametrize("module", [collector, sdk_worker], ids=["api", "sdk"])
 def test_worker_ignores_modules_planted_in_working_directory(monkeypatch, tmp_path, module):
     argv, env = _capture_argv(monkeypatch, module)
-    assert argv[:3] == [sys.executable, "-P", "-m"]
+    assert argv[:4] == [sys.executable, "-P", "-S", "-c"]
+    assert "PYTHONPATH" not in env
     marker = tmp_path / "planted-import-ran"
     # Both workers import json before reading their request.
     (tmp_path / "json.py").write_text(f"open({str(marker)!r}, 'w').close()\n")
@@ -77,6 +80,58 @@ def test_worker_ignores_modules_planted_in_working_directory(monkeypatch, tmp_pa
     # so the assertion above proves -P rather than a worker that never started.
     run([argv[0], *argv[2:]])
     assert marker.exists()
+
+
+@pytest.mark.parametrize("module", [collector, sdk_worker], ids=["api", "sdk"])
+def test_site_packages_module_cannot_replace_the_standard_library(monkeypatch, tmp_path, module):
+    """aanalytics2 0.5.6 installs the PyPI pathlib 1.0.1 as site-packages/pathlib.py.
+
+    The temporary folder plays the part of site-packages: it holds a copy of the
+    package and a planted pathlib.py. The worker is started with the collector's
+    own command and environment, with the package folder moved to that copy.
+    """
+    package = Path(collector.__file__).resolve().parents[1]
+    site = tmp_path / "site-packages"
+    shutil.copytree(package, site / package.name, ignore=shutil.ignore_patterns("__pycache__"))
+    marker = tmp_path / "planted-pathlib-ran"
+    (site / "pathlib.py").write_text(
+        f"open({str(marker)!r}, 'w').close()\n"
+        "from collections import Sequence  # as pathlib 1.0.1 does\n"
+    )
+    real_root = str(package.parent)
+    real_popen = subprocess.Popen
+    started = []
+
+    def popen(argv, **kwargs):
+        def moved(value):
+            return value.replace(real_root, str(site))
+
+        kwargs["env"] = {key: moved(value) for key, value in kwargs["env"].items()}
+        started.append(argv)
+        return real_popen([moved(argument) for argument in argv], **kwargs)
+
+    monkeypatch.setattr(module.subprocess, "Popen", popen)
+    if module is collector:
+        request = {
+            "platform": "cja",
+            "instance_id": "dv",
+            "org_id": "org",
+            "company_id": None,
+            "config_path": None,
+            "scope": "all",
+            "project_ids": None,
+        }
+        # No credential exists, so a worker that starts answers with an input
+        # error before any request. A worker that cannot import gives no answer.
+        with pytest.raises(InvalidSnapshotError, match="authentication"):
+            collector._acquire(request)
+    else:
+        # A worker that cannot import returns no record and an incomplete note.
+        result = sdk_worker.match_projects("cja", [], [{"type": "dimension", "id": "a"}], None)
+        assert [record["status"] for record in result.results] == ["partial"]
+        assert result.limitations == []
+    assert started
+    assert not marker.exists()
 
 
 @pytest.mark.parametrize(

@@ -14,13 +14,11 @@ import subprocess
 import sys
 import tempfile
 import time
-from pathlib import Path
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.usage.normalize import (
     EXCLUDED_PROJECTS_LIMITATION,
     MAX_IPC_BYTES,
-    WORKER_PYTHON_FLAGS,
     MatchResult,
     bounded_json,
     bounded_lifetime,
@@ -28,6 +26,7 @@ from sdr_visualizer.usage.normalize import (
     normalize_findings,
     sanitize_projects,
     validate_components,
+    worker_command,
 )
 
 
@@ -277,18 +276,13 @@ def match_projects(
     environment = {
         key: os.environ[key] for key in ("PATH", "SYSTEMROOT", "WINDIR") if key in os.environ
     }
-    environment.update(
-        {
-            "PYTHONPATH": str(Path(__file__).resolve().parents[2]),
-            "PYTHONDONTWRITEBYTECODE": "1",
-            "PYTHONIOENCODING": "utf-8",
-        }
-    )
+    # No PYTHONPATH: it would put site-packages before the standard library.
+    environment.update({"PYTHONDONTWRITEBYTECODE": "1", "PYTHONIOENCODING": "utf-8"})
     with tempfile.TemporaryFile() as source:
         source.write(request)
         source.seek(0)
         with subprocess.Popen(
-            [sys.executable, *WORKER_PYTHON_FLAGS, __name__],
+            worker_command(__name__),
             stdin=source,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
