@@ -170,8 +170,10 @@ declared dimension/metric kind remain eligible for exact references, but not
 for typed shortened matches. Matching is case-sensitive;
 a missing full path is never reduced to a suffix to force a match. Alias targets
 whose full ID is shared by incompatible component types are ambiguous because
-graph/detail identity is ID-only. Existing exact duplicate-ID behavior and its
-warning are unchanged.
+graph/detail identity is ID-only. Existing exact duplicate-ID behavior is
+unchanged. The duplicate-ID warning skips a derived field whose ID equals the ID
+of one metric or dimension row, because `cja_auto_sdr` writes every derived
+field that way. It still names every other repeated ID.
 
 CJA derived-field `component_references` also contribute edges. Segment and
 calculated-metric `references` arrays retain the adapter-normalized source IDs,

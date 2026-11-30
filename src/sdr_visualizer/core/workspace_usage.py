@@ -7,7 +7,6 @@ import hashlib
 import json
 import math
 import re
-from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -329,6 +328,31 @@ def component_inventory(implementation: Implementation) -> list[dict[str, str]]:
     ]
 
 
+def shared_component_ids(identities):
+    """Split repeated IDs into derived-field pairs and every other repeat.
+
+    cja_auto_sdr writes each derived field twice by design: as a metric or
+    dimension row, and in ``derived_fields.fields[]`` with the same ID. Those two
+    entries are one component. Returns ``(pairs, conflicts)``: ``pairs`` maps each
+    typed identity of such a pair to the other one, and ``conflicts`` lists every
+    other repeated ID with all of its types, in first-seen order.
+    """
+    kinds_by_id = {}
+    for kind, identity in identities:
+        kinds_by_id.setdefault(identity, []).append(kind)
+    pairs, conflicts = {}, []
+    for identity, kinds in kinds_by_id.items():
+        if len(kinds) == 1:
+            continue
+        other = [kind for kind in kinds if kind != "derived_field"]
+        if len(kinds) == 2 and len(other) == 1 and other[0] in ("metric", "dimension"):
+            pairs[(other[0], identity)] = ("derived_field", identity)
+            pairs[("derived_field", identity)] = (other[0], identity)
+        else:
+            conflicts.append((identity, kinds))
+    return pairs, conflicts
+
+
 def bind_workspace_usage(
     value: dict[str, Any],
     implementation: Implementation,
@@ -363,13 +387,15 @@ def bind_workspace_usage(
     if target["snapshot_digest"] != snapshot_digest(implementation.raw):
         _reject("target.snapshot_digest", "snapshot mismatch")
     inventory = [(c["type"], c["id"]) for c in component_inventory(implementation)]
-    counts = Counter(identity for _, identity in inventory)
+    pairs, conflicts = shared_component_ids(inventory)
+    conflicted = {identity for identity, _ in conflicts}
     requested = [(c["type"], c["id"]) for c in data["requested_components"]]
     for kind, identity in requested:
         if (
             (kind, identity) not in inventory
-            or counts[identity] != 1
+            or identity in conflicted
             or (platform == "aa" and kind == "derived_field")
+            or ((kind, identity) in pairs and pairs[(kind, identity)] not in requested)
         ):
             _reject("requested_components", "unknown or ambiguous exact component identity")
     _failure(collection, "collection")
@@ -377,12 +403,12 @@ def bind_workspace_usage(
     source = collection.get("source")
     if source and source["sdk"] != ("cjapy" if platform == "cja" else "aanalytics2"):
         _reject("collection.source", "SDK platform mismatch")
-    seen, names, occurrences = set(), {}, 0
+    seen, names, occurrences = {}, {}, 0
     for record in data["results"]:
         key = (record["component"]["type"], record["component"]["id"])
         if key not in requested or key in seen:
             _reject("results", "unrequested or duplicate component")
-        seen.add(key)
+        seen[key] = record
         _failure(record, "results")
         if source and record["match_basis"] != "unverified_lookup":
             _reject("results.match_basis", "SDK candidates must remain unverified")
@@ -413,6 +439,13 @@ def bind_workspace_usage(
         record["projects"] = [unique[k] for k in sorted(unique)]
     if occurrences > 10_000 or len(names) > 10_000:
         _reject("results.projects", "project occurrence limit exceeded")
+    # Both entries of a derived-field pair are one component, so they show one usage.
+    for key, partner in pairs.items():
+        mine, theirs = seen.get(key), seen.get(partner)
+        if (mine is None) != (theirs is None) or (
+            mine is not None and {**mine, "component": None} != {**theirs, "component": None}
+        ):
+            _reject("results", "one shared component has different results")
     if collection["status"] == "complete" and len(seen) != len(requested):
         _reject("collection", "complete collection requires every result")
     if (
