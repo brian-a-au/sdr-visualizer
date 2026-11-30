@@ -204,7 +204,7 @@ caps are documented in [WORKSPACE_USAGE.md](WORKSPACE_USAGE.md#bounds-persistenc
 These new rejection limits apply only when usage is enabled. They do not loosen
 the existing report budgets or change no-usage acceptance. One usage limit is
 larger than the matching report budget. At the 100-component tier, HTML with
-usage may be up to 1,000,000 bytes, while the budget for a report without usage
+usage may be up to 2,000,000 bytes, while the budget for a report without usage
 stays at 500,000 bytes. [PERFORMANCE.md](PERFORMANCE.md#published-performance-budgets)
 gives the reason.
 

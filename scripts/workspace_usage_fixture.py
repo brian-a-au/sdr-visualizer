@@ -15,8 +15,15 @@ from sdr_visualizer.core.workspace_usage import (
 from sdr_visualizer.input.workspace_usage import load_workspace_usage
 
 
-def usage_json(implementation, *, project_count=10_000, component_count=1, pad_input=False):
-    """Return complete synthetic evidence, optionally at the accepted file-byte cap."""
+def usage_json(
+    implementation, *, project_count=10_000, component_count=1, pad_input=False, name_suffix=""
+):
+    """Return complete synthetic evidence, optionally at the accepted file-byte cap.
+
+    ``name_suffix`` is added to every project name. The report HTML writes each
+    "<" as the six-byte escape "\\u003c", so a suffix of "<" grows the HTML much
+    faster than the normalized usage.
+    """
     components = component_inventory(implementation)[:component_count]
     assert len(components) == component_count
     platform = implementation.platform
@@ -29,7 +36,7 @@ def usage_json(implementation, *, project_count=10_000, component_count=1, pad_i
     if platform == "aa":
         target["global_company_id"] = "synthetic-company"
     projects = [
-        {"id": f"p{index:05d}", "name": f"Synthetic project {index:05d}"}
+        {"id": f"p{index:05d}", "name": f"Synthetic project {index:05d}{name_suffix}"}
         for index in range(project_count)
     ]
     evidence = {

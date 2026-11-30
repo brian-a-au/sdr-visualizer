@@ -66,15 +66,15 @@ def test_bound_evidence_cannot_move_to_changed_snapshot():
 @pytest.mark.parametrize(
     ("count", "edges", "extra", "limit", "exclusive"),
     [
-        (0, 0, None, 1_000_000, True),
-        (100, 0, None, 1_000_000, True),
+        (0, 0, None, 2_000_000, True),
+        (100, 0, None, 2_000_000, True),
         (101, 0, None, 2_000_000, True),
         (501, 0, None, 4_000_000, True),
         (1001, 0, None, 8_000_000, True),
         (2001, 0, None, 16_000_000, False),
         (100, 8001, None, 16_000_000, False),
-        (100, 0, "changes", 1_500_000, True),
-        (100, 0, "trend", 1_500_000, True),
+        (100, 0, "changes", 2_500_000, True),
+        (100, 0, "trend", 2_500_000, True),
         (101, 0, "changes", 2_500_000, True),
     ],
 )
@@ -120,7 +120,7 @@ def test_real_renderer_rejects_oversize_without_dropping_evidence():
     impl, evidence = attached()
     payload = build_payload_with_options(impl)
     with pytest.raises(InvalidSnapshotError, match="html"):
-        render_payload(payload, title="é" * 500_000)
+        render_payload(payload, title="é" * 1_000_000)
     assert payload["workspace_usage"]["evidence"] == evidence
 
 

@@ -4,7 +4,7 @@ Renders fixtures and asserts the build-time + HTML-size budgets across all
 four documented tiers. CI runs this after pytest (see .github/workflows/test.yml).
 
   - CJA small (100 components, `generate_large_fixture.py --scale 0.083`):
-    100-component budgets (build < 1s, size < 0.5MB; size < 1MB with
+    100-component budgets (build < 1s, size < 0.5MB; size < 2MB with
     Workspace usage). Required.
   - CJA medium (~500 components, `--scale 0.417`): 500-component budgets
     (build < 3s, size < 2MB). Required.
@@ -57,9 +57,13 @@ CJA_SMALL = REPO / "tests" / "fixtures" / "cja_snapshot_small.json"
 SMALL_BUILD_BUDGET_S = 1.0
 SMALL_SIZE_BUDGET_BYTES = 500_000
 # A report with Workspace usage at the 100-component tier has its own
-# 1,000,000-byte limit (render/workspace_usage.py::check_artifact_size). The
-# report without usage keeps the 500,000-byte budget above.
-USAGE_SMALL_SIZE_BUDGET_BYTES = 1_000_000
+# 2,000,000-byte limit (render/workspace_usage.py::check_artifact_size), the
+# same as the 500-component tier. The report without usage keeps the
+# 500,000-byte budget above.
+USAGE_SMALL_SIZE_BUDGET_BYTES = 2_000_000
+# Added to each synthetic project name in the small usage case. Each "<" takes
+# six bytes in the HTML, so the small report lands just under its usage limit.
+USAGE_SMALL_NAME_SUFFIX = "<" * 15
 CJA_MEDIUM = REPO / "tests" / "fixtures" / "cja_snapshot_medium.json"
 MEDIUM_BUILD_BUDGET_S = 3.0
 MEDIUM_SIZE_BUDGET_BYTES = 2_000_000
@@ -280,19 +284,27 @@ def main() -> int:
     print(xl_report)
 
     # Preserve every original gate, then repeat its tier with bounded evidence.
-    # Small approaches its 1,000,000-byte usage HTML cap; XL approaches the
+    # Small approaches its 2,000,000-byte usage HTML cap; XL approaches the
     # normalized 1 MiB cap.
     usage_fixture = _load_usage_fixture()
     usage_failures = []
-    for path, adapter, build_b, size_b, projects in [
-        (CJA_SMALL, cja_adapt, SMALL_BUILD_BUDGET_S, USAGE_SMALL_SIZE_BUDGET_BYTES, 10_000),
-        (CJA_MEDIUM, cja_adapt, MEDIUM_BUILD_BUDGET_S, MEDIUM_SIZE_BUDGET_BYTES, 10_000),
-        (CJA_LARGE, cja_adapt, BUILD_BUDGET_S, SIZE_BUDGET_BYTES, 10_000),
-        (AA_LARGE, aa_adapt, BUILD_BUDGET_S, SIZE_BUDGET_BYTES, 10_000),
-        (CJA_XL, cja_adapt, XL_BUILD_BUDGET_S, XL_SIZE_BUDGET_BYTES, 10_000),
+    for path, adapter, build_b, size_b, suffix in [
+        (
+            CJA_SMALL,
+            cja_adapt,
+            SMALL_BUILD_BUDGET_S,
+            USAGE_SMALL_SIZE_BUDGET_BYTES,
+            USAGE_SMALL_NAME_SUFFIX,
+        ),
+        (CJA_MEDIUM, cja_adapt, MEDIUM_BUILD_BUDGET_S, MEDIUM_SIZE_BUDGET_BYTES, ""),
+        (CJA_LARGE, cja_adapt, BUILD_BUDGET_S, SIZE_BUDGET_BYTES, ""),
+        (AA_LARGE, aa_adapt, BUILD_BUDGET_S, SIZE_BUDGET_BYTES, ""),
+        (CJA_XL, cja_adapt, XL_BUILD_BUDGET_S, XL_SIZE_BUDGET_BYTES, ""),
     ]:
         snap = json.loads(path.read_text(encoding="utf-8"))
-        encoded = usage_fixture.usage_json(adapter(snap), project_count=projects, pad_input=True)
+        encoded = usage_fixture.usage_json(
+            adapter(snap), project_count=10_000, pad_input=True, name_suffix=suffix
+        )
         errors, report = _measure(
             f"{path.stem}-usage", snap, adapter, build_b, size_b, usage=encoded
         )

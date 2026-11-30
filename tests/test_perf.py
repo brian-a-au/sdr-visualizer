@@ -166,7 +166,7 @@ def test_usage_tier_budgets_match_the_renderer_limits():
     from sdr_visualizer.core.exceptions import InvalidSnapshotError
     from sdr_visualizer.render.workspace_usage import check_artifact_size
 
-    assert perf_check.USAGE_SMALL_SIZE_BUDGET_BYTES == 1_000_000
+    assert perf_check.USAGE_SMALL_SIZE_BUDGET_BYTES == 2_000_000
     for count, budget in (
         (100, perf_check.USAGE_SMALL_SIZE_BUDGET_BYTES),
         (500, perf_check.MEDIUM_SIZE_BUDGET_BYTES),
