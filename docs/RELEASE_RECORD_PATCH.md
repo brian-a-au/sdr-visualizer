@@ -7,8 +7,8 @@ the publication checks. It must exist before any announcement and before the
 next release is tagged.
 
 ```text
-Release record: sdr-visualizer X.Y.Z, patch tier
-Tier test: no published contract, budget, limit, schema, exit code or credential change; no minor trigger applies
+Release record: sdr-visualizer X.Y.Z (the version number does not set the tier)
+Tier: patch tier; tier test: no published contract, budget, limit, schema, exit code or credential change, and no minor trigger applies
 Commit: <full SHA of the merged main commit that is tagged>
 Tag: vX.Y.Z, annotated, on <SHA>
 Release workflow run: <URL>, attempt <n>; browser-perf, build, publish and github-release passed

@@ -20,6 +20,7 @@ the release pull request.
 | Field | Value |
 |---|---|
 | Candidate version | pending |
+| Tier (full tier; not set by the version number) | pending |
 | Preparation branch / PR head SHA | pending |
 | Frozen merged-`main` candidate SHA | pending |
 | Candidate state (`preparation` or `frozen merged-main`) | pending |
@@ -34,7 +35,12 @@ the release pull request.
 ## Assigned roles
 
 All assignments remain pending until the named person and assignment time are
-recorded.
+recorded. In a solo release one person holds every role. Then say so once in
+the field below and still fill in the table.
+
+| Field | Value |
+|---|---|
+| One person holds every role (yes, or the names) | pending |
 
 | Role | Assignee | Assigned UTC | Result |
 |---|---|---|---|

@@ -319,7 +319,7 @@ and validated in CI against every payload shape produced by the bundled
 fixtures. Removing or retyping a field is major; adding optional fields is
 minor. The `segment_trees` / `formula_trees` node internals are documented in
 the schema as loosely specified. Before each release that changes input
-handling, and before each full release, the maintainer also checks the payload
+handling, and before each full tier release, the maintainer also checks the payload
 against fresh generator output and a private set of real snapshots. Those
 snapshots contain customer data and are never published. See
 [`docs/RELEASING.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASING.md).

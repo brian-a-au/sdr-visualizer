@@ -111,8 +111,9 @@ Use an output directory containing exactly one wheel and one source distribution
 Keep runtime dependencies limited to imports used by shipped code; tooling-only
 dependencies belong in `dev`. The sdist has an explicit allowlist in
 `pyproject.toml`; include new public documents there when needed. Each release
-falls into one tier of the [release checklist](docs/RELEASING.md): patch, minor
-or full. The tier decides whether fresh private-corpus, live-generator and
+falls into one tier of the [release checklist](docs/RELEASING.md): the patch
+tier, the minor tier or the full tier. The version number does not set the
+tier. The tier decides whether fresh private-corpus, live-generator and
 explicit-commit sibling evidence is needed. Where a tier needs that evidence,
 local fixtures and CI do not substitute for it.
 
@@ -174,8 +175,9 @@ Follow [CONTRIBUTING.md](CONTRIBUTING.md), the
 [code of conduct](CODE_OF_CONDUCT.md), and the [PR template](.github/PULL_REQUEST_TEMPLATE.md).
 PRs should describe resulting behavior, relevant validation, and any parity
 obligation. Maintainer self-review is permitted and independent approvals are
-currently not required; required checks still apply. Release maintainers
-re-inspect repository settings and record evidence before each release.
+currently not required; required checks still apply. Each release gets the
+record that its tier in [RELEASING.md](docs/RELEASING.md) asks for. A full tier
+release also re-inspects the repository settings before its go.
 
 Never add customer snapshots, identifiers, names, owners, formulas, source paths,
 credentials, or private corpus evidence to public commits/issues/PRs. Generated

@@ -10,8 +10,8 @@ applied, give the result of its check and a link to the evidence. Keep customer
 data, identifiers, credentials and local paths out of the record.
 
 ```text
-Release record: sdr-visualizer X.Y.Z, minor tier
-Tier test: no published contract, budget, limit, schema, exit code or credential change; <the feature, new output or trigger that makes it minor>
+Release record: sdr-visualizer X.Y.Z (the version number does not set the tier)
+Tier: minor tier; tier test: no published contract, budget, limit, schema, exit code or credential change, and <the feature, new output or trigger that puts it in the minor tier>
 Commit: <full SHA of the merged main commit that will be tagged>
 Changed paths: compared with vA.B.C, <link to the list>
 Previous release record: <link>

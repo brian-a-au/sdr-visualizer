@@ -1,6 +1,7 @@
 # Releasing
 
-Every release falls into exactly one of three tiers: patch, minor or full. The
+Every release falls into exactly one of three tiers: the patch tier, the minor
+tier or the full tier. The
 tier sets which checks and which record the release needs. The owner releases
 this project alone, so the rules below are written for one person. The release
 workflow and its automated gates are the same in every tier.
@@ -14,15 +15,23 @@ are not sure of an answer, take the higher tier.
 
 1. Is it a major version, or does it change or loosen a published contract,
    budget, limit, schema or exit code? Does it change which credential the tool
-   uses, or make a broader public claim? If yes, it is a **full** release.
+   uses, or make a broader public claim? If yes, it is in the **full tier**.
    Published means stated in `README.md`, `docs/PRODUCT_CONTRACT.md`,
    `docs/PERFORMANCE.md`, `docs/WORKSPACE_USAGE.md`, `docs/LINEAGE.md`, a
    published schema, or the `--help` text.
 2. Does it add a feature or a new output, or does any
-   [minor trigger](#minor-triggers) apply to its changes? If yes, it is a
-   **minor** release.
-3. Otherwise it is a **patch** release. A patch is a fix, a docs change or an
-   addition that breaks nothing and that no minor trigger touches.
+   [minor trigger](#minor-triggers) apply to its changes? If yes, it is in the
+   **minor tier**.
+3. Otherwise it is in the **patch tier**. A patch tier release is a fix, a docs
+   change or an addition that breaks nothing and that no minor trigger touches.
+
+The tier is not set by the version number, and it does not set the version
+number. A fix can be a minor tier release and still have a patch version,
+e.g., 1.3.4. The record names the tier. This checklist writes "patch tier",
+"minor tier" and "full tier" for the tiers, and "patch version", "minor
+version" and "major version" for the parts of the version number. In the full
+tier rules below, which are older than the tiers, "patch release" means a
+release with a new patch version.
 
 `docs/PRODUCT_CONTRACT.md` says that loosening a published performance budget
 is a breaking change. Such a release is in the full tier. If the owner still
@@ -31,7 +40,7 @@ decision, as the rule on setting rules aside below says.
 
 ### What each tier needs
 
-| Need | Patch | Minor | Full |
+| Need | Patch tier | Minor tier | Full tier |
 |---|---|---|---|
 | Every job and step of `release.yml` passes, including "Collect Workspace usage from the installed wheel" | yes | yes | yes |
 | Required pull request checks pass on the merged `main` commit that is tagged | yes | yes | yes |
@@ -40,10 +49,13 @@ decision, as the rule on setting rules aside below says.
 | PyPI and GitHub release digests match `SHA256SUMS` after publication | yes | yes | yes, within the full public verification |
 | Link to the record of the previous release | yes | yes | yes |
 | Check for each minor trigger that applies, and the list of triggers that applied | no | yes | covered by the full rules |
-| Fresh generator snapshots and the private corpus run | no | when the input trigger applies | yes |
+| Fresh generator snapshots, the private corpus run and the upstream freshness check | no | when the input trigger applies | yes |
 | Sibling parity review | no | when the shared code trigger applies | yes |
 | Live check by the owner | no | when the Adobe trigger applies | yes |
-| Whole evidence matrix R1 to R37, local verification, settings inspection, artifact retention record, upstream freshness, Pages and package page checks, private corpus | no | no | yes |
+| Runtime dependency export and audit | no | when the dependencies trigger applies | yes |
+| README sharing review | no | when the sharing trigger applies | yes |
+| Package page, project URL and Pages checks after publication | no | when the public pages trigger applies | yes |
+| Filled evidence matrix R1 to R37, the local verification list, the settings inspection and the artifact retention record | no | no | yes |
 | Four separate decisions with their own times | no | no | yes |
 | Announcement | separate decision | separate decision | separate decision |
 | Record template | [patch record](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASE_RECORD_PATCH.md) | [minor record](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASE_RECORD_MINOR.md) | [release evidence template](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASE_EVIDENCE_TEMPLATE.md) |
@@ -84,7 +96,7 @@ row R1 to R37 which tier needs it and when.
 
 ## Patch tier
 
-A patch release needs the items below and nothing else.
+A patch tier release needs the items below and nothing else.
 
 1. Merge the release pull request. Its release commit bumps the version files
    and moves the changelog entries, as `AGENTS.md` says. The required checks,
@@ -113,13 +125,13 @@ A patch release needs the items below and nothing else.
    [patch record template](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASE_RECORD_PATCH.md)
    on the release pull request.
 
-A patch release needs no fresh generator snapshots, no private corpus run, no
+A patch tier release needs no fresh generator snapshots, no private corpus run, no
 sibling review, no live check, no settings inspection and no separate role
 sign-off. Its announcement, if any, is a separate decision.
 
 ## Minor tier
 
-A minor release needs every item of the patch tier. It also needs the check of
+A minor tier release needs every item of the patch tier. It also needs the check of
 each minor trigger that applies to its changes. Compare the changed paths
 against the base release, e.g., `git diff --name-only vA.B.C HEAD`, and list
 which triggers applied and which did not.
@@ -129,11 +141,18 @@ which triggers applied and which did not.
 | Trigger | It applies when the release changes | Check | Matrix rows |
 |---|---|---|---|
 | Input | `adapters/`, `input/`, `core/models.py`, `core/structure_limits.py`, or a generator version marker | Fresh snapshots from the current released generators and the private corpus run, as in [Upstream compatibility and private corpus](#upstream-compatibility-and-private-corpus), and the upstream freshness check | R6, R17, R37 |
-| Shared code | a shared runtime path or `render/color_packs.py`, as listed in [Sibling parity](#sibling-parity) | The sibling parity review and, for color packs, the comparator | R18 |
+| Shared code | a shared runtime path or `render/color_packs.py`, as listed in [Sibling parity](#sibling-parity) | The sibling parity review and, for color packs, the comparator | R18, R37 |
 | Adobe | code that calls Adobe or runs a live generator: `usage/`, `input/shell_out.py`, the live modes of the CLI, or `cja-lineage --live` | A live check by the owner of each changed path, e.g., a fresh live CJA Workspace collection | R1 |
-| Dependencies | the runtime dependencies or the pins of an extra | The runtime dependency export and audit in [Local verification](#local-verification) | R14 |
+| Dependencies | the runtime dependencies or the pins of an extra in `pyproject.toml` | The runtime dependency export and audit in [Local verification](#local-verification) | R14 |
 | Sharing | the README sharing guidance, or a new output that can hold customer data | The README sharing review | R16 |
-| Public pages | `README.md`, the project metadata, the Pages workflow or the landing page | After publication, the package page, project URL and Pages checks in [Publication and recovery](#publication-and-recovery) | R34, R35 |
+| Public pages | `README.md`, the project metadata other than the version, the Pages workflow or the landing page | After publication, the package page, project URL and Pages checks in [Publication and recovery](#publication-and-recovery) | R34, R35 |
+
+The release commit alone sets off no trigger. It changes the version in
+`pyproject.toml`, `src/sdr_visualizer/__init__.py`, `uv.lock` and
+`known-differences.json`, the changelog headings, and the version embedded in
+the examples. A change to `uv.lock` alone does not set off the dependencies
+trigger, because the lock is not shipped. A changelog entry alone sets off no
+trigger.
 
 The owner posts the minor record, from the
 [minor record template](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASE_RECORD_MINOR.md),
@@ -143,7 +162,7 @@ it before any announcement.
 
 ## Full tier
 
-A full release needs every rule in this section. These are the rules that
+A full tier release needs every rule in this section. These are the rules that
 applied to every release before the tiers, and they are not changed. Use the
 [release evidence template](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASE_EVIDENCE_TEMPLATE.md)
 for the record.
@@ -502,7 +521,7 @@ non-critical item is backlog.
 The column "Needed in" maps each row to the tiers. "Every tier (workflow)" means
 that tests or gates in the required pull request checks and in `release.yml`
 cover the row. The green runs meet the row in the patch and minor tiers, with no
-separate evidence line. A row marked "minor when" is needed in a minor release
+separate evidence line. A row marked "minor when" is needed in a minor tier release
 only when that [minor trigger](#minor-triggers) applies. The full tier needs
 every row with durable evidence, as below.
 
@@ -549,7 +568,7 @@ checklist remains authoritative.
 | R34 portable built/public package metadata | wheel and source distribution long descriptions, Warehouse-rendered long description, and project URLs | minor when the public pages trigger applies; full | pending |
 | R35 Pages content and provenance | required landing links, examples track current `main` disclosure, Pages deployment SHA, and both embedded example versions | minor when the public pages trigger applies; full | pending |
 | R36 synchronized current release identity | project/module/lock/changelog/example version checks derived from the current candidate version | every tier (workflow) | pending |
-| R37 reusable patch-release policy | generic release-language regression, upstream-freshness check, and diff-backed sibling-parity applicability | every tier (workflow) for the language test; minor when the input or shared code trigger applies, and full, for the freshness and sibling parts | pending |
+| R37 reusable patch-release policy | generic release-language regression, upstream-freshness check, and diff-backed sibling-parity applicability | every tier (workflow) for the language test; minor when the input trigger applies, for the freshness part, and when the shared code trigger applies, for the sibling part; full | pending |
 
 #### Documentation-patch evidence map
 

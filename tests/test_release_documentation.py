@@ -217,10 +217,13 @@ TIER_NEEDS = (
     "PyPI and GitHub release digests match `SHA256SUMS` after publication",
     "Link to the record of the previous release",
     "Check for each minor trigger that applies",
-    "Fresh generator snapshots and the private corpus run",
+    "Fresh generator snapshots, the private corpus run and the upstream freshness check",
     "Sibling parity review",
     "Live check by the owner",
-    "Whole evidence matrix R1 to R37",
+    "Runtime dependency export and audit",
+    "README sharing review",
+    "Package page, project URL and Pages checks after publication",
+    "Filled evidence matrix R1 to R37",
     "Four separate decisions with their own times",
     "Announcement",
     "Record template",
@@ -258,19 +261,21 @@ def test_release_tiers_are_three_in_order_with_a_tier_test():
     for heading in ("### Tier test", "### What each tier needs", "### Rules for every tier"):
         assert heading in tiers
     test = tiers.split("### Tier test", 1)[1].split("### What each tier needs", 1)[0]
-    for phrase in (
-        "**full** release",
-        "**minor** release",
-        "**patch** release",
-        "take the higher tier",
-    ):
+    for phrase in ("**full tier**", "**minor tier**", "**patch tier**", "take the higher tier"):
         assert phrase in test
+    for phrase in (
+        "The tier is not set by the version number, and it does not set the version\nnumber.",
+        "The record names the tier.",
+    ):
+        assert phrase in tiers, phrase
 
 
 def test_tier_table_is_complete_and_names_each_record_template():
     tiers = _section(_releasing(), "Release tiers")
     header = tiers.split("| Need |", 1)[1].splitlines()[0]
-    assert [cell.strip() for cell in header.strip().strip("|").split("|")] == list(TIERS)
+    assert [cell.strip() for cell in header.strip().strip("|").split("|")] == [
+        f"{tier} tier" for tier in TIERS
+    ]
     rows = _table_rows(tiers, "Need")
     assert [row[0] for row in rows] == [
         next(row[0] for row in rows if row[0].startswith(need)) for need in TIER_NEEDS
@@ -296,7 +301,8 @@ def test_patch_record_holds_the_ten_required_lines():
     block = template.split("```text\n", 1)[1].split("```", 1)[0].splitlines()
     assert len(block) == 10
     for field in (
-        "Tier test:",
+        "Tier: patch tier",
+        "the version number does not set the tier",
         "Commit:",
         "Tag:",
         "Release workflow run:",
@@ -317,8 +323,79 @@ def test_minor_record_lists_every_trigger_of_the_checklist():
     template = (REPO / "docs" / "RELEASE_RECORD_MINOR.md").read_text(encoding="utf-8")
     for trigger in triggers:
         assert f"- {trigger}: applied or did not apply" in template
-    for field in ("Owner's go:", "Previous release record:", "Set aside:", "Digest check:"):
+    for field in (
+        "Tier: minor tier",
+        "the version number does not set the tier",
+        "Owner's go:",
+        "Previous release record:",
+        "Set aside:",
+        "Digest check:",
+    ):
         assert field in template
+
+
+def test_full_record_template_names_the_tier_and_the_solo_owner():
+    template = (REPO / "docs" / "RELEASE_EVIDENCE_TEMPLATE.md").read_text(encoding="utf-8")
+    assert "| Tier (full tier; not set by the version number) | pending |" in template
+    assert "| One person holds every role (yes, or the names) | pending |" in template
+
+
+def _trigger_rows():
+    minor = _section(_releasing(), "Minor tier")
+    return {
+        row[0].lower(): set(re.findall(r"R\d+", row[3])) for row in _table_rows(minor, "Trigger")
+    }
+
+
+def test_minor_triggers_and_matrix_rows_agree_both_ways():
+    """A matrix row that names a trigger is listed under that trigger, and the reverse."""
+    full = _section(_releasing(), "Full tier")
+    named = {trigger: set() for trigger in _trigger_rows()}
+    for line in re.findall(r"^\| R\d+ .*$", full, flags=re.MULTILINE):
+        number = re.match(r"\| (R\d+) ", line).group(1)
+        needed = line.strip().strip("|").split(" | ")[2]
+        for trigger in re.findall(r"the ([a-zA-Z ]+?) trigger", needed):
+            assert trigger.lower() in named, (number, trigger)
+            named[trigger.lower()].add(number)
+    assert named == _trigger_rows()
+
+
+def test_tier_table_minor_column_agrees_with_the_triggers():
+    """Each trigger has one row in the tier table, and no item is named twice."""
+    rows = _table_rows(_section(_releasing(), "Release tiers"), "Need")
+    minor_cells = [row[2].lower() for row in rows]
+    for trigger in _trigger_rows():
+        assert minor_cells.count(f"when the {trigger} trigger applies") == 1, trigger
+    for cell in minor_cells:
+        for trigger in re.findall(r"the ([a-zA-Z ]+?) trigger applies", cell):
+            assert trigger.lower() in _trigger_rows(), cell
+    for item in (
+        "private corpus",
+        "upstream freshness",
+        "Pages",
+        "Sibling parity",
+        "audit",
+        "README sharing",
+        "settings inspection",
+        "artifact retention",
+    ):
+        assert sum(item in row[0] for row in rows) == 1, item
+
+
+def test_release_commit_alone_sets_off_no_trigger():
+    minor = _section(_releasing(), "Minor tier")
+    assert "the project metadata other than the version" in minor
+    assert "The release commit alone sets off no trigger." in minor
+    assert "A change to `uv.lock` alone does not set off the dependencies" in minor
+
+
+def test_docs_that_restate_the_release_rules_name_the_tiers():
+    agents = (REPO / "AGENTS.md").read_text(encoding="utf-8")
+    contributing = (REPO / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    assert "re-inspect repository settings and record evidence before each release" not in agents
+    assert "A full tier\nrelease also re-inspects the repository settings" in agents
+    for text in (agents, contributing):
+        assert "version number" in " ".join(text.split())
 
 
 def test_rules_for_every_tier_keep_gates_records_and_announcement():
