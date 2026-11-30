@@ -45,6 +45,13 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   `CJA_PROFILE` for a CJA run and `AA_PROFILE` for an AA run, as the Workspace
   usage guide says. Only that variable could change the credential in a later
   release. The behavior does not change, and a test now covers it.
+- `known-differences.json` now says in its L2.4 entry that a bad credential
+  file gives no `file_unreadable` code. This covers a `--workspace-usage-config`
+  file that does not exist, is not valid JSON or does not hold one JSON object,
+  and a profile file that is not valid JSON or does not hold one JSON object.
+  The run stops with exit 3, as before, but the error has no code and does not
+  name the file. Rule L2.4 asks every command that looks up a credential to
+  report this code. No release is planned for it.
 
 ### Fixed
 
