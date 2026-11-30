@@ -325,7 +325,8 @@ def _keep_evidence_after_size_refusal(exc, usage, usage_output_path) -> int:
 
     The evidence passed its own checks and its destination was verified before
     collection, so a collection that took minutes is not lost. No report is
-    written, and the exit code stays 3 unless the write is interrupted.
+    written. The exit code stays 3 when the evidence is saved. It is 1 when the
+    write fails or is interrupted, as for any other failed artifact write.
     """
     from sdr_visualizer.cli import workspace_usage as usage_cli
     from sdr_visualizer.render.workspace_usage import ReportSizeError
@@ -339,7 +340,7 @@ def _keep_evidence_after_size_refusal(exc, usage, usage_output_path) -> int:
         return RUNTIME_ERROR
     except OSError as error:
         print(f"sdr-visualizer: {error}", file=sys.stderr)
-        return INPUT_VALIDATION_ERROR
+        return RUNTIME_ERROR
     print(
         f"sdr-visualizer: kept the collected Workspace usage in {usage_output_path}; "
         "no report was written",

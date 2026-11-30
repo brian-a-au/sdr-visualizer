@@ -762,10 +762,15 @@ def test_report_over_html_limit_keeps_collected_evidence(tmp_path, empty_lookup,
 
     args = command(tmp_path)
     saved = tmp_path / "report.workspace-usage.json"
+    # Files from an earlier run. The reports must stay, and the sidecar is replaced.
+    (tmp_path / "report.html").write_text("prior HTML")
+    (tmp_path / "report.json").write_text("prior JSON")
+    saved.write_text("prior evidence")
+    saved.chmod(0o644)
     assert main(args + _over_limit_title()) == 3
     assert len(empty_lookup) == 1
-    assert not (tmp_path / "report.html").exists()
-    assert not (tmp_path / "report.json").exists()
+    assert (tmp_path / "report.html").read_text() == "prior HTML"
+    assert (tmp_path / "report.json").read_text() == "prior JSON"
     assert not list(tmp_path.glob(".*.tmp"))
     assert json.loads(saved.read_text())["target"]["platform"] == "cja"
     assert stat.S_IMODE(saved.stat().st_mode) == 0o600
@@ -817,7 +822,9 @@ def test_replay_over_html_limit_writes_no_evidence_file(tmp_path, empty_lookup, 
     saved = tmp_path / "report.workspace-usage.json"
     replay = [args[0], "--workspace-usage", str(saved), "--workspace-usage-org", "org"]
     capsys.readouterr()
+    evidence = saved.read_bytes()
     assert main(replay + ["--output", str(tmp_path / "replay.html")] + _over_limit_title()) == 3
+    assert saved.read_bytes() == evidence
     assert not (tmp_path / "replay.html").exists()
     assert not (tmp_path / "replay.workspace-usage.json").exists()
     assert "kept the collected" not in capsys.readouterr().err
@@ -832,8 +839,11 @@ def test_evidence_write_failure_after_size_refusal_is_reported(
         raise OSError("disk full")
 
     monkeypatch.setattr(helper.os, "replace", fail)
-    assert main(command(tmp_path) + _over_limit_title()) == 3
-    assert not (tmp_path / "report.workspace-usage.json").exists()
+    saved = tmp_path / "report.workspace-usage.json"
+    saved.write_text("prior evidence")
+    # A failed write is a runtime failure, as in a run that is not refused.
+    assert main(command(tmp_path) + _over_limit_title()) == 1
+    assert saved.read_text() == "prior evidence"
     assert not list(tmp_path.glob(".*.tmp"))
     err = capsys.readouterr().err
     assert "limit 2,000,000" in err

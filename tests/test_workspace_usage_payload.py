@@ -119,6 +119,19 @@ def test_html_size_counts_usage_text_as_the_usage_cap_does():
         check_artifact_size(payload, "x" * (2_000_000 + 50), kind="html")
 
 
+def test_html_size_outside_the_envelope_counts_usage_text_the_same_way():
+    from sdr_visualizer.render.workspace_usage import check_artifact_size
+
+    payload = {
+        "workspace_usage": {"name": "<" * 10},
+        "meta": {"component_count": 2001},
+        "graph": {"edges": []},
+    }
+    check_artifact_size(payload, "x" * (16_000_000 + 50), kind="html")
+    with pytest.raises(InvalidSnapshotError, match=r"is 16,000,001 bytes; limit 16,000,000\."):
+        check_artifact_size(payload, "x" * (16_000_001 + 50), kind="html")
+
+
 def test_html_size_still_counts_the_escape_of_snapshot_text():
     from sdr_visualizer.render.workspace_usage import check_artifact_size
 

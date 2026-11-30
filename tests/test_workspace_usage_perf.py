@@ -78,6 +78,28 @@ def test_less_than_signs_in_usage_names_do_not_change_the_counted_size():
     assert written["<"] - written["x"] == 5 * 20 * 10_000
 
 
+@pytest.mark.parametrize("mark", ["x", "<"])
+def test_real_renderer_counts_both_kinds_of_name_the_same_at_the_limit(mark):
+    """What the size check takes off equals what the renderer's escape adds."""
+    case = helper()
+    impl = adapt(snapshot(0.083))
+    case.attach_usage(impl, case.usage_json(impl, project_count=10_000, name_suffix=mark * 20))
+    escape_bytes = 5 * 20 * 10_000 if mark == "<" else 0
+
+    def counted(title):
+        return len(render(impl, title=title).encode()) - escape_bytes
+
+    # The page holds the title more than once. Find the bytes that one character adds.
+    title = "t" * 400_000
+    step = counted(title + "t") - counted(title)
+    more = (1_999_999 - counted(title)) // step
+    fits = title + "t" * more
+    assert 2_000_000 - step <= counted(fits) < 2_000_000
+    refused = f"is {counted(fits) + step:,} bytes; limit 2,000,000\\."
+    with pytest.raises(InvalidSnapshotError, match=refused):
+        render(impl, title=fits + "t")
+
+
 def test_small_snapshot_with_the_most_less_than_signs_in_usage_fits():
     from conftest import extract_payload
 

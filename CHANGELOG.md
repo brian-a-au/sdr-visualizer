@@ -10,6 +10,9 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   or JSON report is then over its size limit, the run now writes the usage
   sidecar and prints its path. Before, it wrote no file, so a collection that
   took minutes was lost. The run still stops with exit 3 and writes no report.
+  If the write of the sidecar fails, the run stops with exit 1. A sidecar from
+  a live run with `--dataview` or `--rsid` cannot be replayed, as before,
+  because the raw snapshot is not saved.
   A replay with `--workspace-usage` that is over the limit writes no file, as
   before. A run whose normalized usage is over its own 1,048,576-byte cap also
   writes no file, as before.
@@ -23,8 +26,8 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   its limit, and the run stopped with exit 3. The HTML size check now counts
   each `<` in the usage data as one byte, as the cap does. The limits
   themselves do not change, and a `<` in the snapshot's own text is counted as
-  written, as before. The written file can be larger than its limit by five
-  bytes for each `<` in the usage data, which is at most 5,242,880 bytes. No
+  written, as before. The escape adds five bytes for each `<` in the usage
+  data, so the written file can be up to 5,242,880 bytes over its limit. No
   report that passed before is refused now.
 
 ## [1.3.2] - 2026-11-29
