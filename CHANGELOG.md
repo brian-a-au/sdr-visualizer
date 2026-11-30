@@ -4,6 +4,8 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-11-29
+
 ### Added
 
 - A test sends a repeated component ID that holds a newline and an escape
@@ -12,24 +14,28 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Changed
 
-- `known-differences.json` now names release 1.3.1. A test checks that it
-  names the version in `pyproject.toml`, and the release steps in `AGENTS.md`
-  now list it with the other files that the release commit updates.
+- The `tool_version` in `known-differences.json` now names the current
+  release. A test checks that it matches the version in `pyproject.toml`, and
+  the release steps in `AGENTS.md` now list it with the other files that the
+  release commit updates.
 
 ### Fixed
 
 - A report with Workspace usage for a snapshot of 100 components or fewer may
   now be up to 2,000,000 bytes, the same limit as for a snapshot of up to 500
   components. The limit was 500,000 bytes. With a comparison or trend, the
-  limit is now 2,500,000 bytes. Every report holds the D3 library and the
-  report JavaScript, and these two files alone use about 346,000 bytes. A small
-  data view with real usage evidence therefore went over the old limit, and
-  the run stopped with exit 3 and wrote no file. This change only lets more
-  reports through. No report that passed before is refused now. With ordinary
-  project names, a small report whose usage is at its 1,048,576-byte cap now
-  fits. The limits for larger snapshots do not change. A report without usage
-  keeps its 500,000-byte budget. A report over the limit still stops with exit
-  3 and writes no file.
+  limit is now 2,500,000 bytes. It was 1,000,000 bytes. Every report holds the
+  D3 library and the report JavaScript, and these two files alone use about
+  346,000 bytes. A small data view with real usage evidence could therefore go
+  over the old limit, and the run stopped with exit 3 and wrote no file. This
+  change only lets more reports through. No report that passed before is
+  refused now. With ordinary project names, a small report whose usage is at
+  its 1,048,576-byte cap now fits. The report writes each `<` as a six-byte
+  escape, so project names or IDs with many `<` characters can still go over.
+  The limits for larger snapshots do not change. Nothing changes for a report
+  without usage. Its published budget stays at 500,000 bytes, and the tool
+  does not refuse it for its size. A report with usage that is over its limit
+  still stops with exit 3 and writes no file.
 
 ## [1.3.1] - 2026-11-29
 
@@ -1105,7 +1111,8 @@ The following are explicitly internal and may change without notice:
 - Workspace project visualization (v0.4)
 - Schema map view (v0.5)
 
-[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.2
 [1.3.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.1
 [1.3.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.0
 [1.2.12]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.2.12
