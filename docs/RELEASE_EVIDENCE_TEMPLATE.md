@@ -1,5 +1,9 @@
 # Release evidence template
 
+This is the record template for the full tier of the
+[release checklist](RELEASING.md). The patch and minor tiers use the shorter
+templates that the checklist names.
+
 Copy this template into the release pull request and replace every `pending`
 with evidence for one frozen candidate. This tracked file is a reusable copy
 source only; it is **not authoritative release evidence**. The release pull
@@ -16,6 +20,7 @@ the release pull request.
 | Field | Value |
 |---|---|
 | Candidate version | pending |
+| Tier (full tier; not set by the version number) | pending |
 | Preparation branch / PR head SHA | pending |
 | Frozen merged-`main` candidate SHA | pending |
 | Candidate state (`preparation` or `frozen merged-main`) | pending |
@@ -25,11 +30,17 @@ the release pull request.
 | Sibling sdr-grader commit permalink | pending |
 | Evidence record started UTC | pending |
 | Operator | pending |
+| Previous release record | pending |
 
 ## Assigned roles
 
 All assignments remain pending until the named person and assignment time are
-recorded.
+recorded. In a solo release one person holds every role. Then say so once in
+the field below and still fill in the table.
+
+| Field | Value |
+|---|---|
+| One person holds every role (yes, or the names) | pending |
 
 | Role | Assignee | Assigned UTC | Result |
 |---|---|---|---|
@@ -384,4 +395,5 @@ UTC timestamp, decision, and durable release-PR permalink are recorded.
 | Applicable matrix rows complete | pending |
 | Reopen-class review | pending |
 | Announcement status | pending |
+| Rules set aside, each with its reason | pending |
 | Final reviewer / UTC / durable permalink | pending |

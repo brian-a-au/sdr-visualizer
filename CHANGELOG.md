@@ -55,6 +55,17 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   The run stops with exit 3, as before, but the error has no code and does not
   name the file. Rule L2.4 asks every command that looks up a credential to
   report this code. No release is planned for it.
+- `docs/RELEASING.md` now sorts each release into one of three tiers: the
+  patch tier, the minor tier or the full tier. The version number does not set
+  the tier. A short test at the top of the checklist gives the tier, and a
+  table shows what each tier needs. The full tier keeps every rule that
+  applied to every release before. A patch tier release needs the release
+  workflow, the digest check after publication and a short record. A minor
+  tier release also needs the checks whose triggers its changes touch. A release that loosens a
+  published budget or contract is in the full tier, or its record names the
+  conflict. Each release has a record, and the record of the previous release
+  must exist before the next tag. New record templates for the patch and minor
+  tiers are in `docs/`. The release workflow does not change.
 
 ### Fixed
 

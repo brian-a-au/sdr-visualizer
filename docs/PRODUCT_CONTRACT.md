@@ -259,5 +259,6 @@ requires a separately authorized tag; the release workflow must publish the
 verified wheel and source distribution to PyPI before creating the GitHub
 release. Candidate qualification includes CodeQL analysis of both shipped
 languages: Python and JavaScript/TypeScript. Public announcement remains
-blocked until the post-publication evidence in
-[`RELEASING.md`](RELEASING.md) is complete.
+blocked until the post-publication evidence that the release's tier asks for in
+[`RELEASING.md`](RELEASING.md) is complete. A release that loosens a published
+budget or contract is in the full tier of that checklist.

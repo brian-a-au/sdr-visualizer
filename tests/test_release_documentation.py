@@ -203,15 +203,236 @@ def test_derived_kind_public_documentation_matches_sparse_contract():
     assert "omitted from every non-derived component" in document
 
 
-def test_release_matrix_has_one_row_for_each_closure_requirement():
-    releasing = (REPO / "docs" / "RELEASING.md").read_text(encoding="utf-8")
+TIERS = ("Patch", "Minor", "Full")
+TIER_TEMPLATES = {
+    "Patch": "RELEASE_RECORD_PATCH.md",
+    "Minor": "RELEASE_RECORD_MINOR.md",
+    "Full": "RELEASE_EVIDENCE_TEMPLATE.md",
+}
+TIER_NEEDS = (
+    "Every job and step of `release.yml` passes",
+    "Required pull request checks pass",
+    "Changelog, version files and lock agree",
+    "Owner's go for the exact commit, before the tag",
+    "PyPI and GitHub release digests match `SHA256SUMS` after publication",
+    "Link to the record of the previous release",
+    "Check for each minor trigger that applies",
+    "Fresh generator snapshots, the private corpus run and the upstream freshness check",
+    "Sibling parity review",
+    "Live check by the owner",
+    "Runtime dependency export and audit",
+    "README sharing review",
+    "Package page, project URL and Pages checks after publication",
+    "Filled evidence matrix R1 to R37",
+    "Four separate decisions with their own times",
+    "Announcement",
+    "Record template",
+    "When the record is due",
+)
+MINOR_TRIGGERS = ("Input", "Shared code", "Adobe", "Dependencies", "Sharing", "Public pages")
 
-    for number in range(25, 38):
-        assert len(re.findall(rf"^\| R{number} ", releasing, flags=re.MULTILINE)) == 1
+
+def _releasing():
+    return (REPO / "docs" / "RELEASING.md").read_text(encoding="utf-8")
+
+
+def _section(text, heading):
+    """Return one level-2 section, from its heading to the next level-2 heading."""
+    assert len(re.findall(rf"^## {re.escape(heading)}$", text, flags=re.MULTILINE)) == 1
+    body = text.split(f"\n## {heading}\n", 1)[1]
+    return re.split(r"^## ", body, maxsplit=1, flags=re.MULTILINE)[0]
+
+
+def _table_rows(text, first_header):
+    lines = text.split(f"| {first_header} |", 1)[1].splitlines()[2:]
+    rows = []
+    for line in lines:
+        if not line.startswith("|"):
+            break
+        rows.append([cell.strip() for cell in line.strip().strip("|").split(" | ")])
+    return rows
+
+
+def test_release_tiers_are_three_in_order_with_a_tier_test():
+    releasing = _releasing()
+    headings = re.findall(r"^## (.+)$", releasing, flags=re.MULTILINE)
+    assert headings == ["Release tiers", "Patch tier", "Minor tier", "Full tier"]
+    tiers = _section(releasing, "Release tiers")
+    for heading in ("### Tier test", "### What each tier needs", "### Rules for every tier"):
+        assert heading in tiers
+    test = tiers.split("### Tier test", 1)[1].split("### What each tier needs", 1)[0]
+    for phrase in ("**full tier**", "**minor tier**", "**patch tier**", "take the higher tier"):
+        assert phrase in test
+    for phrase in (
+        "The tier is not set by the version number, and it does not set the version\nnumber.",
+        "The record names the tier.",
+    ):
+        assert phrase in tiers, phrase
+
+
+def test_tier_table_is_complete_and_names_each_record_template():
+    tiers = _section(_releasing(), "Release tiers")
+    header = tiers.split("| Need |", 1)[1].splitlines()[0]
+    assert [cell.strip() for cell in header.strip().strip("|").split("|")] == [
+        f"{tier} tier" for tier in TIERS
+    ]
+    rows = _table_rows(tiers, "Need")
+    assert [row[0] for row in rows] == [
+        next(row[0] for row in rows if row[0].startswith(need)) for need in TIER_NEEDS
+    ]
+    assert len(rows) == len(TIER_NEEDS)
+    for row in rows:
+        assert len(row) == 4 and all(row), row
+    templates = next(row for row in rows if row[0] == "Record template")
+    for cell, tier in zip(templates[1:], TIERS, strict=True):
+        assert TIER_TEMPLATES[tier] in cell
+
+
+def test_each_tier_section_names_its_record_template_and_the_template_exists():
+    releasing = _releasing()
+    for tier in TIERS:
+        name = TIER_TEMPLATES[tier]
+        assert name in _section(releasing, f"{tier} tier")
+        assert (REPO / "docs" / name).is_file()
+
+
+def test_patch_record_holds_the_ten_required_lines():
+    template = (REPO / "docs" / "RELEASE_RECORD_PATCH.md").read_text(encoding="utf-8")
+    block = template.split("```text\n", 1)[1].split("```", 1)[0].splitlines()
+    assert len(block) == 10
+    for field in (
+        "Tier: patch tier",
+        "the version number does not set the tier",
+        "Commit:",
+        "Tag:",
+        "Release workflow run:",
+        "Digest check:",
+        "Owner's go:",
+        "Previous release record:",
+        "Set aside:",
+        "Record posted:",
+        "announcement:",
+    ):
+        assert any(field in line for line in block), field
+
+
+def test_minor_record_lists_every_trigger_of_the_checklist():
+    minor = _section(_releasing(), "Minor tier")
+    triggers = [row[0] for row in _table_rows(minor, "Trigger")]
+    assert triggers == list(MINOR_TRIGGERS)
+    template = (REPO / "docs" / "RELEASE_RECORD_MINOR.md").read_text(encoding="utf-8")
+    for trigger in triggers:
+        assert f"- {trigger}: applied or did not apply" in template
+    for field in (
+        "Tier: minor tier",
+        "the version number does not set the tier",
+        "Owner's go:",
+        "Previous release record:",
+        "Set aside:",
+        "Digest check:",
+    ):
+        assert field in template
+
+
+def test_full_record_template_names_the_tier_and_the_solo_owner():
+    template = (REPO / "docs" / "RELEASE_EVIDENCE_TEMPLATE.md").read_text(encoding="utf-8")
+    assert "| Tier (full tier; not set by the version number) | pending |" in template
+    assert "| One person holds every role (yes, or the names) | pending |" in template
+
+
+def _trigger_rows():
+    minor = _section(_releasing(), "Minor tier")
+    return {
+        row[0].lower(): set(re.findall(r"R\d+", row[3])) for row in _table_rows(minor, "Trigger")
+    }
+
+
+def test_minor_triggers_and_matrix_rows_agree_both_ways():
+    """A matrix row that names a trigger is listed under that trigger, and the reverse."""
+    full = _section(_releasing(), "Full tier")
+    named = {trigger: set() for trigger in _trigger_rows()}
+    for line in re.findall(r"^\| R\d+ .*$", full, flags=re.MULTILINE):
+        number = re.match(r"\| (R\d+) ", line).group(1)
+        needed = line.strip().strip("|").split(" | ")[2]
+        for trigger in re.findall(r"the ([a-zA-Z ]+?) trigger", needed):
+            assert trigger.lower() in named, (number, trigger)
+            named[trigger.lower()].add(number)
+    assert named == _trigger_rows()
+
+
+def test_tier_table_minor_column_agrees_with_the_triggers():
+    """Each trigger has one row in the tier table, and no item is named twice."""
+    rows = _table_rows(_section(_releasing(), "Release tiers"), "Need")
+    minor_cells = [row[2].lower() for row in rows]
+    for trigger in _trigger_rows():
+        assert minor_cells.count(f"when the {trigger} trigger applies") == 1, trigger
+    for cell in minor_cells:
+        for trigger in re.findall(r"the ([a-zA-Z ]+?) trigger applies", cell):
+            assert trigger.lower() in _trigger_rows(), cell
+    for item in (
+        "private corpus",
+        "upstream freshness",
+        "Pages",
+        "Sibling parity",
+        "audit",
+        "README sharing",
+        "settings inspection",
+        "artifact retention",
+    ):
+        assert sum(item in row[0] for row in rows) == 1, item
+
+
+def test_release_commit_alone_sets_off_no_trigger():
+    minor = _section(_releasing(), "Minor tier")
+    assert "the project metadata other than the version" in minor
+    assert "The release commit alone sets off no trigger." in minor
+    assert "A change to `uv.lock` alone does not set off the dependencies" in minor
+
+
+def test_docs_that_restate_the_release_rules_name_the_tiers():
+    agents = (REPO / "AGENTS.md").read_text(encoding="utf-8")
+    contributing = (REPO / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    assert "re-inspect repository settings and record evidence before each release" not in agents
+    assert "A full tier\nrelease also re-inspects the repository settings" in agents
+    for text in (agents, contributing):
+        assert "version number" in " ".join(text.split())
+
+
+def test_rules_for_every_tier_keep_gates_records_and_announcement():
+    tiers = _section(_releasing(), "Release tiers")
+    for phrase in (
+        "No tier skips, weakens or reorders a job or a step",
+        "Collect\n  Workspace usage from the installed wheel",
+        "one person may hold all of them",
+        "No rule is set aside without a word in the record",
+        "its record names the conflict and the\n  owner's decision",
+        "before the next\n  release is tagged",
+        "Every record holds the digest check after\n  publication",
+        "An announcement is a separate decision in every tier",
+        "stay\n  on for every release",
+    ):
+        assert phrase in tiers, phrase
+    contract = (REPO / "docs" / "PRODUCT_CONTRACT.md").read_text(encoding="utf-8")
+    assert "loosening a published performance budget is a breaking change" in contract
+    workflow = (REPO / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    assert "name: Collect Workspace usage from the installed wheel" in workflow
+
+
+def test_release_matrix_has_one_row_for_each_closure_requirement():
+    """The full tier keeps every requirement row, and each row names its tiers."""
+    full = _section(_releasing(), "Full tier")
+    for number in range(1, 38):
+        rows = re.findall(rf"^\| R{number} .*$", full, flags=re.MULTILINE)
+        assert len(rows) == 1, number
+        needed = rows[0].strip().strip("|").split(" | ")[2]
+        assert needed.startswith(("every tier", "minor when", "full")), rows[0]
+    template = (REPO / "docs" / "RELEASE_EVIDENCE_TEMPLATE.md").read_text(encoding="utf-8")
+    for number in range(1, 38):
+        assert len(re.findall(rf"^\| R{number} ", template, flags=re.MULTILINE)) == 1
 
 
 def test_release_rubric_freezes_durable_record_and_four_reopen_classes():
-    releasing = (REPO / "docs" / "RELEASING.md").read_text(encoding="utf-8")
+    full = _section(_releasing(), "Full tier")
 
     for phrase in (
         "critical security vulnerability",
@@ -220,16 +441,20 @@ def test_release_rubric_freezes_durable_record_and_four_reopen_classes():
         "regression introduced by the current patch release",
         "supplemental, not authoritative",
         "durable release-PR permalinks",
+        "candidate GO after the complete pre-publication matrix",
+        "tag authorization after the exact candidate",
+        "PyPI publication approval after the authoritative artifact",
+        "public-verification evidence plus announcement GO",
     ):
-        assert phrase in releasing
-    assert "v1.0.6 closure patch" not in releasing
+        assert phrase in full, phrase
+    assert "v1.0.6 closure patch" not in _releasing()
 
 
 def test_release_rubric_covers_documentation_patch_public_surfaces_generically():
-    releasing = (REPO / "docs" / "RELEASING.md").read_text(encoding="utf-8")
+    full = _section(_releasing(), "Full tier")
 
     for number in range(1, 16):
-        assert len(re.findall(rf"^\| P{number} ", releasing, flags=re.MULTILINE)) == 1
+        assert len(re.findall(rf"^\| P{number} ", full, flags=re.MULTILINE)) == 1
     for phrase in (
         "current candidate version",
         "wheel and source distribution long descriptions",
@@ -240,7 +465,7 @@ def test_release_rubric_covers_documentation_patch_public_surfaces_generically()
         "diff-backed N/A",
         "upstream-freshness",
     ):
-        assert phrase in releasing
+        assert phrase in full
 
 
 def test_current_metadata_lock_and_changelog_are_synchronized():

@@ -88,6 +88,8 @@ exclude = [
     "tests/fixtures/aa_snapshot_large.json",
     "docs/DEPENDABOT_AUTOMATION.md",
     "docs/RELEASE_EVIDENCE_TEMPLATE.md",
+    "docs/RELEASE_RECORD_MINOR.md",
+    "docs/RELEASE_RECORD_PATCH.md",
 ]
 
 [tool.pytest.ini_options]
