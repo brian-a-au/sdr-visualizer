@@ -104,6 +104,7 @@ source distribution outside the checkout:
 ```bash
 uv build --out-dir dist/packages
 uv run python scripts/package_smoke_check.py dist/packages/ --browser
+uv run python scripts/workspace_collection_smoke.py dist/packages/
 ```
 
 Use an output directory containing exactly one wheel and one source distribution.

@@ -200,8 +200,13 @@ def main(argv: list[str] | None = None) -> int:
             impl.supplementary_data["workspace_usage"] = bound
             usage = bound.evidence
             if usage["collection"].get("failure"):
+                # The failure is a fixed category and the count is a number, so
+                # neither can hold terminal control text.
+                attempts = usage["collection"].get("retrieval", {}).get("request_attempts", 0)
                 print(
-                    "sdr-visualizer: warning: Workspace lookup failed; retaining available evidence",
+                    "sdr-visualizer: warning: Workspace lookup failed "
+                    f"({usage['collection']['failure']}, {attempts} requests); "
+                    "retaining available evidence",
                     file=sys.stderr,
                 )
         elif usage is not None:

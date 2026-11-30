@@ -455,7 +455,9 @@ signal that was already ignored when the command started, such as SIGHUP under
 `nohup`, stays ignored. Each
 worker also ends itself shortly after its deadline if its parent was killed
 before cleanup could run. Workers start in Python safe-path mode, so modules in
-the current directory are never imported. A snapshot that cannot be
+the current directory are never imported. Their import path holds the standard
+library first, then the package folder, then site-packages, so an installed
+module never replaces a standard library module. A snapshot that cannot be
 fingerprinted, for example one containing NaN, returns 3 before credentials or
 network access are used.
 Input/schema/identity errors return 3. Recorded API failures return 0 with a

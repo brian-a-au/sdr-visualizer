@@ -314,7 +314,10 @@ def test_failed_lookup_still_writes_truthful_evidence(tmp_path, monkeypatch, cap
     evidence = json.loads((tmp_path / "report.workspace-usage.json").read_text())
     assert evidence["collection"]["status"] == "failed"
     assert evidence["results"] == []
-    assert "Workspace lookup failed" in capsys.readouterr().err
+    assert (
+        "sdr-visualizer: warning: Workspace lookup failed (permission_denied, 4 requests); "
+        "retaining available evidence\n"
+    ) in capsys.readouterr().err
 
 
 def test_interrupt_during_collection_writes_nothing(tmp_path, monkeypatch, capsys):

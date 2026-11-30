@@ -173,7 +173,7 @@ def test_worker_gets_only_the_allowed_variables_and_no_home(monkeypatch):
     monkeypatch.setenv("SANDBOX", "dev")
     _, environment, argv = launch(monkeypatch)
     allowed = {"PATH", "SYSTEMROOT", "WINDIR", "ORG_ID", "CLIENT_ID", "SECRET", "SCOPES"}
-    added = {"PYTHONPATH", "PYTHONDONTWRITEBYTECODE", "PYTHONIOENCODING"}
+    added = {"PYTHONDONTWRITEBYTECODE", "PYTHONIOENCODING"}
     assert set(environment) <= allowed | added
     assert "HOME" not in environment
     assert not any(A["secret"] in argument for argument in argv)

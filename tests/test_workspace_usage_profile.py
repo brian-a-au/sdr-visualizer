@@ -124,6 +124,18 @@ def test_environment_source_is_named_and_the_profile_variable_gives_a_notice(
     ) in err
 
 
+@pytest.mark.parametrize("platform,variable", [("cja", "AA_PROFILE"), ("aa", "CJA_PROFILE")])
+def test_the_profile_variable_of_the_other_platform_gives_no_notice(
+    tmp_path, home, acquired, capsys, monkeypatch, platform, variable
+):
+    # A later release would use only the run's own variable, so only that one
+    # can change the credential. The 1.3.0 changelog said either variable.
+    monkeypatch.setenv(variable, "other")
+    assert main([*command(tmp_path, platform), "--quiet"]) == 0
+    assert acquired[0][1] is None
+    assert "profile_variable_not_used" not in capsys.readouterr().err
+
+
 def test_failed_lookup_still_names_the_source(tmp_path, monkeypatch, capsys):
     def fail(request):
         raise InvalidSnapshotError("Workspace authentication or environment identity is invalid")
@@ -313,7 +325,7 @@ def test_worker_started_for_a_profile_gets_only_the_allowed_variables(home, monk
     source = select_source("cja", profile="prod", expected_org="org")
     request, environment, argv = launch(monkeypatch, org="org", credentials=source.credentials)
     allowed = {"PATH", "SYSTEMROOT", "WINDIR", "ORG_ID", "CLIENT_ID", "SECRET", "SCOPES"}
-    added = {"PYTHONPATH", "PYTHONDONTWRITEBYTECODE", "PYTHONIOENCODING"}
+    added = {"PYTHONDONTWRITEBYTECODE", "PYTHONIOENCODING"}
     assert set(environment) <= allowed | added
     assert "HOME" not in environment and "USERPROFILE" not in environment
     # All four values come from the profile. None stays from the environment.

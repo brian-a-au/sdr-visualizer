@@ -14,7 +14,6 @@ import threading
 import time
 from copy import deepcopy
 from datetime import UTC, datetime
-from pathlib import Path
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.workspace_usage import (
@@ -36,13 +35,13 @@ from sdr_visualizer.usage.normalize import (
     EXCLUDED_PROJECTS_LIMITATION,
     MAX_IPC_BYTES,
     SDK_VERSIONS,
-    WORKER_PYTHON_FLAGS,
     bounded_json,
     bounded_lifetime,
     candidate_record,
     identifier,
     sanitize_projects,
     validate_components,
+    worker_command,
 )
 from sdr_visualizer.usage.sdk_worker import match_projects
 from sdr_visualizer.usage.transport import BoundedTransport, TransportError, decode_json
@@ -690,16 +689,13 @@ def _acquire(request, credentials=None):
             SECRET=credentials.secret,
             SCOPES=credentials.scopes,
         )
-    environment.update(
-        PYTHONPATH=str(Path(__file__).resolve().parents[2]),
-        PYTHONDONTWRITEBYTECODE="1",
-        PYTHONIOENCODING="utf-8",
-    )
+    # No PYTHONPATH: it would put site-packages before the standard library.
+    environment.update(PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8")
     with tempfile.TemporaryFile() as source:
         source.write(bounded_json(request))
         source.seek(0)
         with subprocess.Popen(
-            [sys.executable, *WORKER_PYTHON_FLAGS, __name__],
+            worker_command(__name__),
             stdin=source,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,

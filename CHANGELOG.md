@@ -4,6 +4,69 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- A release check, `scripts/workspace_collection_smoke.py`, installs the built
+  wheel into a fresh environment once for each optional extra and once with
+  all extras. Each environment runs a Workspace usage collection from the
+  installed wheel against a local stub of Adobe. The stub blocks every network
+  connection, so no request leaves the machine. The check fails when a
+  collection makes no request or reports a failed lookup. The release workflow
+  runs it after the installed-artifact smoke check, and `docs/RELEASING.md`
+  lists it. The 1.3.3 release check rendered a fixture only, so it could not
+  find the fault below.
+
+### Changed
+
+- The warning for a failed Workspace lookup now names the failure category
+  and the number of requests, e.g., `Workspace lookup failed
+  (collection_error, 0 requests); retaining available evidence`. A count of 0
+  means that no request was made. The run still exits 0 and writes the
+  evidence, as before.
+
+### Notes
+
+- Releases 1.3.2 and 1.3.3 loosened a published size budget in patch
+  releases. `docs/PRODUCT_CONTRACT.md` says that loosening a published
+  performance budget is a breaking change. The two changes are these:
+  - 1.3.2 raised the limit for a report with Workspace usage for a snapshot of
+    100 components or fewer from 500,000 to 2,000,000 bytes. With a comparison
+    or trend, that limit went from 1,000,000 to 2,500,000 bytes.
+  - 1.3.3 counts each `<` in the usage data as one byte in the HTML size
+    check, while the file writes it as six bytes. A written file can
+    therefore be up to 5,242,880 bytes over its limit.
+
+  Both changes only let more reports through, and neither refuses a report
+  that passed before. The entries for 1.3.2 and 1.3.3 below are left as
+  released.
+- The 1.3.0 entry says that a collection run prints the notice
+  `profile_variable_not_used` when `AA_PROFILE` or `CJA_PROFILE` is set. That
+  is not exact. The run checks only the variable of its own platform. That is
+  `CJA_PROFILE` for a CJA run and `AA_PROFILE` for an AA run, as the Workspace
+  usage guide says. Only that variable could change the credential in a later
+  release. The behavior does not change, and a test now covers it.
+- `known-differences.json` now says in its L2.4 entry that a bad credential
+  file gives no `file_unreadable` code. This covers a `--workspace-usage-config`
+  file that does not exist, is not valid JSON or does not hold one JSON object,
+  and a profile file that is not valid JSON or does not hold one JSON object.
+  The run stops with exit 3, as before, but the error has no code and does not
+  name the file. Rule L2.4 asks every command that looks up a credential to
+  report this code. No release is planned for it.
+
+### Fixed
+
+- `--collect-workspace-usage` now works when the `workspace-aa` extra is
+  installed. `aanalytics2` 0.5.6 installs the old PyPI package `pathlib` 1.0.1
+  as a file named `pathlib.py` in site-packages. The collection worker put
+  site-packages before the standard library, so it loaded that file in place
+  of the standard `pathlib` and stopped at once. The run made no request,
+  printed "Workspace lookup failed" and wrote empty evidence. This happened
+  with any installed copy that had the AA extra, for a CJA or an AA
+  collection. Both workers now start with the standard library first on their
+  import path, then the package folder, then site-packages. The worker still
+  gets only the fixed list of environment variables, still has no home folder
+  and still never loads a module from the working folder.
+
 ## [1.3.3] - 2026-11-30
 
 ### Changed

@@ -38,7 +38,7 @@
     },
     {
       "rule": "L2.4",
-      "summary": "The tool looks up a credential and has no config check command and no config-check-v1 output. A run that collects Workspace usage prints one line that names the credential source and the masked client ID. Cases with the config_check command are skipped, except those that test only a profile read."
+      "summary": "The tool looks up a credential and has no config check command and no config-check-v1 output. A run that collects Workspace usage prints one line that names the credential source and the masked client ID. Cases with the config_check command are skipped, except those that test only a profile read. A --workspace-usage-config file that does not exist, is not valid JSON or does not hold one JSON object stops the run with exit 3, and so does a profile file that is not valid JSON or does not hold one JSON object. The error has no file_unreadable code and does not name the file."
     },
     {
       "rule": "L2.5",
