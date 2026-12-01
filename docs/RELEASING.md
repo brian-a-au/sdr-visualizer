@@ -45,7 +45,7 @@ decision, as the rule on setting rules aside below says.
 | Every job and step of `release.yml` passes, including "Collect Workspace usage from the installed wheel" | yes | yes | yes |
 | Required pull request checks pass on the merged `main` commit that is tagged | yes | yes | yes |
 | Changelog, version files and lock agree | yes | yes | yes |
-| Owner's go for the exact commit, before the tag | yes | yes | as four separate decisions |
+| Owner's go for the exact commit, before the tag | yes | yes | as the candidate GO and the tag authorization |
 | PyPI and GitHub release digests match `SHA256SUMS` after publication | yes | yes | yes, within the full public verification |
 | Link to the record of the previous release | yes | yes | yes |
 | Check for each minor trigger that applies, and the list of triggers that applied | no | yes | covered by the full rules |
@@ -56,7 +56,7 @@ decision, as the rule on setting rules aside below says.
 | README sharing review | no | when the sharing trigger applies | yes |
 | Package page, project URL and Pages checks after publication | no | when the public pages trigger applies | yes |
 | Filled evidence matrix R1 to R37, the local verification list, the settings inspection and the artifact retention record | no | no | yes |
-| Four separate decisions with their own times | no | no | yes |
+| Three separate decisions with their own times | no | no | yes |
 | Announcement | separate decision | separate decision | separate decision |
 | Record template | [patch record](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASE_RECORD_PATCH.md) | [minor record](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASE_RECORD_MINOR.md) | [release evidence template](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASE_EVIDENCE_TEMPLATE.md) |
 | When the record is due | It may be finished after the publication checks. It must exist before any announcement and before the next release is tagged. | The go and the trigger results are posted before the tag. The publication checks are added before any announcement. | As the full tier rules say. |
@@ -70,9 +70,31 @@ row R1 to R37 which tier needs it and when.
   tier, in the same order. No tier skips, weakens or reorders a job or a step.
   This includes the installed artifact smoke check and the step "Collect
   Workspace usage from the installed wheel".
+- **The tag publishes.** The owner's go for the exact commit comes before the
+  tag. Pushing the signed, annotated tag `vX.Y.Z` on the merge commit of the
+  release pull request starts `release.yml`, and the workflow uploads to PyPI
+  with no further approval. No person approves the `pypi` environment. These
+  gates in the workflow take the place of an approval, and the upload job
+  needs all of them:
+  - the tag equals `v` plus the package version;
+  - the tag is an annotated tag whose signature GitHub verifies, it points at
+    the tagged commit, and that commit is on `main`;
+  - `CHANGELOG.md` has a dated section and a link for the version;
+  - the lint, the tests with coverage, the browser suites and the performance
+    gates pass on the tagged commit;
+  - the package is built once, and the uploaded files are the built files,
+    checked against `SHA256SUMS`;
+  - the installed artifact smoke check and the installed Workspace collection
+    pass.
+
+  After the upload, the job `verify-publication` checks that PyPI and the
+  GitHub release hold exactly the built files, that the release holds
+  `SHA256SUMS`, and that PyPI holds a provenance attestation for each file
+  that names this repository, `release.yml`, the tag and the commit.
 - **Controls.** Branch protection, required checks, CodeQL, Dependabot alerts,
-  secret scanning, push protection and the protected `pypi` environment stay
-  on for every release. The full tier also inspects and records them.
+  secret scanning, push protection, the tag ruleset and the `pypi`
+  environment, which allows only release tags, stay on for every release. The
+  full tier also inspects and records them.
 - **One person.** The owner is the only reviewer. Where the rules name several
   roles, one person may hold all of them. The record says this once.
 - **Setting a rule aside.** If a rule of the tier is not met, the record names
@@ -104,12 +126,13 @@ A patch tier release needs the items below and nothing else.
 2. Check that the record of the previous release exists.
 3. The owner gives the go for the exact merged commit and version. The go comes
    before the tag.
-4. Push the annotated tag. The tag starts `release.yml`. All of its
-   jobs must pass: `browser-perf`, `build`, `publish` and `github-release`. The
-   `build` job runs the lint, the tests with coverage, the performance gate,
-   the build, the installed artifact smoke check and the installed Workspace
-   collection for each extra. The owner approves the `pypi` environment only
-   after `build` has passed.
+4. Push the signed, annotated tag. The tag starts `release.yml` and publishes
+   with no further approval. All of its jobs must pass: `browser-perf`,
+   `build`, `publish`, `github-release` and `verify-publication`. The `build`
+   job runs the release gates, the lint, the tests with coverage, the
+   performance gate, the build, the installed artifact smoke check and the
+   installed Workspace collection for each extra. If a gate fails, nothing is
+   uploaded.
 5. After publication, check that the PyPI digests, the GitHub release asset
    digests and the `SHA256SUMS` asset agree:
 
@@ -211,7 +234,6 @@ timestamps:
 ```text
 Candidate approver:
 Tag operator / authorization:
-PyPI environment reviewer:
 Release monitor:
 Corpus operator:
 Corpus privacy reviewer:
@@ -220,18 +242,20 @@ Announcement approver:
 
 One person may fill multiple roles. In a solo release the record says once
 that the owner holds every role. The release pull request must still preserve
-four separately timestamped decisions with durable release-PR permalinks:
+three separately timestamped decisions with durable release-PR permalinks:
 
 1. candidate GO after the complete pre-publication matrix and security cutoff;
 2. tag authorization after the exact candidate and absent public version are
-   confirmed;
-3. PyPI publication approval after the authoritative artifact, manifest, and
-   90-day retention are inspected; and
-4. public-verification evidence plus announcement GO after publication,
+   confirmed. Pushing the tag publishes to PyPI with no further approval, so
+   this is also the publication decision. The release gates of the workflow
+   check the tag, the changelog, the tests, the build, the smoke checks and
+   the digests before the upload; and
+3. public-verification evidence plus announcement GO after publication,
    provenance, install, digest, Pages, and URL checks pass.
 
-Candidate GO does not authorize the tag, tag authorization does not authorize
-PyPI approval, and publication does not authorize an announcement. Ignored
+Candidate GO does not authorize the tag, and publication does not authorize an
+announcement. The records of releases up to 1.3.4 hold a separate approval of
+the `pypi` environment as their decision 3. That act no longer exists. Ignored
 local plans and release-evidence files are supplemental, not authoritative;
 the durable record is the release PR and its linked workflow/settings/public
 evidence. The GitHub release must link that evidence index.
@@ -486,7 +510,10 @@ the result:
 - code scanning is enabled where supported, or its compensating control and
   owner are recorded, and no applicable open Python or JavaScript/TypeScript
   alert remains;
-- the PyPI environment has the intended trusted-publisher protection;
+- the PyPI environment has the intended trusted-publisher protection, allows
+  only release tags and has no required reviewer;
+- the tag ruleset for `refs/tags/v*` blocks deletion and update of a tag and
+  restricts tag creation to the owner;
 - Pages uses the intended workflow/source and the repository homepage points to
   the live project site;
 - the community profile recognizes the license, Code of Conduct, contribution
@@ -564,7 +591,7 @@ checklist remains authoritative.
 | R30 all-input compatibility warnings | comparison/trend ordering, dedup, and exclusion tests | every tier (workflow) | pending |
 | R31 decoded list structure budgets | exact decoded tag/reference depth and node boundary tests | every tier (workflow) | pending |
 | R32 non-drifting test status | live workflow badge and fixed-count absence test | every tier (workflow) | pending |
-| R33 one frozen announcement candidate | exact-SHA matrix, four decisions, public verification, and reopen rule | full; the announcement is a separate decision in every tier | pending |
+| R33 one frozen announcement candidate | exact-SHA matrix, three decisions, public verification, and reopen rule | full; the announcement is a separate decision in every tier | pending |
 | R34 portable built/public package metadata | wheel and source distribution long descriptions, Warehouse-rendered long description, and project URLs | minor when the public pages trigger applies; full | pending |
 | R35 Pages content and provenance | required landing links, examples track current `main` disclosure, Pages deployment SHA, and both embedded example versions | minor when the public pages trigger applies; full | pending |
 | R36 synchronized current release identity | project/module/lock/changelog/example version checks derived from the current candidate version | every tier (workflow) | pending |
@@ -632,23 +659,25 @@ requalification; it is not patched into the release after tagging.
 
 Before tagging, a maintainer may dispatch `release.yml` manually on the
 candidate commit (`gh workflow run release.yml --ref <branch>`) as a dry run.
-It runs the browser and performance gates, the build, and the installed-artifact
-smoke run, and it skips the tag-version check, PyPI publication, and the GitHub
-release. A dry run's `dist` artifact is not the authoritative release artifact;
+It runs the browser and performance gates, the changelog gate, the build, and
+the installed-artifact smoke run, and it skips the tag gates, PyPI publication,
+the GitHub release, and the publication check. A dry run's `dist` artifact is not the authoritative release artifact;
 only the tag-triggered run produces that.
 
 After the candidate is approved, a separate explicit tag authorization starts
-the release workflow. Record the workflow run ID and attempt, event, tag,
-`headSha`, job conclusions, retained artifact ID, artifact expiry, distribution
-filenames, and authoritative `SHA256SUMS`. Grant the protected PyPI environment
-approval only after those artifacts and their manifest exist. Verify that:
+the release workflow, and the workflow publishes with no further approval.
+Record the workflow run ID and attempt, event, tag, `headSha`, job
+conclusions, retained artifact ID, artifact expiry, distribution filenames,
+and authoritative `SHA256SUMS`. Verify that:
 
 1. browser/performance gates pass;
-2. one build job creates and smoke-tests the wheel and source distribution;
-3. the digest manifest covers exactly those distributions;
-4. PyPI trusted publishing succeeds;
-5. only then does the GitHub release job verify the same digests and attach the
-   same artifacts plus the manifest.
+2. the release gates pass: tag version, signed tag on `main`, and changelog;
+3. one build job creates and smoke-tests the wheel and source distribution;
+4. the digest manifest covers exactly those distributions;
+5. PyPI trusted publishing succeeds;
+6. only then does the GitHub release job verify the same digests and attach the
+   same artifacts plus the manifest; and
+7. the `verify-publication` job passes.
 
 Add the tag, workflow-run URL, PyPI project/version URL, GitHub release URL,
 artifact digests, and installation smoke result to the evidence record.
@@ -670,18 +699,27 @@ and workflow retention request; if either cannot support that window, stop and
 repair the recovery path before tagging. The artifact does not exist at this
 stage, so its actual expiry cannot yet be verified.
 
-After the build creates the authoritative artifact and before PyPI publication
-approval, record the workflow creation time, artifact creation time, policy-window
-start and its basis, actual artifact expiry, and recovery deadline. Verify that
-the actual expiry covers the full recorded 90-day window; if it falls short, stop
-publication approval and repair the recovery path. Retain the same artifact and
-manifest under the recovery rules below.
+The build job asks for 90 days of artifact retention. No approval waits between
+the build and the upload, so the actual expiry is checked after the run. Record
+the workflow creation time, artifact creation time, policy-window start and its
+basis, actual artifact expiry, and recovery deadline. Verify that the actual
+expiry covers the full recorded 90-day window; if it falls short, repair the
+recovery path before the next release. Retain the same artifact and manifest
+under the recovery rules below.
 
 In the [1.2.3 publication record](https://github.com/brian-a-au/sdr-visualizer/pull/89),
 the inspected artifact expired 90 days after workflow creation, rather than
 90 days after artifact creation. That is an observation about that release,
 not a guarantee about GitHub retention behavior or a universal policy-window
 anchor. Record and inspect these timestamps for every release.
+
+If only `verify-publication` fails, the release is published. The job already
+waits a bounded time for the PyPI index, the PyPI provenance and the GitHub
+release assets, and a real mismatch fails it at once. Read its log first, then
+inventory the public files against the retained manifest. A mismatch is a
+public digest defect, handled as in the table below. If the log shows only that
+PyPI, the provenance or the GitHub API was not ready in time, rerun only that
+job. This recovery has not yet been used in a real release.
 
 Every retry records its run ID, attempt, artifact ID, and manifest. Evidence
 from different artifact sets may never be combined.

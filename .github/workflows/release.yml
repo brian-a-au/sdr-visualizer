@@ -117,6 +117,15 @@ jobs:
             exit 1
           fi
 
+      - name: Verify release tag is signed and on main
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run python scripts/release_gates.py tag --tag "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" --repository "$GITHUB_REPOSITORY"
+
+      - name: Verify changelog section
+        run: uv run python scripts/release_gates.py changelog --version "$(uv run python -c 'from sdr_visualizer import __version__; print(__version__)')"
+
       - name: Performance gate
         run: |
           uv run python scripts/generate_large_fixture.py --scale 0.083 --output tests/fixtures/cja_snapshot_small.json
@@ -159,9 +168,10 @@ jobs:
             dist/packages/*.tar.gz
             dist/SHA256SUMS
           if-no-files-found: error
+          retention-days: 90
 
   publish:
-    needs: build
+    needs: [browser-perf, build]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     # Trusted publishing: the pypi.org pending publisher names this
@@ -208,3 +218,25 @@ jobs:
             dist/packages/*.tar.gz
             dist/SHA256SUMS
           generate_release_notes: true
+
+  verify-publication:
+    needs: github-release
+    runs-on: ubuntu-latest
+    # The checks wait for PyPI and GitHub at most about 40 minutes in all:
+    # four lookups, each with 10 tries of up to 30 s plus a 30 s pause.
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Fetch distributions
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: dist
+          path: dist
+
+      - name: Verify PyPI, provenance and GitHub release against the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release_gates.py publication --dist dist --version "${GITHUB_REF_NAME#v}" --repository "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA"

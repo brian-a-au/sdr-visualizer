@@ -71,7 +71,9 @@ jobs:
 """
 
 
-def _release_workflow(*, publish_needs: str = "build", publish_verify: bool = True) -> str:
+def _release_workflow(
+    *, publish_needs: str = "[browser-perf, build]", publish_verify: bool = True
+) -> str:
     verify = (
         "      - run: cd dist/packages && sha256sum -c ../SHA256SUMS\n" if publish_verify else ""
     )
@@ -79,16 +81,38 @@ def _release_workflow(*, publish_needs: str = "build", publish_verify: bool = Tr
 name: release
 on: push
 jobs:
+  browser-perf:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - run: uv run pytest tests/test_browser_functional.py
   build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@{SHA}
+      - name: Lint
+        run: uv run ruff check
+      - name: Test
+        run: uv run pytest
+      - name: Verify tag matches package version
+        if: github.event_name == 'push'
+        run: |
+          TAG_VERSION="${{GITHUB_REF_NAME#v}}"
+          test "$TAG_VERSION" = "$(uv run python -c 'print(1)')"
+      - name: Verify release tag is signed and on main
+        if: github.event_name == 'push'
+        run: uv run python scripts/release_gates.py tag --tag "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" --repository "$GITHUB_REPOSITORY"
+      - name: Verify changelog section
+        run: uv run python scripts/release_gates.py changelog --version 1.0.0
       - name: Build distributions
         run: uv build --out-dir dist/packages
       - name: Smoke installed artifacts
         run: uv run python scripts/package_smoke_check.py dist/packages/ --browser
+      - name: Collect Workspace usage from the installed wheel
+        run: uv run python scripts/workspace_collection_smoke.py dist/packages/
       - name: Generate SHA256SUMS
         run: cd dist/packages && sha256sum -- *.whl *.tar.gz > ../SHA256SUMS
       - name: Store verified distributions
@@ -101,6 +125,7 @@ jobs:
   publish:
     needs: {publish_needs}
     runs-on: ubuntu-latest
+    environment: pypi
     permissions:
       id-token: write
     steps:
@@ -126,6 +151,16 @@ jobs:
             dist/packages/*.whl
             dist/packages/*.tar.gz
             dist/SHA256SUMS
+  verify-publication:
+    needs: github-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@{SHA}
+        with:
+          path: dist
+      - run: python3 scripts/release_gates.py publication --dist dist --version 1.0.0 --repository o/r --commit c
 """
 
 
@@ -542,8 +577,8 @@ def test_release_dry_run_trigger_requires_push_guard_on_publish(tmp_path):
         tmp_path,
         "release.yml",
         dispatch.replace(
-            "publish:\n    needs: build",
-            "publish:\n    needs: build\n    if: github.event_name == 'push'",
+            "publish:\n    needs: [browser-perf, build]",
+            "publish:\n    needs: [browser-perf, build]\n    if: github.event_name == 'push'",
         ),
     )
     assert check_workflow_policy.check(guarded) == []
@@ -562,8 +597,8 @@ def test_publish_rejects_any_other_job_guard(tmp_path, guard):
         tmp_path,
         "release.yml",
         _release_workflow().replace(
-            "publish:\n    needs: build",
-            f"publish:\n    needs: build\n    if: {guard}",
+            "publish:\n    needs: [browser-perf, build]",
+            f"publish:\n    needs: [browser-perf, build]\n    if: {guard}",
         ),
     )
     assert any(
@@ -774,5 +809,138 @@ def test_dependabot_apply_requires_only_contents_and_reviews_write(tmp_path):
     )
     assert any(
         "missing required write permission" in error
+        for error in check_workflow_policy.check(workflow)
+    )
+
+
+def test_publish_needs_every_gate_job(tmp_path):
+    assert check_workflow_policy.check(_write(tmp_path, "release.yml", _release_workflow())) == []
+    missing = _write(tmp_path, "release.yml", _release_workflow(publish_needs="build"))
+    assert any(
+        "publish must need browser-perf" in error for error in check_workflow_policy.check(missing)
+    )
+    job = (
+        "  browser-perf:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n"
+        "    steps:\n      - run: uv run pytest tests/test_browser_functional.py\n"
+    )
+    removed = _write(
+        tmp_path,
+        "release.yml",
+        _release_workflow(publish_needs="build").replace(job, "", 1),
+    )
+    assert any(
+        "release workflow must keep the browser-perf job" in error
+        for error in check_workflow_policy.check(removed)
+    )
+
+
+@pytest.mark.parametrize(
+    "before,after",
+    [
+        (
+            "      - uses: actions/download-artifact@{sha}\n        with:\n          path: dist\n      - run: python3",
+            "      - uses: actions/download-artifact@{sha}\n        continue-on-error: true\n        with:\n          path: dist\n      - run: python3",
+        ),
+        (
+            "      - run: python3 scripts/release_gates.py publication",
+            "      - if: false\n        run: python3 scripts/release_gates.py publication",
+        ),
+        (
+            "      - run: python3 scripts/release_gates.py publication",
+            "      - continue-on-error: true\n        run: python3 scripts/release_gates.py publication",
+        ),
+    ],
+    ids=["fetch-continue-on-error", "check-if-false", "check-continue-on-error"],
+)
+def test_publication_check_steps_must_block_on_failure(tmp_path, before, after):
+    text = _release_workflow()
+    before, after = before.format(sha=SHA), after.format(sha=SHA)
+    assert text.count(before) == 1
+    workflow = _write(tmp_path, "release.yml", text.replace(before, after))
+    assert any(
+        "must use default success gating" in error
+        for error in check_workflow_policy.check(workflow)
+    )
+
+
+def test_publish_must_keep_the_pypi_environment(tmp_path):
+    workflow = _write(
+        tmp_path, "release.yml", _release_workflow().replace("    environment: pypi\n", "", 1)
+    )
+    assert any(
+        "publish must use the pypi environment" in error
+        for error in check_workflow_policy.check(workflow)
+    )
+
+
+@pytest.mark.parametrize(
+    "line,label",
+    [
+        ("        run: uv run ruff check\n", "lint gate"),
+        ("        run: uv run pytest\n", "test gate"),
+        ('          TAG_VERSION="${GITHUB_REF_NAME#v}"\n', "tag version gate"),
+        (
+            '        run: uv run python scripts/release_gates.py tag --tag "$GITHUB_REF_NAME" '
+            '--commit "$GITHUB_SHA" --repository "$GITHUB_REPOSITORY"\n',
+            "signed tag on main gate",
+        ),
+        (
+            "        run: uv run python scripts/release_gates.py changelog --version 1.0.0\n",
+            "changelog gate",
+        ),
+    ],
+)
+def test_each_release_gate_must_run_before_the_upload(tmp_path, line, label):
+    text = _release_workflow()
+    assert line in text
+    workflow = _write(tmp_path, "release.yml", text.replace(line, "        run: echo skipped\n", 1))
+    assert any(
+        f"build must run the {label} before the upload" in error
+        for error in check_workflow_policy.check(workflow)
+    )
+
+
+def test_release_gates_must_come_before_the_build_and_block_on_failure(tmp_path):
+    gate = "      - name: Verify changelog section\n"
+    text = _release_workflow()
+    block = gate + "        run: uv run python scripts/release_gates.py changelog --version 1.0.0\n"
+    moved = text.replace(block, "", 1).replace(
+        "      - name: Generate SHA256SUMS\n", block + "      - name: Generate SHA256SUMS\n", 1
+    )
+    late = _write(tmp_path, "release.yml", moved)
+    assert any(
+        "build must run the changelog gate before building" in error
+        for error in check_workflow_policy.check(late)
+    )
+    soft = _write(
+        tmp_path, "release.yml", text.replace(gate, gate + "        continue-on-error: true\n", 1)
+    )
+    assert any(
+        "changelog gate must use default success gating" in error
+        for error in check_workflow_policy.check(soft)
+    )
+
+
+def test_release_must_collect_workspace_usage_from_the_installed_wheel(tmp_path):
+    line = "        run: uv run python scripts/workspace_collection_smoke.py dist/packages/\n"
+    workflow = _write(
+        tmp_path, "release.yml", _release_workflow().replace(line, "        run: echo\n", 1)
+    )
+    assert any(
+        "build must collect Workspace usage from the installed wheel" in error
+        for error in check_workflow_policy.check(workflow)
+    )
+
+
+def test_release_must_verify_the_publication(tmp_path):
+    workflow = _write(
+        tmp_path,
+        "release.yml",
+        _release_workflow().replace(
+            "  verify-publication:\n    needs: github-release\n", "  verify-publication:\n", 1
+        ),
+    )
+    assert any(
+        "verify-publication must need github-release" in error
         for error in check_workflow_policy.check(workflow)
     )

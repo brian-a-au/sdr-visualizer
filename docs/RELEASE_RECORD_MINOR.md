@@ -24,13 +24,13 @@ Triggers:
 - Sharing: applied or did not apply; README sharing review: <result and link>
 - Public pages: applied or did not apply; package page, project URL and Pages checks after publication: <result and link>
 
-Owner's go: "<the owner's words>", given in <place> at <UTC>, before the tag; the owner holds every role
+Owner's go: "<the owner's words>", given in <place> at <UTC>, before the tag; the tag push publishes; the owner holds every role
 Set aside: none, or <rule> because <reason>
 Record posted: <UTC>
 
 Publication part, added after publication:
 Tag: vX.Y.Z, annotated, on <SHA>
-Release workflow run: <URL>, attempt <n>; browser-perf, build, publish and github-release passed
+Release workflow run: <URL>, attempt <n>; all gates, publish, github-release and verify-publication passed
 Digest check: PyPI, GitHub release assets and SHA256SUMS agree, checked <UTC>
 Announcement: none, or <link to the separate decision>
 ```

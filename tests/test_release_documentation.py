@@ -224,7 +224,7 @@ TIER_NEEDS = (
     "README sharing review",
     "Package page, project URL and Pages checks after publication",
     "Filled evidence matrix R1 to R37",
-    "Four separate decisions with their own times",
+    "Three separate decisions with their own times",
     "Announcement",
     "Record template",
     "When the record is due",
@@ -409,7 +409,7 @@ def test_rules_for_every_tier_keep_gates_records_and_announcement():
         "before the next\n  release is tagged",
         "Every record holds the digest check after\n  publication",
         "An announcement is a separate decision in every tier",
-        "stay\n  on for every release",
+        "stay on for every release",
     ):
         assert phrase in tiers, phrase
     contract = (REPO / "docs" / "PRODUCT_CONTRACT.md").read_text(encoding="utf-8")
@@ -443,7 +443,7 @@ def test_release_rubric_freezes_durable_record_and_four_reopen_classes():
         "durable release-PR permalinks",
         "candidate GO after the complete pre-publication matrix",
         "tag authorization after the exact candidate",
-        "PyPI publication approval after the authoritative artifact",
+        "this is also the publication decision",
         "public-verification evidence plus announcement GO",
     ):
         assert phrase in full, phrase
@@ -495,3 +495,37 @@ def test_readme_performance_section_matches_enforced_browser_tiers():
     for tier in ("100", "500", "1,000", "2,000"):
         assert tier in browser
     assert "tier table above" not in text
+
+
+def test_the_tag_publishes_and_no_document_asks_for_an_approval():
+    """No person approves the upload; the docs name the gates that replace it."""
+    releasing = _releasing()
+    tiers = _section(releasing, "Release tiers")
+    for phrase in (
+        "the workflow uploads to PyPI\n  with no further approval",
+        "No person approves the `pypi` environment",
+        "the upload job\n  needs all of them",
+        "`verify-publication`",
+    ):
+        assert phrase in tiers, phrase
+    patch = _section(releasing, "Patch tier")
+    assert "publishes\n   with no further approval" in patch
+    documents = [
+        releasing,
+        (REPO / "AGENTS.md").read_text(encoding="utf-8"),
+        (REPO / "CONTRIBUTING.md").read_text(encoding="utf-8"),
+        *((REPO / "docs" / name).read_text(encoding="utf-8") for name in TIER_TEMPLATES.values()),
+    ]
+    for text in documents:
+        flat = " ".join(text.split())
+        for phrase in (
+            "owner approves the `pypi` environment",
+            "PyPI environment reviewer",
+            "PyPI publication approval",
+            "PyPI environment approval",
+            "Grant the protected PyPI environment",
+        ):
+            assert phrase not in flat, phrase
+    full = _section(releasing, "Full tier")
+    assert "three separately timestamped decisions" in full
+    assert "four separately timestamped decisions" not in full
