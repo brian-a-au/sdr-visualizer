@@ -823,3 +823,15 @@ def test_readme_links_command(tmp_path, capsys):
     bad = _built(tmp_path / "bad", "[x](docs/X.md)")
     assert gates.main(["readme-links", "--dist", str(bad)]) == 1
     assert "FAIL: readme-links:" in capsys.readouterr().err
+
+
+def test_readme_gate_strips_whitespace_around_html_url_attributes(tmp_path):
+    text = '<a href=" #usage ">usage</a> <img src="\n https://example.com/i.png\t">\n'
+    assert gates.unportable_targets(text) == []
+    gates.check_readme_links(_built(tmp_path, PORTABLE + "\n" + text))
+    assert gates.unportable_targets('<a href=" docs/A.md ">a</a>\n') == [(1, "docs/A.md")]
+
+
+@pytest.mark.parametrize("content_type", ["Text/Markdown", "TEXT/MARKDOWN; charset=UTF-8"])
+def test_readme_gate_compares_the_content_type_in_any_case(tmp_path, content_type):
+    gates.check_readme_links(_built(tmp_path, PORTABLE, content_type=content_type))

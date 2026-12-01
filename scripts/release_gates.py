@@ -269,7 +269,10 @@ class _HTMLTargets(HTMLParser):
         self.targets: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self.targets.extend(value or "" for name, value in attrs if name in {"href", "src"})
+        # A browser strips leading and trailing ASCII whitespace from a URL attribute.
+        self.targets.extend(
+            (value or "").strip(" \t\n\f\r") for name, value in attrs if name in {"href", "src"}
+        )
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.handle_starttag(tag, attrs)
@@ -319,7 +322,7 @@ def _long_description(data: bytes, source: str) -> str:
     except UnicodeDecodeError as exc:
         raise GateFailure(f"{source}: metadata is not UTF-8 ({exc})") from exc
     message = Parser(policy=policy.default).parsestr(text)
-    content_type = str(message.get("Description-Content-Type", "")).split(";")[0].strip()
+    content_type = str(message.get("Description-Content-Type", "")).split(";")[0].strip().lower()
     if content_type != "text/markdown":
         raise GateFailure(f"{source}: long description is not text/markdown")
     description = message.get_payload()
