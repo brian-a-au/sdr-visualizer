@@ -42,6 +42,14 @@ RELEASE_GATES = {
     "lint gate": ("ruff check", False),
     "test gate": ("pytest", False),
 }
+# These two gates are matched by their exact run command, so a step whose
+# command is changed, shortened or commented out no longer counts.
+VERSION_GATE = "uv run python scripts/release_gates.py versions"
+VERSION_SYNC_CHECK = "python3 scripts/release_gates.py versions"
+README_LINK_GATE = "uv run python scripts/release_gates.py readme-links --dist dist/packages"
+PR_README_LINK_GATE = (
+    "uv run --locked python scripts/release_gates.py readme-links --dist dist/packages"
+)
 WORKSPACE_COLLECTION = "uv run python scripts/workspace_collection_smoke.py dist/packages/"
 PUBLICATION_CHECK = "scripts/release_gates.py publication "
 
@@ -255,6 +263,28 @@ def _release_gate_errors(
         if push_only and step.get("if") == RELEASE_PUBLISH_GUARD:
             step = {key: value for key, value in step.items() if key != "if"}
         _require_default_success(errors, path=path, label=label, item=step)
+    versions = _step_index(build, lambda step: _run_is(step, VERSION_GATE))
+    if versions is None:
+        errors.append(_error(path, "build must run the version files gate before the upload"))
+    elif build_distribution is not None and versions > build_distribution:
+        errors.append(_error(path, "build must run the version files gate before building"))
+    else:
+        _require_default_success(
+            errors, path=path, label="version files gate", item=_steps(build)[versions]
+        )
+    readme = _step_index(build, lambda step: _run_is(step, README_LINK_GATE))
+    if readme is None:
+        errors.append(_error(path, "build must check the README links of the built packages"))
+    elif (
+        build_distribution is not None
+        and checksum is not None
+        and not (build_distribution < readme < checksum)
+    ):
+        errors.append(_error(path, "README link gate must run after building and before digests"))
+    else:
+        _require_default_success(
+            errors, path=path, label="README link gate", item=_steps(build)[readme]
+        )
     collection = _step_index(build, lambda step: _run_is(step, WORKSPACE_COLLECTION))
     if collection is None:
         errors.append(_error(path, "build must collect Workspace usage from the installed wheel"))
@@ -479,6 +509,41 @@ def _release_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     return errors
 
 
+def _version_sync_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
+    if path.name not in {"version-sync.yml", "version-sync.yaml"}:
+        return []
+    jobs = workflow.get("jobs", {})
+    job = jobs.get("check") if isinstance(jobs, dict) else None
+    if not isinstance(job, dict):
+        return [_error(path, "version-sync must define the required 'check' job")]
+    index = _step_index(job, lambda step: _run_is(step, VERSION_SYNC_CHECK))
+    if index is None:
+        return [_error(path, "version-sync must run the release version files gate")]
+    errors: list[str] = []
+    _require_default_success(errors, path=path, label="job 'check'", item=job)
+    _require_default_success(errors, path=path, label="version-sync gate", item=_steps(job)[index])
+    return errors
+
+
+def _lint_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
+    """The lint job builds the package and runs the release README link gate on it."""
+    if path.name not in {"lint.yml", "lint.yaml"}:
+        return []
+    jobs = workflow.get("jobs", {})
+    job = jobs.get("lint") if isinstance(jobs, dict) else None
+    if not isinstance(job, dict):
+        return [_error(path, "lint workflow must define the 'lint' job")]
+    build = _step_index(job, lambda step: _run_is(step, "uv build --out-dir dist/packages"))
+    readme = _step_index(job, lambda step: _run_is(step, PR_README_LINK_GATE))
+    if build is None or readme is None or build > readme:
+        return [_error(path, "lint must build the package, then run the README link gate on it")]
+    errors: list[str] = []
+    _require_default_success(errors, path=path, label="job 'lint'", item=job)
+    for label, index in (("lint build step", build), ("lint README link gate", readme)):
+        _require_default_success(errors, path=path, label=label, item=_steps(job)[index])
+    return errors
+
+
 def _examples_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     if path.name not in {"examples.yml", "examples.yaml"}:
         return []
@@ -627,6 +692,8 @@ def check(path: Path) -> list[str]:
         *_permission_errors(path, workflow),
         *_lock_errors(path, workflow),
         *_release_errors(path, workflow),
+        *_version_sync_errors(path, workflow),
+        *_lint_errors(path, workflow),
         *_examples_errors(path, workflow),
         *_pages_errors(path, workflow),
         *_codeql_errors(path, workflow),

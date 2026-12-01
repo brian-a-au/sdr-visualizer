@@ -93,6 +93,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@{SHA}
+      - name: Verify version files agree
+        run: uv run python scripts/release_gates.py versions
       - name: Lint
         run: uv run ruff check
       - name: Test
@@ -109,6 +111,8 @@ jobs:
         run: uv run python scripts/release_gates.py changelog --version 1.0.0
       - name: Build distributions
         run: uv build --out-dir dist/packages
+      - name: Verify README links in the built packages
+        run: uv run python scripts/release_gates.py readme-links --dist dist/packages
       - name: Smoke installed artifacts
         run: uv run python scripts/package_smoke_check.py dist/packages/ --browser
       - name: Collect Workspace usage from the installed wheel
@@ -668,12 +672,16 @@ def test_rejects_each_unsafe_release_stage_order(tmp_path):
         "smoke-before-build": (
             "      - name: Build distributions\n"
             "        run: uv build --out-dir dist/packages\n"
+            "      - name: Verify README links in the built packages\n"
+            "        run: uv run python scripts/release_gates.py readme-links --dist dist/packages\n"
             "      - name: Smoke installed artifacts\n"
             "        run: uv run python scripts/package_smoke_check.py dist/packages/ --browser",
             "      - name: Smoke installed artifacts\n"
             "        run: uv run python scripts/package_smoke_check.py dist/packages/ --browser\n"
             "      - name: Build distributions\n"
-            "        run: uv build --out-dir dist/packages",
+            "        run: uv build --out-dir dist/packages\n"
+            "      - name: Verify README links in the built packages\n"
+            "        run: uv run python scripts/release_gates.py readme-links --dist dist/packages",
             "build artifact stages must be ordered",
         ),
         "verify-after-pypi": (
@@ -944,3 +952,189 @@ def test_release_must_verify_the_publication(tmp_path):
         "verify-publication must need github-release" in error
         for error in check_workflow_policy.check(workflow)
     )
+
+
+VERSION_STEP = (
+    "      - name: Verify version files agree\n"
+    "        run: uv run python scripts/release_gates.py versions\n"
+)
+README_STEP = (
+    "      - name: Verify README links in the built packages\n"
+    "        run: uv run python scripts/release_gates.py readme-links --dist dist/packages\n"
+)
+VERSION_MISSING = "build must run the version files gate before the upload"
+README_MISSING = "build must check the README links of the built packages"
+
+
+def _disable(step: str, how: str) -> str:
+    name, run = step.splitlines(keepends=True)
+    if how == "removed":
+        return ""
+    if how == "commented-out":
+        return "".join(f"      # {line.lstrip()}" for line in (name, run))
+    if how == "shell-comment":
+        return name + run.replace("run: ", "run: # ", 1)
+    if how == "echo":
+        return name + run.replace("run: ", "run: echo ", 1)
+    if how == "if-false":
+        return name + "        if: false\n" + run
+    if how == "push-only":
+        return name + "        if: github.event_name == 'push'\n" + run
+    return name + "        continue-on-error: true\n" + run
+
+
+@pytest.mark.parametrize(
+    ("step", "how", "expected"),
+    [
+        (VERSION_STEP, "removed", VERSION_MISSING),
+        (VERSION_STEP, "commented-out", VERSION_MISSING),
+        (VERSION_STEP, "shell-comment", VERSION_MISSING),
+        (VERSION_STEP, "echo", VERSION_MISSING),
+        (VERSION_STEP, "if-false", "version files gate must use default success gating"),
+        (VERSION_STEP, "push-only", "version files gate must use default success gating"),
+        (VERSION_STEP, "continue-on-error", "version files gate must use default success gating"),
+        (README_STEP, "removed", README_MISSING),
+        (README_STEP, "commented-out", README_MISSING),
+        (README_STEP, "shell-comment", README_MISSING),
+        (README_STEP, "echo", README_MISSING),
+        (README_STEP, "if-false", "README link gate must use default success gating"),
+        (README_STEP, "push-only", "README link gate must use default success gating"),
+        (README_STEP, "continue-on-error", "README link gate must use default success gating"),
+    ],
+)
+def test_new_release_gates_must_be_present_and_block_on_failure(tmp_path, step, how, expected):
+    text = _release_workflow()
+    assert text.count(step) == 1
+    workflow = _write(tmp_path, "release.yml", text.replace(step, _disable(step, how), 1))
+    assert any(expected in error for error in check_workflow_policy.check(workflow))
+
+
+def test_version_gate_must_run_before_the_build(tmp_path):
+    text = _release_workflow().replace(VERSION_STEP, "", 1)
+    late = text.replace(
+        "      - name: Generate SHA256SUMS\n", VERSION_STEP + "      - name: Generate SHA256SUMS\n"
+    )
+    workflow = _write(tmp_path, "release.yml", late)
+    assert any(
+        "build must run the version files gate before building" in error
+        for error in check_workflow_policy.check(workflow)
+    )
+
+
+@pytest.mark.parametrize("where", ["before-build", "after-digests"])
+def test_readme_gate_must_run_on_the_built_files_before_digests(tmp_path, where):
+    text = _release_workflow().replace(README_STEP, "", 1)
+    anchor = {
+        "before-build": "      - name: Build distributions\n",
+        "after-digests": "      - name: Store verified distributions\n",
+    }[where]
+    workflow = _write(tmp_path, "release.yml", text.replace(anchor, README_STEP + anchor, 1))
+    assert any(
+        "README link gate must run after building and before digests" in error
+        for error in check_workflow_policy.check(workflow)
+    )
+
+
+def _version_sync_workflow(step: str = "") -> str:
+    return f"""
+name: version-sync
+on: pull_request
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@{SHA}
+      - name: Verify version files agree
+{step}        run: python3 scripts/release_gates.py versions
+"""
+
+
+def test_version_sync_runs_the_same_gate_as_the_release(tmp_path):
+    workflow = _write(tmp_path, "version-sync.yml", _version_sync_workflow())
+    assert check_workflow_policy.check(workflow) == []
+    cases = {
+        "missing": (
+            _version_sync_workflow().replace("release_gates.py versions", "other.py"),
+            "version-sync must run the release version files gate",
+        ),
+        "renamed-job": (
+            _version_sync_workflow().replace("  check:", "  other:"),
+            "version-sync must define the required 'check' job",
+        ),
+        "soft-step": (
+            _version_sync_workflow("        continue-on-error: true\n"),
+            "version-sync gate must use default success gating",
+        ),
+        "guarded-job": (
+            _version_sync_workflow().replace("  check:\n", "  check:\n    if: false\n"),
+            "job 'check' must use default success gating",
+        ),
+    }
+    for name, (text, expected) in cases.items():
+        workflow = _write(tmp_path, "version-sync.yml", text)
+        assert any(expected in error for error in check_workflow_policy.check(workflow)), name
+
+
+def _lint_workflow(build_extra: str = "", gate_extra: str = "") -> str:
+    return f"""
+name: lint
+on: pull_request
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@{SHA}
+      - name: Build distributions
+{build_extra}        run: uv build --out-dir dist/packages
+      - name: Verify README links in the built packages
+{gate_extra}        run: uv run --locked python scripts/release_gates.py readme-links --dist dist/packages
+"""
+
+
+def test_pull_requests_run_the_readme_link_gate_on_a_built_package(tmp_path):
+    workflow = _write(tmp_path, "lint.yml", _lint_workflow())
+    assert check_workflow_policy.check(workflow) == []
+    order = "lint must build the package, then run the README link gate on it"
+    build = "        run: uv build --out-dir dist/packages\n"
+    gate = (
+        "        run: uv run --locked python scripts/release_gates.py readme-links "
+        "--dist dist/packages\n"
+    )
+    cases = {
+        "gate-missing": (_lint_workflow().replace(gate, "        run: echo skipped\n"), order),
+        "build-missing": (_lint_workflow().replace(build, "        run: echo skipped\n"), order),
+        "gate-before-build": (
+            _lint_workflow()
+            .replace(build, "        run: PLACEHOLDER\n")
+            .replace(gate, build)
+            .replace("        run: PLACEHOLDER\n", gate),
+            order,
+        ),
+        "renamed-job": (
+            _lint_workflow().replace("  lint:\n", "  other:\n"),
+            "lint workflow must define the 'lint' job",
+        ),
+        "gate-if-false": (
+            _lint_workflow(gate_extra="        if: false\n"),
+            "lint README link gate must use default success gating",
+        ),
+        "gate-continue-on-error": (
+            _lint_workflow(gate_extra="        continue-on-error: true\n"),
+            "lint README link gate must use default success gating",
+        ),
+        "build-continue-on-error": (
+            _lint_workflow(build_extra="        continue-on-error: true\n"),
+            "lint build step must use default success gating",
+        ),
+        "guarded-job": (
+            _lint_workflow().replace("  lint:\n", "  lint:\n    if: false\n"),
+            "job 'lint' must use default success gating",
+        ),
+    }
+    for name, (text, expected) in cases.items():
+        workflow = _write(tmp_path, "lint.yml", text)
+        assert any(expected in error for error in check_workflow_policy.check(workflow)), name

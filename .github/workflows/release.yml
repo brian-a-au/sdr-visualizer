@@ -101,6 +101,10 @@ jobs:
               raise SystemExit(f"Python version mismatch: expected {expected}, got {actual}")
           PYTHON
 
+      - name: Verify version files agree
+        # The same gate as the version-sync pull request check.
+        run: uv run python scripts/release_gates.py versions
+
       - name: Lint
         run: uv run ruff check
 
@@ -145,6 +149,10 @@ jobs:
 
       - name: Build distributions
         run: uv build --out-dir dist/packages
+
+      - name: Verify README links in the built packages
+        # PyPI shows this text with no repository base URL. No URL is fetched.
+        run: uv run python scripts/release_gates.py readme-links --dist dist/packages
 
       - name: Install browsers
         timeout-minutes: 12
