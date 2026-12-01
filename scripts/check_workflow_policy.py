@@ -287,7 +287,9 @@ def _release_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
         return [*errors, _error(path, "release jobs must be mappings")]
     if "build" not in _needs(publish):
         errors.append(_error(path, "publish must need build"))
-    if "browser-perf" in jobs and "browser-perf" not in _needs(publish):
+    if "browser-perf" not in jobs:
+        errors.append(_error(path, "release workflow must keep the browser-perf job"))
+    elif "browser-perf" not in _needs(publish):
         errors.append(_error(path, "publish must need browser-perf"))
     environment = publish.get("environment")
     if isinstance(environment, dict):
@@ -364,8 +366,27 @@ def _release_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     verify = jobs.get("verify-publication")
     if not isinstance(verify, dict) or "github-release" not in _needs(verify):
         errors.append(_error(path, "verify-publication must need github-release"))
-    elif _step_index(verify, lambda step: PUBLICATION_CHECK in str(step.get("run", ""))) is None:
-        errors.append(_error(path, "verify-publication must check PyPI and the GitHub release"))
+    else:
+        verify_fetch = _step_index(
+            verify, lambda step: _uses_action(step, "actions/download-artifact")
+        )
+        verify_check = _step_index(
+            verify, lambda step: PUBLICATION_CHECK in str(step.get("run", ""))
+        )
+        if verify_fetch is None or verify_check is None or verify_fetch > verify_check:
+            errors.append(
+                _error(
+                    path,
+                    "verify-publication must fetch the distributions, then check PyPI and "
+                    "the GitHub release",
+                )
+            )
+        for label, index in (
+            ("publication artifact fetch step", verify_fetch),
+            ("publication check step", verify_check),
+        ):
+            if index is not None:
+                _require_default_success(errors, path=path, label=label, item=_steps(verify)[index])
 
     publish_fetch = _step_index(
         publish, lambda step: _uses_action(step, "actions/download-artifact")

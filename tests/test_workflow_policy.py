@@ -71,7 +71,9 @@ jobs:
 """
 
 
-def _release_workflow(*, publish_needs: str = "build", publish_verify: bool = True) -> str:
+def _release_workflow(
+    *, publish_needs: str = "[browser-perf, build]", publish_verify: bool = True
+) -> str:
     verify = (
         "      - run: cd dist/packages && sha256sum -c ../SHA256SUMS\n" if publish_verify else ""
     )
@@ -79,6 +81,12 @@ def _release_workflow(*, publish_needs: str = "build", publish_verify: bool = Tr
 name: release
 on: push
 jobs:
+  browser-perf:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - run: uv run pytest tests/test_browser_functional.py
   build:
     runs-on: ubuntu-latest
     permissions:
@@ -569,8 +577,8 @@ def test_release_dry_run_trigger_requires_push_guard_on_publish(tmp_path):
         tmp_path,
         "release.yml",
         dispatch.replace(
-            "publish:\n    needs: build",
-            "publish:\n    needs: build\n    if: github.event_name == 'push'",
+            "publish:\n    needs: [browser-perf, build]",
+            "publish:\n    needs: [browser-perf, build]\n    if: github.event_name == 'push'",
         ),
     )
     assert check_workflow_policy.check(guarded) == []
@@ -589,8 +597,8 @@ def test_publish_rejects_any_other_job_guard(tmp_path, guard):
         tmp_path,
         "release.yml",
         _release_workflow().replace(
-            "publish:\n    needs: build",
-            f"publish:\n    needs: build\n    if: {guard}",
+            "publish:\n    needs: [browser-perf, build]",
+            f"publish:\n    needs: [browser-perf, build]\n    if: {guard}",
         ),
     )
     assert any(
@@ -805,21 +813,53 @@ def test_dependabot_apply_requires_only_contents_and_reviews_write(tmp_path):
     )
 
 
-def _release_with_browser_perf(publish_needs: str) -> str:
-    return _release_workflow(publish_needs=publish_needs).replace(
-        "jobs:\n",
-        "jobs:\n  browser-perf:\n    runs-on: ubuntu-latest\n    permissions:\n"
-        "      contents: read\n    steps:\n      - run: uv run pytest tests/test_browser_functional.py\n",
-        1,
+def test_publish_needs_every_gate_job(tmp_path):
+    assert check_workflow_policy.check(_write(tmp_path, "release.yml", _release_workflow())) == []
+    missing = _write(tmp_path, "release.yml", _release_workflow(publish_needs="build"))
+    assert any(
+        "publish must need browser-perf" in error for error in check_workflow_policy.check(missing)
+    )
+    job = (
+        "  browser-perf:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n"
+        "    steps:\n      - run: uv run pytest tests/test_browser_functional.py\n"
+    )
+    removed = _write(
+        tmp_path,
+        "release.yml",
+        _release_workflow(publish_needs="build").replace(job, "", 1),
+    )
+    assert any(
+        "release workflow must keep the browser-perf job" in error
+        for error in check_workflow_policy.check(removed)
     )
 
 
-def test_publish_needs_every_gate_job(tmp_path):
-    accepted = _write(tmp_path, "release.yml", _release_with_browser_perf("[browser-perf, build]"))
-    assert check_workflow_policy.check(accepted) == []
-    missing = _write(tmp_path, "release.yml", _release_with_browser_perf("build"))
+@pytest.mark.parametrize(
+    "before,after",
+    [
+        (
+            "      - uses: actions/download-artifact@{sha}\n        with:\n          path: dist\n      - run: python3",
+            "      - uses: actions/download-artifact@{sha}\n        continue-on-error: true\n        with:\n          path: dist\n      - run: python3",
+        ),
+        (
+            "      - run: python3 scripts/release_gates.py publication",
+            "      - if: false\n        run: python3 scripts/release_gates.py publication",
+        ),
+        (
+            "      - run: python3 scripts/release_gates.py publication",
+            "      - continue-on-error: true\n        run: python3 scripts/release_gates.py publication",
+        ),
+    ],
+    ids=["fetch-continue-on-error", "check-if-false", "check-continue-on-error"],
+)
+def test_publication_check_steps_must_block_on_failure(tmp_path, before, after):
+    text = _release_workflow()
+    before, after = before.format(sha=SHA), after.format(sha=SHA)
+    assert text.count(before) == 1
+    workflow = _write(tmp_path, "release.yml", text.replace(before, after))
     assert any(
-        "publish must need browser-perf" in error for error in check_workflow_policy.check(missing)
+        "must use default success gating" in error
+        for error in check_workflow_policy.check(workflow)
     )
 
 

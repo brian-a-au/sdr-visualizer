@@ -137,8 +137,14 @@ def _dist(tmp_path):
     return dist, digests
 
 
+def _utf8(text):
+    value = text.encode()
+    return b"\x0c" + bytes([len(value)]) + value
+
+
 def _certificate(tag="v1.2.3", commit=COMMIT):
-    return base64.b64encode(f"x refs/tags/{tag} y {commit} z".encode()).decode()
+    der = b"0x" + _utf8(f"refs/tags/{tag}") + b"0y" + _utf8(commit) + b"0z"
+    return base64.b64encode(der).decode()
 
 
 def _publication_answers(dist, digests, **changes):
@@ -160,6 +166,7 @@ def _publication_answers(dist, digests, **changes):
                         "kind": "GitHub",
                         "repository": REPOSITORY,
                         "workflow": "release.yml",
+                        "environment": "pypi",
                     },
                     "attestations": [{"verification_material": {"certificate": _certificate()}}],
                 }
@@ -208,10 +215,15 @@ def test_publication_gate_rejects_each_mismatch(tmp_path):
     good = _publication_answers(dist, digests)
     cases = {
         "differ from SHA256SUMS": {
-            pypi: {"urls": [{"filename": name, "digests": {"sha256": "0" * 64}}]}
+            pypi: {
+                "urls": [
+                    {"filename": n, "digests": {"sha256": "0" * 64 if n == name else d}}
+                    for n, d in digests.items()
+                ]
+            }
         },
-        "does not list": {pypi: urllib.error.URLError("down")},
-        "no provenance": {
+        "PyPI listing was not ready": {pypi: urllib.error.URLError("down")},
+        "does not name": {
             provenance: {
                 "attestation_bundles": [
                     {
@@ -219,6 +231,7 @@ def test_publication_gate_rejects_each_mismatch(tmp_path):
                             "kind": "GitHub",
                             "repository": REPOSITORY,
                             "workflow": "release.yml",
+                            "environment": "pypi",
                         },
                         "attestations": [
                             {
@@ -257,3 +270,148 @@ def test_main_reports_pass_and_fail(tmp_path, monkeypatch, capsys):
     args = ["--dist", str(tmp_path), "--version", "1", "--repository", "o/r", "--commit", "c"]
     assert gates.main(["publication", *args]) == 0
     assert "OK: publication gate passed" in capsys.readouterr().out
+
+
+def _counting(answers, waits):
+    """Answer each URL in *waits* with its first values in turn, then from *answers*."""
+    calls = []
+
+    def fetch(url, headers):
+        calls.append(url)
+        queue = waits.get(url)
+        value = queue.pop(0) if queue else answers[url]
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+    fetch.calls = calls
+    return fetch
+
+
+def _run(dist, fetch, attempts=3):
+    gates.check_publication(dist, "1.2.3", REPOSITORY, COMMIT, fetch, attempts=attempts, delay=0)
+
+
+def test_publication_gate_waits_until_every_file_is_listed(tmp_path):
+    dist, digests = _dist(tmp_path)
+    answers = _publication_answers(dist, digests)
+    url = "https://pypi.org/pypi/sdr-visualizer/1.2.3/json"
+    partial = {"urls": answers[url]["urls"][:1]}
+    fetch = _counting(answers, {url: [partial]})
+    _run(dist, fetch)
+    assert fetch.calls.count(url) == 2
+
+
+def test_publication_gate_fails_at_once_on_a_file_that_was_not_built(tmp_path):
+    dist, digests = _dist(tmp_path)
+    answers = _publication_answers(dist, digests)
+    url = "https://pypi.org/pypi/sdr-visualizer/1.2.3/json"
+    extra = {"urls": [*answers[url]["urls"], {"filename": "x.whl", "digests": {"sha256": "0"}}]}
+    fetch = _counting({**answers, url: extra}, {})
+    with pytest.raises(gates.GateFailure, match="not built"):
+        _run(dist, fetch, attempts=5)
+    assert fetch.calls.count(url) == 1
+
+
+def test_publication_gate_waits_for_provenance_and_release_digests(tmp_path):
+    dist, digests = _dist(tmp_path)
+    answers = _publication_answers(dist, digests)
+    name = next(iter(digests))
+    provenance = f"https://pypi.org/integrity/sdr-visualizer/1.2.3/{name}/provenance"
+    release = f"{API}/releases/tags/v1.2.3"
+    pending = {"assets": [{**asset, "digest": None} for asset in answers[release]["assets"]]}
+    fetch = _counting(
+        answers,
+        {
+            provenance: [urllib.error.HTTPError(provenance, 404, "Not Found", {}, None)],
+            release: [urllib.error.HTTPError(release, 404, "Not Found", {}, None), pending],
+        },
+    )
+    _run(dist, fetch)
+    assert fetch.calls.count(provenance) == 2
+    assert fetch.calls.count(release) == 3
+
+
+def test_publication_gate_fails_at_once_on_a_release_digest_mismatch(tmp_path):
+    dist, digests = _dist(tmp_path)
+    answers = _publication_answers(dist, digests)
+    release = f"{API}/releases/tags/v1.2.3"
+    wrong = {"assets": [{**a, "digest": "sha256:" + "0" * 64} for a in answers[release]["assets"]]}
+    fetch = _counting({**answers, release: wrong}, {})
+    with pytest.raises(gates.GateFailure, match="differ from the build"):
+        _run(dist, fetch, attempts=5)
+    assert fetch.calls.count(release) == 1
+
+
+@pytest.mark.parametrize(
+    "certificate,publisher_change",
+    [
+        (_certificate(tag="v1.2.30"), {}),
+        (_certificate(), {"environment": "other"}),
+        (_certificate(), {"workflow": "other.yml"}),
+    ],
+    ids=["longer-tag", "environment", "workflow"],
+)
+def test_provenance_must_name_the_exact_tag_and_the_pypi_environment(
+    tmp_path, certificate, publisher_change
+):
+    dist, digests = _dist(tmp_path)
+    answers = _publication_answers(dist, digests)
+    name = next(iter(digests))
+    url = f"https://pypi.org/integrity/sdr-visualizer/1.2.3/{name}/provenance"
+    bundle = answers[url]["attestation_bundles"][0]
+    bundle["publisher"].update(publisher_change)
+    bundle["attestations"][0]["verification_material"]["certificate"] = certificate
+    with pytest.raises(gates.GateFailure, match="does not name"):
+        _run(dist, _counting(answers, {}), attempts=1)
+
+
+@pytest.mark.parametrize(
+    "tag,commit,repository,message",
+    [
+        ("v1.2", COMMIT, REPOSITORY, "not a release tag"),
+        ("v1.2.3/../x", COMMIT, REPOSITORY, "not a release tag"),
+        ("v1.2.3", "abc", REPOSITORY, "no valid SHA"),
+        ("v1.2.3", COMMIT, "owner/../other", "not an owner/name repository"),
+    ],
+)
+def test_tag_gate_validates_its_inputs_before_any_request(tag, commit, repository, message):
+    fetch = _counting({}, {})
+    with pytest.raises(gates.GateFailure, match=message):
+        gates.check_tag(tag, commit, repository, fetch, attempts=1, delay=0)
+    assert fetch.calls == []
+
+
+def test_tag_gate_fails_clearly_on_a_ref_without_sha():
+    answers = _tag_answers(**{f"{API}/git/ref/tags/v1.2.3": {"object": {"type": "tag"}}})
+    with pytest.raises(gates.GateFailure, match="no valid SHA"):
+        gates.check_tag("v1.2.3", COMMIT, REPOSITORY, _counting(answers, {}), attempts=1, delay=0)
+
+
+def test_tag_gate_retries_api_errors_and_fails_at_once_on_a_real_result():
+    url = f"{API}/git/ref/tags/v1.2.3"
+    error = urllib.error.URLError("down")
+    fetch = _counting(_tag_answers(), {url: [error, error]})
+    gates.check_tag("v1.2.3", COMMIT, REPOSITORY, fetch, attempts=3, delay=0)
+    assert fetch.calls.count(url) == 3
+    lightweight = _tag_answers(**{url: {"object": {"type": "commit", "sha": COMMIT}}})
+    fetch = _counting(lightweight, {})
+    with pytest.raises(gates.GateFailure, match="not an annotated tag"):
+        gates.check_tag("v1.2.3", COMMIT, REPOSITORY, fetch, attempts=5, delay=0)
+    assert fetch.calls == [url]
+    with pytest.raises(gates.GateFailure, match="the tag ref was not ready after 2 tries"):
+        gates.check_tag(
+            "v1.2.3", COMMIT, REPOSITORY, _counting({}, {url: [error, error]}), attempts=2, delay=0
+        )
+
+
+def test_publication_gate_validates_version_and_commit(tmp_path):
+    dist, _ = _dist(tmp_path)
+    for version, commit, message in (
+        ("1.2", COMMIT, "not a release version"),
+        ("1.2.3", "c", "no valid SHA"),
+    ):
+        with pytest.raises(gates.GateFailure, match=message):
+            gates.check_publication(
+                dist, version, REPOSITORY, commit, _counting({}, {}), attempts=1
+            )

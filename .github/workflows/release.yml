@@ -222,6 +222,9 @@ jobs:
   verify-publication:
     needs: github-release
     runs-on: ubuntu-latest
+    # The checks wait for PyPI and GitHub at most about 40 minutes in all:
+    # four lookups, each with 10 tries of up to 30 s plus a 30 s pause.
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:

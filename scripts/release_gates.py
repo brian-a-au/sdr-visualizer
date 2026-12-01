@@ -29,6 +29,7 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
@@ -61,14 +62,76 @@ def _github_headers() -> dict[str, str]:
     return headers
 
 
-def check_tag(tag: str, commit: str, repository: str, fetch: Fetch = fetch_json) -> None:
+TAG_PATTERN = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
+SHA_PATTERN = re.compile(r"[0-9a-f]{40}")
+REPOSITORY_PATTERN = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+# Bounded waits for answers that can lag behind a push or an upload.
+TAG_ATTEMPTS, TAG_DELAY = 5, 10
+PUBLICATION_ATTEMPTS, PUBLICATION_DELAY = 10, 30
+
+
+class NotReady(Exception):
+    """An answer is not there yet. The caller asks again, a bounded number of times."""
+
+
+def _segment(value: str) -> str:
+    return urllib.parse.quote(value, safe="")
+
+
+def _retry(read: Callable[[], object], what: str, attempts: int, delay: float) -> object:
+    """Return read() once it is ready. A GateFailure from read() fails at once."""
+    last = None
+    for attempt in range(attempts):
+        try:
+            return read()
+        except (NotReady, urllib.error.URLError, OSError, ValueError, KeyError, TypeError) as exc:
+            last = exc
+        if attempt + 1 < attempts:
+            time.sleep(delay)
+    raise GateFailure(f"{what} was not ready after {attempts} tries ({last})")
+
+
+def _repository(value: str) -> str:
+    if not REPOSITORY_PATTERN.fullmatch(value) or ".." in value:
+        raise GateFailure(f"{value!r} is not an owner/name repository")
+    return value
+
+
+def _sha(value: object, what: str) -> str:
+    if not isinstance(value, str) or not SHA_PATTERN.fullmatch(value):
+        raise GateFailure(f"{what} has no valid SHA (got {value!r})")
+    return value
+
+
+def check_tag(
+    tag: str,
+    commit: str,
+    repository: str,
+    fetch: Fetch = fetch_json,
+    *,
+    attempts: int = TAG_ATTEMPTS,
+    delay: float = TAG_DELAY,
+) -> None:
     """Fail unless *tag* is a verified annotated tag on *commit*, and *commit* is on main."""
+    if not TAG_PATTERN.fullmatch(tag):
+        raise GateFailure(f"{tag!r} is not a release tag vX.Y.Z")
+    _sha(commit, "the tagged commit")
+    _repository(repository)
     headers = _github_headers()
-    ref = fetch(f"{GITHUB_API}/repos/{repository}/git/ref/tags/{tag}", headers)
+    api = f"{GITHUB_API}/repos/{repository}"
+    ref = _retry(
+        lambda: fetch(f"{api}/git/ref/tags/{_segment(tag)}", headers),
+        "the tag ref",
+        attempts,
+        delay,
+    )
     target = ref.get("object", {}) if isinstance(ref, dict) else {}
     if target.get("type") != "tag":
         raise GateFailure(f"{tag} is not an annotated tag")
-    tag_object = fetch(f"{GITHUB_API}/repos/{repository}/git/tags/{target.get('sha')}", headers)
+    tag_sha = _sha(target.get("sha"), f"the {tag} ref")
+    tag_object = _retry(
+        lambda: fetch(f"{api}/git/tags/{tag_sha}", headers), "the tag object", attempts, delay
+    )
     if not isinstance(tag_object, dict):
         raise GateFailure(f"{tag} tag object could not be read")
     if tag_object.get("object", {}).get("sha") != commit:
@@ -76,7 +139,12 @@ def check_tag(tag: str, commit: str, repository: str, fetch: Fetch = fetch_json)
     if tag_object.get("verification", {}).get("verified") is not True:
         reason = tag_object.get("verification", {}).get("reason")
         raise GateFailure(f"{tag} signature is not verified by GitHub (reason: {reason})")
-    compare = fetch(f"{GITHUB_API}/repos/{repository}/compare/{commit}...main", headers)
+    compare = _retry(
+        lambda: fetch(f"{api}/compare/{commit}...main", headers),
+        "the main compare",
+        attempts,
+        delay,
+    )
     status = compare.get("status") if isinstance(compare, dict) else None
     if status not in {"identical", "ahead"}:
         raise GateFailure(f"tagged commit {commit} is not on main (compare status: {status})")
@@ -109,44 +177,65 @@ def read_manifest(dist: Path) -> dict[str, str]:
     return manifest
 
 
-def _pypi_files(version: str, fetch: Fetch, attempts: int, delay: float) -> dict[str, str]:
-    last = None
-    for attempt in range(attempts):
-        try:
-            data = fetch(f"{PYPI}/pypi/{PROJECT}/{version}/json", {})
-            files = {item["filename"]: item["digests"]["sha256"] for item in data["urls"]}
-            if files:
-                return files
-        except (urllib.error.URLError, KeyError, TypeError, ValueError) as exc:
-            last = exc
-        if attempt + 1 < attempts:
-            time.sleep(delay)
-    raise GateFailure(f"PyPI does not list {PROJECT} {version} ({last})")
+def _pypi_files(version: str, names: set[str], fetch: Fetch) -> dict[str, str]:
+    data = fetch(f"{PYPI}/pypi/{PROJECT}/{_segment(version)}/json", {})
+    files = {item["filename"]: item["digests"]["sha256"] for item in data["urls"]}
+    if set(files) - names:
+        raise GateFailure(f"PyPI lists files that were not built: {sorted(set(files) - names)}")
+    if set(files) != names:
+        raise NotReady(f"PyPI lists {len(files)} of {len(names)} files")
+    return files
+
+
+def _certificate_holds(certificate: bytes, text: str) -> bool:
+    """Match *text* as one whole DER UTF8String, so v1.3.4 does not match v1.3.40."""
+    value = text.encode()
+    return len(value) < 128 and b"\x0c" + bytes([len(value)]) + value in certificate
 
 
 def _provenance(name: str, version: str, repository: str, commit: str, fetch: Fetch) -> None:
     data = fetch(
-        f"{PYPI}/integrity/{PROJECT}/{version}/{name}/provenance",
+        f"{PYPI}/integrity/{PROJECT}/{_segment(version)}/{_segment(name)}/provenance",
         {"Accept": "application/vnd.pypi.integrity.v1+json"},
     )
-    bundles = data.get("attestation_bundles", []) if isinstance(data, dict) else []
+    bundles = data.get("attestation_bundles") if isinstance(data, dict) else None
+    if not bundles:
+        raise NotReady(f"PyPI has no provenance for {name} yet")
     for bundle in bundles:
         publisher = bundle.get("publisher", {})
         if (
             publisher.get("kind") != "GitHub"
             or publisher.get("repository") != repository
             or publisher.get("workflow") != WORKFLOW
+            or publisher.get("environment") != "pypi"
         ):
             continue
         for attestation in bundle.get("attestations", []):
             certificate = base64.b64decode(
                 attestation.get("verification_material", {}).get("certificate", "")
             )
-            if f"refs/tags/v{version}".encode() in certificate and commit.encode() in certificate:
+            if _certificate_holds(certificate, f"refs/tags/v{version}") and _certificate_holds(
+                certificate, commit
+            ):
                 return
     raise GateFailure(
-        f"PyPI has no provenance for {name} from {repository} {WORKFLOW} at v{version}"
+        f"PyPI provenance for {name} does not name {repository} {WORKFLOW}, "
+        f"environment pypi, v{version} and {commit}"
     )
+
+
+def _release_assets(repository: str, version: str, fetch: Fetch) -> dict[str, str]:
+    release = fetch(
+        f"{GITHUB_API}/repos/{repository}/releases/tags/{_segment('v' + version)}",
+        _github_headers(),
+    )
+    assets = {}
+    for asset in release["assets"]:
+        digest = asset.get("digest")
+        if not isinstance(digest, str) or not digest.startswith("sha256:"):
+            raise NotReady(f"release asset {asset.get('name')} has no digest yet")
+        assets[asset["name"]] = digest.removeprefix("sha256:")
+    return assets
 
 
 def check_publication(
@@ -156,21 +245,30 @@ def check_publication(
     commit: str,
     fetch: Fetch = fetch_json,
     *,
-    attempts: int = 10,
-    delay: float = 30,
+    attempts: int = PUBLICATION_ATTEMPTS,
+    delay: float = PUBLICATION_DELAY,
 ) -> None:
     """Fail unless PyPI and the GitHub release hold exactly the built files."""
+    if not TAG_PATTERN.fullmatch(f"v{version}"):
+        raise GateFailure(f"{version!r} is not a release version X.Y.Z")
+    _sha(commit, "the tagged commit")
+    _repository(repository)
     manifest = read_manifest(dist)
-    pypi = _pypi_files(version, fetch, attempts, delay)
+    pypi = _retry(
+        lambda: _pypi_files(version, set(manifest), fetch), "the PyPI listing", attempts, delay
+    )
     if pypi != manifest:
         raise GateFailure(f"PyPI files {sorted(pypi.items())} differ from SHA256SUMS")
     for name in manifest:
-        _provenance(name, version, repository, commit, fetch)
-    release = fetch(f"{GITHUB_API}/repos/{repository}/releases/tags/v{version}", _github_headers())
-    assets = {
-        asset["name"]: str(asset.get("digest", "")).removeprefix("sha256:")
-        for asset in (release.get("assets", []) if isinstance(release, dict) else [])
-    }
+        _retry(
+            lambda name=name: _provenance(name, version, repository, commit, fetch),
+            f"the provenance of {name}",
+            attempts,
+            delay,
+        )
+    assets = _retry(
+        lambda: _release_assets(repository, version, fetch), "the GitHub release", attempts, delay
+    )
     sums = hashlib.sha256((dist / "SHA256SUMS").read_bytes()).hexdigest()
     if assets != {**manifest, "SHA256SUMS": sums}:
         raise GateFailure(f"GitHub release assets {sorted(assets.items())} differ from the build")

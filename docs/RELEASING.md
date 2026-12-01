@@ -713,10 +713,13 @@ the inspected artifact expired 90 days after workflow creation, rather than
 not a guarantee about GitHub retention behavior or a universal policy-window
 anchor. Record and inspect these timestamps for every release.
 
-If only `verify-publication` fails, the release is published. Inventory the
-public files against the retained manifest first. A mismatch is a public
-digest defect, handled as in the table below. If the cause is only a delay of
-the PyPI index, rerun only that job.
+If only `verify-publication` fails, the release is published. The job already
+waits a bounded time for the PyPI index, the PyPI provenance and the GitHub
+release assets, and a real mismatch fails it at once. Read its log first, then
+inventory the public files against the retained manifest. A mismatch is a
+public digest defect, handled as in the table below. If the log shows only that
+PyPI, the provenance or the GitHub API was not ready in time, rerun only that
+job. This recovery has not yet been used in a real release.
 
 Every retry records its run ID, attempt, artifact ID, and manifest. Evidence
 from different artifact sets may never be combined.
