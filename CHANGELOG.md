@@ -4,6 +4,25 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- Two new release gates run in the `build` job of `release.yml` before the
+  upload, on a tag push and on a dry run. The first, `release_gates.py
+  versions`, runs before the build. It checks that `pyproject.toml`,
+  `src/sdr_visualizer/__init__.py`, `uv.lock`, the `tool_version` of
+  `known-differences.json` and the version embedded in the two versioned
+  examples all hold the same version. The `version-sync` pull request check
+  now runs this same gate, so it also covers `known-differences.json` and the
+  examples, which it did not check before. The second, `release_gates.py
+  readme-links`, runs on the built wheel and source package. It fails when
+  their long description has a relative link or a relative image, because
+  PyPI shows that text with no repository base URL. Each target must be an
+  absolute `https://` URL or an in-page anchor. The check fetches no URL. The
+  workflow policy check fails when either gate is missing, is out of order,
+  or does not block the upload on failure. `docs/RELEASING.md` lists both
+  gates. The README needed no change. Nothing that a user of the tool sees
+  changes.
+
 ### Changed
 
 - The signed release tag now publishes the release with no manual approval of

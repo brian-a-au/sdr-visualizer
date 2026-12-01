@@ -5,7 +5,11 @@ from __future__ import annotations
 import base64
 import hashlib
 import importlib.util
+import io
+import re
+import tarfile
 import urllib.error
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -450,3 +454,246 @@ def test_publication_gate_validates_version_and_commit(tmp_path):
             gates.check_publication(
                 dist, version, REPOSITORY, commit, _counting({}, {}), attempts=1
             )
+
+
+def _version_tree(tmp_path, version="1.2.3", **overrides):
+    """Write a minimal tree holding every version file; *overrides* set one file's text."""
+    files = {
+        "pyproject.toml": f'[project]\nname = "sdr-visualizer"\nversion = "{version}"\n',
+        "src/sdr_visualizer/__init__.py": f'"""Package."""\n\n__version__ = "{version}"\n',
+        "uv.lock": (
+            f'[[package]]\nname = "other"\nversion = "0.1.0"\n\n'
+            f'[[package]]\nname = "sdr-visualizer"\nversion = "{version}"\n'
+        ),
+        "known-differences.json": f'{{"tool": "sdr-visualizer", "tool_version": "{version}"}}\n',
+        "examples/cja-typical.html": f'<script>{{"meta":{{"visualizer_version":"{version}"}}}}</script>',
+        "examples/aa-typical.html": f'<script>{{"meta":{{"visualizer_version":"{version}"}}}}</script>',
+    }
+    files.update(overrides)
+    for name, text in files.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+def test_versions_gate_passes_on_this_repository():
+    assert gates.check_versions() == gates.read_versions()["pyproject.toml"]
+    assert set(gates.read_versions()) == {
+        "pyproject.toml",
+        "src/sdr_visualizer/__init__.py",
+        "uv.lock",
+        "known-differences.json",
+        "examples/cja-typical.html",
+        "examples/aa-typical.html",
+    }
+
+
+def test_versions_gate_accepts_files_that_agree(tmp_path):
+    assert gates.check_versions(_version_tree(tmp_path)) == "1.2.3"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "src/sdr_visualizer/__init__.py",
+        "uv.lock",
+        "known-differences.json",
+        "examples/cja-typical.html",
+        "examples/aa-typical.html",
+    ],
+)
+def test_versions_gate_names_each_file_that_drifts(tmp_path, name):
+    drifted = _version_tree(tmp_path / "drifted", version="1.2.4")
+    root = _version_tree(tmp_path / "root", **{name: (drifted / name).read_text(encoding="utf-8")})
+    with pytest.raises(gates.GateFailure, match=rf"{re.escape(name)}=1\.2\.4"):
+        gates.check_versions(root)
+
+
+@pytest.mark.parametrize(
+    "name,text,message",
+    [
+        ("pyproject.toml", '[project]\nname = "x"\n', "no version found in pyproject.toml"),
+        ("pyproject.toml", "[project\n", "could not be parsed"),
+        ("known-differences.json", '{"tool": "x"}', "no version found in known-differences.json"),
+        ("known-differences.json", "[1]", "no version found in known-differences.json"),
+        ("known-differences.json", "{", "could not be parsed"),
+        ("src/sdr_visualizer/__init__.py", "VERSION = 1\n", "expected one __version__, found 0"),
+        ("uv.lock", '[[package]]\nname = "other"\n', "expected one sdr-visualizer package entry"),
+        (
+            "examples/aa-typical.html",
+            '"visualizer_version":"1.2.3" "visualizer_version":"1.2.3"',
+            "expected one visualizer_version, found 2",
+        ),
+    ],
+)
+def test_versions_gate_fails_when_a_version_cannot_be_read(tmp_path, name, text, message):
+    with pytest.raises(gates.GateFailure, match=re.escape(message)):
+        gates.check_versions(_version_tree(tmp_path, **{name: text}))
+
+
+def test_versions_gate_fails_when_a_version_file_is_missing(tmp_path):
+    root = _version_tree(tmp_path)
+    (root / "examples" / "cja-typical.html").unlink()
+    with pytest.raises(OSError):
+        gates.check_versions(root)
+
+
+def test_versions_command_reports_drift(monkeypatch, capsys, tmp_path):
+    assert gates.main(["versions"]) == 0
+    assert "version files agree on" in capsys.readouterr().out
+    monkeypatch.setattr(gates, "REPO", _version_tree(tmp_path, **{"uv.lock": "nothing"}))
+    monkeypatch.setattr(gates.check_versions, "__defaults__", (gates.REPO,))
+    monkeypatch.setattr(gates.read_versions, "__defaults__", (gates.REPO,))
+    assert gates.main(["versions"]) == 1
+    assert "FAIL: versions:" in capsys.readouterr().err
+
+
+def _metadata(description, content_type="text/markdown"):
+    header = "Metadata-Version: 2.4\nName: sdr-visualizer\nVersion: 1.2.3\n"
+    if content_type:
+        header += f"Description-Content-Type: {content_type}\n"
+    return (header + "\n" + description).encode("utf-8")
+
+
+def _built(tmp_path, description, *, sdist_description=None, content_type="text/markdown"):
+    dist = tmp_path / "packages"
+    dist.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(dist / "sdr_visualizer-1.2.3-py3-none-any.whl", "w") as wheel:
+        wheel.writestr("sdr_visualizer/__init__.py", "")
+        wheel.writestr(
+            "sdr_visualizer-1.2.3.dist-info/METADATA", _metadata(description, content_type)
+        )
+    data = _metadata(description if sdist_description is None else sdist_description, content_type)
+    with tarfile.open(dist / "sdr_visualizer-1.2.3.tar.gz", "w:gz") as sdist:
+        for name, payload in (
+            ("sdr_visualizer-1.2.3/README.md", b"[x](docs/X.md)"),
+            ("sdr_visualizer-1.2.3/PKG-INFO", data),
+        ):
+            info = tarfile.TarInfo(name)
+            info.size = len(payload)
+            sdist.addfile(info, io.BytesIO(payload))
+    return dist
+
+
+PORTABLE = """# sdr-visualizer
+
+![Report](https://raw.githubusercontent.com/o/r/main/docs/shot.png)
+See [the guide](https://github.com/o/r/blob/main/docs/GUIDE.md "title") and [usage](#usage).
+[ref]: https://example.com/page
+<a href="https://example.com/x"><img src="https://example.com/i.png" alt=""></a>
+Text with `[code](docs/IN_CODE.md)` inline.
+
+```markdown
+[fenced](docs/FENCED.md)
+```
+
+~~~~
+<img src="fenced.png">
+~~~~
+"""
+
+
+def test_readme_gate_accepts_absolute_https_targets_and_anchors(tmp_path):
+    paths = gates.check_readme_links(_built(tmp_path, PORTABLE))
+    assert [path.name for path in paths] == [
+        "sdr_visualizer-1.2.3-py3-none-any.whl",
+        "sdr_visualizer-1.2.3.tar.gz",
+    ]
+
+
+@pytest.mark.parametrize(
+    "line,target",
+    [
+        ("See [the guide](docs/GUIDE.md).", "docs/GUIDE.md"),
+        ("See [the guide](./docs/GUIDE.md#part).", "./docs/GUIDE.md#part"),
+        ("See [up](../README.md).", "../README.md"),
+        ("See [root](/docs/GUIDE.md).", "/docs/GUIDE.md"),
+        ("See [angle](<docs/A B.md>).", "docs/A B.md"),
+        ("See [empty]().", ""),
+        ("![shot](docs/shot.png)", "docs/shot.png"),
+        ("[ref]: docs/GUIDE.md", "docs/GUIDE.md"),
+        ('<img src="docs/shot.png">', "docs/shot.png"),
+        ('<a href="LICENSE">license</a>', "LICENSE"),
+        ('<img src="docs/shot.png"/>', "docs/shot.png"),
+        ("See [plain](http://example.com).", "http://example.com"),
+        ("See [scheme only](https:docs/GUIDE.md).", "https:docs/GUIDE.md"),
+        ("See [host relative](//example.com/x).", "//example.com/x"),
+        ("Mail [me](mailto:a@example.com).", "mailto:a@example.com"),
+    ],
+)
+def test_readme_gate_rejects_each_target_pypi_cannot_resolve(tmp_path, line, target):
+    dist = _built(tmp_path, PORTABLE + "\n" + line + "\n")
+    with pytest.raises(gates.GateFailure, match="do not work on PyPI") as failure:
+        gates.check_readme_links(dist)
+    message = str(failure.value)
+    assert f"py3-none-any.whl line {PORTABLE.count(chr(10)) + 2}: {target!r}" in message
+    assert f"tar.gz line {PORTABLE.count(chr(10)) + 2}: {target!r}" in message
+
+
+def test_readme_gate_reads_the_source_package_on_its_own(tmp_path):
+    dist = _built(tmp_path, PORTABLE, sdist_description="[x](docs/X.md)")
+    with pytest.raises(gates.GateFailure, match=r"tar\.gz line 1: 'docs/X\.md'") as failure:
+        gates.check_readme_links(dist)
+    assert ".whl" not in str(failure.value)
+
+
+def test_readme_gate_needs_exactly_one_wheel_and_one_source_package(tmp_path):
+    dist = _built(tmp_path, PORTABLE)
+    (dist / "sdr_visualizer-1.2.3.tar.gz").unlink()
+    with pytest.raises(gates.GateFailure, match="found 1 and 0"):
+        gates.check_readme_links(dist)
+    with pytest.raises(gates.GateFailure, match="found 0 and 0"):
+        gates.check_readme_links(tmp_path / "empty")
+
+
+@pytest.mark.parametrize(
+    "content_type,description,message",
+    [
+        ("text/x-rst", PORTABLE, "is not text/markdown"),
+        ("", PORTABLE, "is not text/markdown"),
+        ("text/markdown; charset=UTF-8", "  \n", "long description is missing"),
+    ],
+)
+def test_readme_gate_needs_a_markdown_long_description(
+    tmp_path, content_type, description, message
+):
+    dist = _built(tmp_path, description, content_type=content_type)
+    with pytest.raises(gates.GateFailure, match=message):
+        gates.check_readme_links(dist)
+
+
+def test_readme_gate_fails_on_unreadable_packages(tmp_path):
+    dist = _built(tmp_path, PORTABLE)
+    wheel = dist / "sdr_visualizer-1.2.3-py3-none-any.whl"
+    wheel.write_bytes(b"not a zip")
+    with pytest.raises(gates.GateFailure, match="could not be read"):
+        gates.check_readme_links(dist)
+
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr("sdr_visualizer/__init__.py", "")
+    with pytest.raises(gates.GateFailure, match="expected one METADATA, found 0"):
+        gates.check_readme_links(dist)
+
+    dist = _built(tmp_path / "second", PORTABLE)
+    sdist = dist / "sdr_visualizer-1.2.3.tar.gz"
+    with tarfile.open(sdist, "w:gz") as archive:
+        info = tarfile.TarInfo("sdr_visualizer-1.2.3/nested/PKG-INFO")
+        info.size = 0
+        archive.addfile(info, io.BytesIO(b""))
+    with pytest.raises(gates.GateFailure, match="expected one PKG-INFO, found 0"):
+        gates.check_readme_links(dist)
+
+
+def test_readme_gate_passes_on_this_repository_readme(tmp_path):
+    readme = (REPO / "README.md").read_text(encoding="utf-8")
+    assert gates.unportable_targets(readme) == []
+    gates.check_readme_links(_built(tmp_path, readme))
+
+
+def test_readme_links_command(tmp_path, capsys):
+    assert gates.main(["readme-links", "--dist", str(_built(tmp_path, PORTABLE))]) == 0
+    assert "every README link and image is portable" in capsys.readouterr().out
+    bad = _built(tmp_path / "bad", "[x](docs/X.md)")
+    assert gates.main(["readme-links", "--dist", str(bad)]) == 1
+    assert "FAIL: readme-links:" in capsys.readouterr().err

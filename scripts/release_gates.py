@@ -3,19 +3,30 @@
 The tag is the release decision: no person approves the upload. These gates
 stand in for that approval.
 
+    versions     Before the build. The version in ``pyproject.toml``, in
+                 ``__init__.py``, in ``uv.lock``, the ``tool_version`` of
+                 ``known-differences.json`` and the version embedded in each
+                 versioned example are the same. The ``version-sync`` pull
+                 request check runs this same gate.
     tag          Before the upload. The pushed tag is an annotated tag whose
                  signature GitHub verifies, it points at the tagged commit, and
                  that commit is on ``main``.
     changelog    Before the upload. ``CHANGELOG.md`` has a dated section and a
                  link definition for the version.
+    readme-links After the build and before the upload. The long description
+                 in the built wheel and source package has no relative link and
+                 no relative image. PyPI shows that text with no repository
+                 base URL, so each target must be an absolute ``https://`` URL
+                 or an in-page anchor. No URL is fetched.
     publication  After the upload. PyPI and the GitHub release hold exactly the
                  built files of ``SHA256SUMS``, the release also holds
                  ``SHA256SUMS``, and PyPI holds a provenance attestation for each
                  file that names this repository, ``release.yml``, the tag and
                  the commit.
 
-Only public GitHub and PyPI endpoints are read. No secret is needed; a
-``GH_TOKEN`` in the environment only raises the GitHub rate limit.
+The versions, changelog and readme-links gates read local files only. The tag
+and publication gates read only public GitHub and PyPI endpoints. No secret is
+needed; a ``GH_TOKEN`` in the environment only raises the GitHub rate limit.
 """
 
 from __future__ import annotations
@@ -27,11 +38,17 @@ import json
 import os
 import re
 import sys
+import tarfile
 import time
+import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from collections.abc import Callable
+from email import policy
+from email.parser import BytesParser
+from html.parser import HTMLParser
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -158,6 +175,175 @@ def check_changelog(version: str, changelog: Path = REPO / "CHANGELOG.md") -> No
         raise GateFailure(f"CHANGELOG.md has no dated section for {version}")
     if not re.search(rf"^\[{escaped}\]: \S+/releases/tag/v{escaped}$", text, re.MULTILINE):
         raise GateFailure(f"CHANGELOG.md has no link definition for {version}")
+
+
+# Examples whose embedded payload names the visualizer version.
+VERSIONED_EXAMPLES = ("examples/cja-typical.html", "examples/aa-typical.html")
+
+
+def _one_match(pattern: str, path: Path, what: str) -> str:
+    matches = re.findall(pattern, path.read_text(encoding="utf-8"))
+    if len(matches) != 1:
+        raise GateFailure(f"{path.name}: expected one {what}, found {len(matches)}")
+    return matches[0]
+
+
+def read_versions(root: Path = REPO) -> dict[str, str]:
+    """Return {file: version} for every file that must hold the package version."""
+    try:
+        project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+        known = json.loads((root / "known-differences.json").read_text(encoding="utf-8"))
+    except (tomllib.TOMLDecodeError, json.JSONDecodeError) as exc:
+        raise GateFailure(f"a version file could not be parsed ({exc})") from exc
+    versions = {
+        "pyproject.toml": project.get("project", {}).get("version"),
+        "src/sdr_visualizer/__init__.py": _one_match(
+            r'(?m)^__version__ = "([^"]+)"$',
+            root / "src" / "sdr_visualizer" / "__init__.py",
+            "__version__",
+        ),
+        "uv.lock": _one_match(
+            r'(?m)^name = "sdr-visualizer"\nversion = "([^"]+)"$',
+            root / "uv.lock",
+            "sdr-visualizer package entry",
+        ),
+        "known-differences.json": known.get("tool_version") if isinstance(known, dict) else None,
+    }
+    for name in VERSIONED_EXAMPLES:
+        versions[name] = _one_match(
+            r'"visualizer_version":\s*"([^"]+)"', root / name, "visualizer_version"
+        )
+    missing = sorted(name for name, version in versions.items() if not isinstance(version, str))
+    if missing:
+        raise GateFailure(f"no version found in {', '.join(missing)}")
+    return versions
+
+
+def check_versions(root: Path = REPO) -> str:
+    """Fail unless every version file holds the same version, and return it."""
+    versions = read_versions(root)
+    package = versions["pyproject.toml"]
+    drift = [f"{name}={version}" for name, version in versions.items() if version != package]
+    if drift:
+        raise GateFailure(f"version files differ from pyproject.toml={package}: {', '.join(drift)}")
+    return package
+
+
+FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
+INLINE_CODE = re.compile(r"(`+).*?\1")
+MARKDOWN_TARGET = re.compile(r"\]\(\s*(?:<([^>\n]*)>|([^\s)]*))")
+REFERENCE_TARGET = re.compile(r"^ {0,3}\[[^\]]+\]:\s*(?:<([^>\n]*)>|(\S+))")
+
+
+def _is_portable_target(target: str) -> bool:
+    """Return True for an in-page anchor or an absolute https:// URL."""
+    if target.startswith("#"):
+        return True
+    parsed = urllib.parse.urlsplit(target)
+    return parsed.scheme == "https" and bool(parsed.netloc)
+
+
+class _HTMLTargets(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.targets: list[tuple[int, str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        for name, value in attrs:
+            if name in {"href", "src"}:
+                self.targets.append((self.getpos()[0], value or ""))
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.handle_starttag(tag, attrs)
+
+
+def _prose_lines(markdown: str) -> list[str]:
+    """Return the lines with fenced code blanked and inline code removed."""
+    lines = []
+    fence = ""
+    for line in markdown.splitlines():
+        match = FENCE.match(line)
+        if fence:
+            if match and match.group(1)[0] == fence[0] and len(match.group(1)) >= len(fence):
+                fence = ""
+            lines.append("")
+        elif match:
+            fence = match.group(1)
+            lines.append("")
+        else:
+            lines.append(INLINE_CODE.sub("", line))
+    return lines
+
+
+def unportable_targets(markdown: str) -> list[tuple[int, str]]:
+    """Return (line, target) for each link or image target PyPI cannot resolve."""
+    lines = _prose_lines(markdown)
+    targets = []
+    for number, line in enumerate(lines, start=1):
+        for match in (*MARKDOWN_TARGET.finditer(line), *REFERENCE_TARGET.finditer(line)):
+            targets.append((number, match.group(1) or match.group(2) or ""))
+    html = _HTMLTargets()
+    html.feed("\n".join(lines))
+    html.close()
+    targets.extend(html.targets)
+    return sorted((number, target) for number, target in targets if not _is_portable_target(target))
+
+
+def _long_description(data: bytes, source: str) -> str:
+    message = BytesParser(policy=policy.default).parsebytes(data)
+    content_type = str(message.get("Description-Content-Type", "")).split(";")[0].strip()
+    if content_type != "text/markdown":
+        raise GateFailure(f"{source}: long description is not text/markdown")
+    description = message.get_payload()
+    if not isinstance(description, str) or not description.strip():
+        raise GateFailure(f"{source}: long description is missing")
+    return description
+
+
+def read_long_description(path: Path) -> str:
+    """Return the long description in the metadata of one wheel or source package."""
+    if path.name.endswith(".whl"):
+        with zipfile.ZipFile(path) as archive:
+            names = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
+            if len(names) != 1:
+                raise GateFailure(f"{path.name}: expected one METADATA, found {len(names)}")
+            return _long_description(archive.read(names[0]), path.name)
+    with tarfile.open(path, mode="r:gz") as archive:
+        members = [
+            member
+            for member in archive.getmembers()
+            if member.isfile() and re.fullmatch(r"[^/]+/PKG-INFO", member.name)
+        ]
+        if len(members) != 1:
+            raise GateFailure(f"{path.name}: expected one PKG-INFO, found {len(members)}")
+        return _long_description(archive.extractfile(members[0]).read(), path.name)
+
+
+def check_readme_links(dist: Path) -> list[Path]:
+    """Fail unless the built wheel and source package carry only portable README links."""
+    wheels = sorted(dist.glob("*.whl"))
+    sdists = sorted(dist.glob("*.tar.gz"))
+    if len(wheels) != 1 or len(sdists) != 1:
+        raise GateFailure(
+            f"expected one wheel and one source package in {dist}, "
+            f"found {len(wheels)} and {len(sdists)}"
+        )
+    problems = []
+    for path in (*wheels, *sdists):
+        try:
+            description = read_long_description(path)
+        except (tarfile.TarError, zipfile.BadZipFile) as exc:
+            raise GateFailure(f"{path.name}: package could not be read ({exc})") from exc
+        problems.extend(
+            f"{path.name} line {number}: {target!r}"
+            for number, target in unportable_targets(description)
+        )
+    if problems:
+        raise GateFailure(
+            "the long description has links that do not work on PyPI; use an absolute "
+            "https:// URL or an in-page anchor: " + "; ".join(problems)
+        )
+    return [*wheels, *sdists]
 
 
 def read_manifest(dist: Path) -> dict[str, str]:
@@ -294,6 +480,9 @@ def check_publication(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("versions")
+    readme_links = commands.add_parser("readme-links")
+    readme_links.add_argument("--dist", type=Path, required=True)
     tag = commands.add_parser("tag")
     tag.add_argument("--tag", required=True)
     tag.add_argument("--commit", required=True)
@@ -307,7 +496,12 @@ def main(argv: list[str] | None = None) -> int:
     publication.add_argument("--commit", required=True)
     args = parser.parse_args(argv)
     try:
-        if args.command == "tag":
+        if args.command == "versions":
+            print(f"version files agree on {check_versions()}")
+        elif args.command == "readme-links":
+            for path in check_readme_links(args.dist):
+                print(f"{path.name}: every README link and image is portable")
+        elif args.command == "tag":
             check_tag(args.tag, args.commit, args.repository)
         elif args.command == "changelog":
             check_changelog(args.version)
