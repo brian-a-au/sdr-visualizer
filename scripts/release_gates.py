@@ -224,17 +224,32 @@ def _provenance(name: str, version: str, repository: str, commit: str, fetch: Fe
     )
 
 
-def _release_assets(repository: str, version: str, fetch: Fetch) -> dict[str, str]:
+def _release_assets(
+    repository: str, version: str, expected: dict[str, str], fetch: Fetch
+) -> dict[str, str]:
+    """Return {name: sha256} once the release lists every expected asset with its digest."""
     release = fetch(
         f"{GITHUB_API}/repos/{repository}/releases/tags/{_segment('v' + version)}",
         _github_headers(),
     )
+    unexpected = {asset["name"] for asset in release["assets"]} - set(expected)
+    if unexpected:
+        raise GateFailure(
+            f"GitHub release lists assets that were not expected: {sorted(unexpected)}"
+        )
     assets = {}
     for asset in release["assets"]:
         digest = asset.get("digest")
         if not isinstance(digest, str) or not digest.startswith("sha256:"):
-            raise NotReady(f"release asset {asset.get('name')} has no digest yet")
+            raise NotReady(f"release asset {asset['name']} has no digest yet")
         assets[asset["name"]] = digest.removeprefix("sha256:")
+        if assets[asset["name"]] != expected[asset["name"]]:
+            raise GateFailure(
+                f"GitHub release asset digests differ from the build: {asset['name']}"
+            )
+    missing = set(expected) - set(assets)
+    if missing:
+        raise NotReady(f"GitHub release lacks {sorted(missing)}")
     return assets
 
 
@@ -266,12 +281,14 @@ def check_publication(
             attempts,
             delay,
         )
-    assets = _retry(
-        lambda: _release_assets(repository, version, fetch), "the GitHub release", attempts, delay
-    )
     sums = hashlib.sha256((dist / "SHA256SUMS").read_bytes()).hexdigest()
-    if assets != {**manifest, "SHA256SUMS": sums}:
-        raise GateFailure(f"GitHub release assets {sorted(assets.items())} differ from the build")
+    expected = {**manifest, "SHA256SUMS": sums}
+    _retry(
+        lambda: _release_assets(repository, version, expected, fetch),
+        "the GitHub release",
+        attempts,
+        delay,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -244,7 +244,7 @@ def test_publication_gate_rejects_each_mismatch(tmp_path):
                 ]
             }
         },
-        "GitHub release assets": {release: {"assets": good[release]["assets"][:-1]}},
+        "GitHub release was not ready": {release: {"assets": good[release]["assets"][:-1]}},
     }
     for message, change in cases.items():
         with pytest.raises(gates.GateFailure, match=message):
@@ -339,6 +339,41 @@ def test_publication_gate_fails_at_once_on_a_release_digest_mismatch(tmp_path):
     wrong = {"assets": [{**a, "digest": "sha256:" + "0" * 64} for a in answers[release]["assets"]]}
     fetch = _counting({**answers, release: wrong}, {})
     with pytest.raises(gates.GateFailure, match="differ from the build"):
+        _run(dist, fetch, attempts=5)
+    assert fetch.calls.count(release) == 1
+
+
+def test_publication_gate_waits_until_every_release_asset_is_listed(tmp_path):
+    dist, digests = _dist(tmp_path)
+    answers = _publication_answers(dist, digests)
+    release = f"{API}/releases/tags/v1.2.3"
+    empty = {"assets": []}
+    partial = {"assets": answers[release]["assets"][:-1]}
+    fetch = _counting(answers, {release: [empty, partial]})
+    _run(dist, fetch)
+    assert fetch.calls.count(release) == 3
+
+
+def test_publication_gate_fails_when_a_release_asset_stays_missing(tmp_path):
+    dist, digests = _dist(tmp_path)
+    answers = _publication_answers(dist, digests)
+    release = f"{API}/releases/tags/v1.2.3"
+    partial = {"assets": answers[release]["assets"][:-1]}
+    fetch = _counting({**answers, release: partial}, {})
+    with pytest.raises(
+        gates.GateFailure, match=r"GitHub release was not ready after 3 tries .*SHA256SUMS"
+    ):
+        _run(dist, fetch)
+    assert fetch.calls.count(release) == 3
+
+
+def test_publication_gate_fails_at_once_on_an_unexpected_release_asset(tmp_path):
+    dist, digests = _dist(tmp_path)
+    answers = _publication_answers(dist, digests)
+    release = f"{API}/releases/tags/v1.2.3"
+    extra = {"assets": [*answers[release]["assets"], {"name": "x.whl", "digest": "sha256:0"}]}
+    fetch = _counting({**answers, release: extra}, {})
+    with pytest.raises(gates.GateFailure, match="not expected"):
         _run(dist, fetch, attempts=5)
     assert fetch.calls.count(release) == 1
 
