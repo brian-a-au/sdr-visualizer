@@ -46,7 +46,6 @@ the field below and still fill in the table.
 |---|---|---|---|
 | Candidate approver | pending | pending | pending |
 | Tag operator / authorization | pending | pending | pending |
-| PyPI environment reviewer | pending | pending | pending |
 | Release monitor | pending | pending | pending |
 | Corpus operator | pending | pending | pending |
 | Corpus privacy reviewer | pending | pending | pending |
@@ -282,7 +281,7 @@ renumber these requirements.
 | R30 all-input compatibility warnings | comparison/trend ordering, dedup, and exclusion tests | pending |
 | R31 decoded list structure budgets | exact decoded tag/reference depth and node boundary tests | pending |
 | R32 non-drifting test status | live workflow badge and fixed-count absence test | pending |
-| R33 one frozen announcement candidate | exact-SHA matrix, four decisions, public verification, and reopen rule | pending |
+| R33 one frozen announcement candidate | exact-SHA matrix, three decisions, public verification, and reopen rule | pending |
 | R34 portable built/public package metadata | wheel and source distribution long descriptions, Warehouse-rendered long description, and project URLs | pending |
 | R35 Pages content and provenance | required landing links, examples track current `main` disclosure, Pages deployment SHA, and both embedded example versions | pending |
 | R36 synchronized current release identity | project/module/lock/changelog/example version checks derived from the current candidate version | pending |
@@ -328,10 +327,11 @@ renumber these requirements.
 
 Use one artifact set throughout. Record every retry separately; never combine
 evidence from different attempts or manifests. Inspect retention settings before
-tagging; inspect the created artifact's actual expiry before PyPI publication
-approval. A configured duration does not establish the actual recovery deadline.
-The actual expiry must cover the recorded full 90-day policy window; stop if it
-falls short. Record the window start and its basis rather than inferring them
+tagging. No approval waits between the build and the upload, so inspect the
+created artifact's actual expiry after the run. A configured duration does not
+establish the actual recovery deadline. The actual expiry must cover the
+recorded full 90-day policy window; if it falls short, repair the recovery path
+before the next release. Record the window start and its basis rather than inferring them
 from a previous release's retention behavior.
 
 | Field | Value |
@@ -354,7 +354,8 @@ from a previous release's retention behavior.
 | Source-distribution filename / SHA-256 | pending |
 | Authoritative `SHA256SUMS` manifest URL | pending |
 | Manifest-to-artifact comparison | pending |
-| PyPI environment approval / UTC / permalink | pending |
+| Release gate results in the tag run (tag version, signed tag on main, changelog) | pending |
+| `verify-publication` job result | pending |
 
 ## Public verification
 
@@ -378,15 +379,16 @@ from a previous release's retention behavior.
 
 ## Decision records
 
-These are four distinct decisions. Each remains pending until its own reviewer,
+These are three distinct decisions. Pushing the tag publishes with no further
+approval, so the tag authorization is also the publication decision. Each
+remains pending until its own reviewer,
 UTC timestamp, decision, and durable release-PR permalink are recorded.
 
 | Decision | Reviewer | UTC | Decision | Durable release-PR permalink |
 |---|---|---|---|---|
 | 1. Candidate GO after the complete pre-publication matrix and security cutoff | pending | pending | pending | pending |
 | 2. Tag authorization after exact-candidate and absent-version confirmation | pending | pending | pending | pending |
-| 3. PyPI publication approval after artifact, manifest, and 90-day retention inspection | pending | pending | pending | pending |
-| 4. Public verification and announcement GO after publication, provenance, install, digest, Pages, and URL checks | pending | pending | pending | pending |
+| 3. Public verification and announcement GO after publication, provenance, install, digest, Pages, and URL checks | pending | pending | pending | pending |
 
 ## Final status
 

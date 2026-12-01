@@ -32,6 +32,18 @@ EXPECTED_CODEQL_IGNORES = ["examples/**"]
 # The one job guard release.yml may use: it skips publication on manual dry
 # runs and, lacking a status function, still implies success().
 RELEASE_PUBLISH_GUARD = "github.event_name == 'push'"
+# The tag publishes with no manual approval, so these build steps are the gates
+# that must pass before the upload. Each is matched by text in its run command.
+# The tag gates may use the push guard, because a dry run has no tag.
+RELEASE_GATES = {
+    "tag version gate": ('TAG_VERSION="${GITHUB_REF_NAME#v}"', True),
+    "signed tag on main gate": ("scripts/release_gates.py tag ", True),
+    "changelog gate": ("scripts/release_gates.py changelog ", False),
+    "lint gate": ("ruff check", False),
+    "test gate": ("pytest", False),
+}
+WORKSPACE_COLLECTION = "uv run python scripts/workspace_collection_smoke.py dist/packages/"
+PUBLICATION_CHECK = "scripts/release_gates.py publication "
 
 
 def _error(path: Path, message: str) -> str:
@@ -224,6 +236,39 @@ def _lock_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     return errors
 
 
+def _release_gate_errors(
+    path: Path,
+    build: dict[str, Any],
+    build_distribution: int | None,
+    smoke: int | None,
+    checksum: int | None,
+) -> list[str]:
+    errors = []
+    for label, (text, push_only) in RELEASE_GATES.items():
+        index = _step_index(build, lambda step, text=text: text in str(step.get("run", "")))
+        if index is None:
+            errors.append(_error(path, f"build must run the {label} before the upload"))
+            continue
+        if build_distribution is not None and index > build_distribution:
+            errors.append(_error(path, f"build must run the {label} before building"))
+        step = _steps(build)[index]
+        if push_only and step.get("if") == RELEASE_PUBLISH_GUARD:
+            step = {key: value for key, value in step.items() if key != "if"}
+        _require_default_success(errors, path=path, label=label, item=step)
+    collection = _step_index(build, lambda step: _run_is(step, WORKSPACE_COLLECTION))
+    if collection is None:
+        errors.append(_error(path, "build must collect Workspace usage from the installed wheel"))
+    elif smoke is not None and checksum is not None and not (smoke < collection < checksum):
+        errors.append(
+            _error(path, "Workspace collection must run after the smoke check and before digests")
+        )
+    else:
+        _require_default_success(
+            errors, path=path, label="Workspace collection step", item=_steps(build)[collection]
+        )
+    return errors
+
+
 def _release_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     if path.name not in {"release.yml", "release.yaml"}:
         return []
@@ -242,6 +287,13 @@ def _release_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
         return [*errors, _error(path, "release jobs must be mappings")]
     if "build" not in _needs(publish):
         errors.append(_error(path, "publish must need build"))
+    if "browser-perf" in jobs and "browser-perf" not in _needs(publish):
+        errors.append(_error(path, "publish must need browser-perf"))
+    environment = publish.get("environment")
+    if isinstance(environment, dict):
+        environment = environment.get("name")
+    if environment != "pypi":
+        errors.append(_error(path, "publish must use the pypi environment"))
     if "publish" not in _needs(github_release):
         errors.append(_error(path, "github-release must need publish"))
     for job_name, job in jobs.items():
@@ -306,6 +358,14 @@ def _release_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
                 label=label,
                 item=_steps(build)[index],
             )
+
+    gate_errors = _release_gate_errors(path, build, build_distribution, smoke, checksum)
+    errors.extend(gate_errors)
+    verify = jobs.get("verify-publication")
+    if not isinstance(verify, dict) or "github-release" not in _needs(verify):
+        errors.append(_error(path, "verify-publication must need github-release"))
+    elif _step_index(verify, lambda step: PUBLICATION_CHECK in str(step.get("run", ""))) is None:
+        errors.append(_error(path, "verify-publication must check PyPI and the GitHub release"))
 
     publish_fetch = _step_index(
         publish, lambda step: _uses_action(step, "actions/download-artifact")

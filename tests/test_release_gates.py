@@ -1,0 +1,259 @@
+"""Tests for the release gates that replace a manual PyPI approval."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import importlib.util
+import urllib.error
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent
+SCRIPT = REPO / "scripts" / "release_gates.py"
+
+spec = importlib.util.spec_from_file_location("release_gates", SCRIPT)
+gates = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gates)
+
+REPOSITORY = "owner/sdr-visualizer"
+COMMIT = "c" * 40
+TAG_OBJECT = "d" * 40
+API = "https://api.github.com/repos/owner/sdr-visualizer"
+
+
+def _tag_answers(**changes):
+    answers = {
+        f"{API}/git/ref/tags/v1.2.3": {"object": {"type": "tag", "sha": TAG_OBJECT}},
+        f"{API}/git/tags/{TAG_OBJECT}": {
+            "object": {"sha": COMMIT},
+            "verification": {"verified": True, "reason": "valid"},
+        },
+        f"{API}/compare/{COMMIT}...main": {"status": "ahead"},
+    }
+    answers.update(changes)
+    return answers
+
+
+def _fetcher(answers):
+    calls = []
+
+    def fetch(url, headers):
+        calls.append(url)
+        value = answers[url]
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+    fetch.calls = calls
+    return fetch
+
+
+def test_tag_gate_accepts_a_verified_annotated_tag_on_main():
+    gates.check_tag("v1.2.3", COMMIT, REPOSITORY, _fetcher(_tag_answers()))
+    identical = {f"{API}/compare/{COMMIT}...main": {"status": "identical"}}
+    gates.check_tag("v1.2.3", COMMIT, REPOSITORY, _fetcher(_tag_answers(**identical)))
+
+
+@pytest.mark.parametrize(
+    "changes,message",
+    [
+        (
+            {f"{API}/git/ref/tags/v1.2.3": {"object": {"type": "commit", "sha": COMMIT}}},
+            "not an annotated tag",
+        ),
+        (
+            {
+                f"{API}/git/tags/{TAG_OBJECT}": {
+                    "object": {"sha": "e" * 40},
+                    "verification": {"verified": True},
+                }
+            },
+            "does not point at the tagged commit",
+        ),
+        (
+            {
+                f"{API}/git/tags/{TAG_OBJECT}": {
+                    "object": {"sha": COMMIT},
+                    "verification": {"verified": False, "reason": "unsigned"},
+                }
+            },
+            "signature is not verified",
+        ),
+        ({f"{API}/compare/{COMMIT}...main": {"status": "diverged"}}, "not on main"),
+        ({f"{API}/compare/{COMMIT}...main": {"status": "behind"}}, "not on main"),
+    ],
+)
+def test_tag_gate_rejects_each_unsafe_tag(changes, message):
+    with pytest.raises(gates.GateFailure, match=message):
+        gates.check_tag("v1.2.3", COMMIT, REPOSITORY, _fetcher(_tag_answers(**changes)))
+
+
+def test_tag_gate_sends_the_token_only_to_github(monkeypatch):
+    monkeypatch.setenv("GH_TOKEN", "token-value")
+    seen = []
+
+    def fetch(url, headers):
+        seen.append((url, headers.get("Authorization")))
+        return _tag_answers()[url]
+
+    gates.check_tag("v1.2.3", COMMIT, REPOSITORY, fetch)
+    assert all(url.startswith("https://api.github.com/") for url, _ in seen)
+    assert {auth for _, auth in seen} == {"Bearer token-value"}
+
+
+def test_changelog_gate(tmp_path):
+    changelog = tmp_path / "CHANGELOG.md"
+    changelog.write_text(
+        "## [Unreleased]\n\n## [1.2.3] - 2026-12-01\n\n- Fix.\n\n"
+        "[1.2.3]: https://github.com/o/r/releases/tag/v1.2.3\n",
+        encoding="utf-8",
+    )
+    gates.check_changelog("1.2.3", changelog)
+    with pytest.raises(gates.GateFailure, match="no dated section"):
+        gates.check_changelog("1.2.4", changelog)
+    changelog.write_text("## [1.2.3] - 2026-12-01\n", encoding="utf-8")
+    with pytest.raises(gates.GateFailure, match="no link definition"):
+        gates.check_changelog("1.2.3", changelog)
+
+
+def test_repository_changelog_has_the_current_version():
+    from sdr_visualizer import __version__
+
+    gates.check_changelog(__version__)
+
+
+def _dist(tmp_path):
+    dist = tmp_path / "dist"
+    (dist / "packages").mkdir(parents=True)
+    files = {"pkg-1.2.3-py3-none-any.whl": b"wheel", "pkg-1.2.3.tar.gz": b"sdist"}
+    lines = []
+    for name, content in files.items():
+        (dist / "packages" / name).write_bytes(content)
+        lines.append(f"{hashlib.sha256(content).hexdigest()}  {name}")
+    (dist / "SHA256SUMS").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    digests = {name: hashlib.sha256(content).hexdigest() for name, content in files.items()}
+    return dist, digests
+
+
+def _certificate(tag="v1.2.3", commit=COMMIT):
+    return base64.b64encode(f"x refs/tags/{tag} y {commit} z".encode()).decode()
+
+
+def _publication_answers(dist, digests, **changes):
+    sums = hashlib.sha256((dist / "SHA256SUMS").read_bytes()).hexdigest()
+    answers = {
+        "https://pypi.org/pypi/sdr-visualizer/1.2.3/json": {
+            "urls": [{"filename": n, "digests": {"sha256": d}} for n, d in digests.items()]
+        },
+        f"{API}/releases/tags/v1.2.3": {
+            "assets": [{"name": n, "digest": f"sha256:{d}"} for n, d in digests.items()]
+            + [{"name": "SHA256SUMS", "digest": f"sha256:{sums}"}]
+        },
+    }
+    for name in digests:
+        answers[f"https://pypi.org/integrity/sdr-visualizer/1.2.3/{name}/provenance"] = {
+            "attestation_bundles": [
+                {
+                    "publisher": {
+                        "kind": "GitHub",
+                        "repository": REPOSITORY,
+                        "workflow": "release.yml",
+                    },
+                    "attestations": [{"verification_material": {"certificate": _certificate()}}],
+                }
+            ]
+        }
+    answers.update(changes)
+    return answers
+
+
+def _check(dist, answers, attempts=1):
+    gates.check_publication(
+        dist, "1.2.3", REPOSITORY, COMMIT, _fetcher(answers), attempts=attempts, delay=0
+    )
+
+
+def test_publication_gate_accepts_matching_pypi_release_and_provenance(tmp_path):
+    dist, digests = _dist(tmp_path)
+    _check(dist, _publication_answers(dist, digests))
+
+
+def test_publication_gate_waits_for_the_pypi_index(tmp_path):
+    dist, digests = _dist(tmp_path)
+    answers = _publication_answers(dist, digests)
+    url = "https://pypi.org/pypi/sdr-visualizer/1.2.3/json"
+    found = answers[url]
+    seen = []
+
+    def fetch(target, headers):
+        if target == url:
+            seen.append(target)
+            if len(seen) == 1:
+                raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+            return found
+        return answers[target]
+
+    gates.check_publication(dist, "1.2.3", REPOSITORY, COMMIT, fetch, attempts=3, delay=0)
+    assert len(seen) == 2
+
+
+def test_publication_gate_rejects_each_mismatch(tmp_path):
+    dist, digests = _dist(tmp_path)
+    name = next(iter(digests))
+    pypi = "https://pypi.org/pypi/sdr-visualizer/1.2.3/json"
+    provenance = f"https://pypi.org/integrity/sdr-visualizer/1.2.3/{name}/provenance"
+    release = f"{API}/releases/tags/v1.2.3"
+    good = _publication_answers(dist, digests)
+    cases = {
+        "differ from SHA256SUMS": {
+            pypi: {"urls": [{"filename": name, "digests": {"sha256": "0" * 64}}]}
+        },
+        "does not list": {pypi: urllib.error.URLError("down")},
+        "no provenance": {
+            provenance: {
+                "attestation_bundles": [
+                    {
+                        "publisher": {
+                            "kind": "GitHub",
+                            "repository": REPOSITORY,
+                            "workflow": "release.yml",
+                        },
+                        "attestations": [
+                            {
+                                "verification_material": {
+                                    "certificate": _certificate(commit="f" * 40)
+                                }
+                            }
+                        ],
+                    }
+                ]
+            }
+        },
+        "GitHub release assets": {release: {"assets": good[release]["assets"][:-1]}},
+    }
+    for message, change in cases.items():
+        with pytest.raises(gates.GateFailure, match=message):
+            _check(dist, {**good, **change})
+
+
+def test_publication_gate_rejects_a_built_file_that_changed(tmp_path):
+    dist, digests = _dist(tmp_path)
+    (dist / "packages" / next(iter(digests))).write_bytes(b"changed")
+    with pytest.raises(gates.GateFailure, match="does not match SHA256SUMS"):
+        gates.read_manifest(dist)
+    (dist / "SHA256SUMS").write_text("\n", encoding="utf-8")
+    with pytest.raises(gates.GateFailure, match="lists no files"):
+        gates.read_manifest(dist)
+
+
+def test_main_reports_pass_and_fail(tmp_path, monkeypatch, capsys):
+    assert gates.main(["changelog", "--version", "9.9.9"]) == 1
+    assert "FAIL: changelog" in capsys.readouterr().err
+    monkeypatch.setattr(gates, "check_tag", lambda *args: None)
+    assert gates.main(["tag", "--tag", "v1", "--commit", COMMIT, "--repository", "o/r"]) == 0
+    monkeypatch.setattr(gates, "check_publication", lambda *args: None)
+    args = ["--dist", str(tmp_path), "--version", "1", "--repository", "o/r", "--commit", "c"]
+    assert gates.main(["publication", *args]) == 0
+    assert "OK: publication gate passed" in capsys.readouterr().out

@@ -4,6 +4,21 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- The signed release tag now publishes the release with no manual approval of
+  the `pypi` environment. The owner's go comes before the tag. New gates in
+  `release.yml` run before the upload: the tag must be an annotated tag whose
+  signature GitHub verifies, it must point at a commit on `main`, and
+  `CHANGELOG.md` must have a section for the version. The upload job now needs
+  the browser and performance job as well as the build job. A new job,
+  `verify-publication`, checks after the upload that PyPI and the GitHub
+  release hold exactly the built files, and that PyPI holds a provenance
+  attestation for each file. The build asks for 90 days of artifact
+  retention. `docs/RELEASING.md` and the record templates no longer ask for an
+  approval of the `pypi` environment, and the full tier now has three
+  decisions in place of four. Nothing that a user of the tool sees changes.
+
 ## [1.3.4] - 2026-11-30
 
 No exit code changes in this release. The credential lookup chooses the same
