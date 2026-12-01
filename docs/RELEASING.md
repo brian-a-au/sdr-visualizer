@@ -71,7 +71,10 @@ row R1 to R37 which tier needs it and when.
   This includes the installed artifact smoke check and the step "Collect
   Workspace usage from the installed wheel".
 - **The tag publishes.** The owner's go for the exact commit comes before the
-  tag. Pushing the signed, annotated tag `vX.Y.Z` on the merge commit of the
+  tag. The owner pushes the tag. An agent may carry out the release steps, the
+  tag push included, only when the owner asks for that version in the
+  session. An unattended run, e.g., a scheduled job, never publishes.
+  Pushing the signed, annotated tag `vX.Y.Z` on the merge commit of the
   release pull request starts `release.yml`, and the workflow uploads to PyPI
   with no further approval. No person approves the `pypi` environment. These
   gates in the workflow take the place of an approval, and the upload job
@@ -92,7 +95,7 @@ row R1 to R37 which tier needs it and when.
   `SHA256SUMS`, and that PyPI holds a provenance attestation for each file
   that names this repository, `release.yml`, the tag and the commit.
 - **Controls.** Branch protection, required checks, CodeQL, Dependabot alerts,
-  secret scanning, push protection, the tag ruleset and the `pypi`
+  secret scanning, push protection, the two tag rulesets and the `pypi`
   environment, which allows only release tags, stay on for every release. The
   full tier also inspects and records them.
 - **One person.** The owner is the only reviewer. Where the rules name several
@@ -512,8 +515,10 @@ the result:
   alert remains;
 - the PyPI environment has the intended trusted-publisher protection, allows
   only release tags and has no required reviewer;
-- the tag ruleset for `refs/tags/v*` blocks deletion and update of a tag and
-  restricts tag creation to the owner;
+- the ruleset "Protect release tags" blocks deleting, force pushing and
+  updating a `v*` tag, and it has no bypass;
+- the ruleset "Restrict release tag creation to owner" lets only the owner's
+  account create a `v*` tag;
 - Pages uses the intended workflow/source and the repository homepage points to
   the live project site;
 - the community profile recognizes the license, Code of Conduct, contribution
