@@ -18,6 +18,13 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   retention. `docs/RELEASING.md` and the record templates no longer ask for an
   approval of the `pypi` environment, and the full tier now has three
   decisions in place of four. Nothing that a user of the tool sees changes.
+- `docs/RELEASING.md` and `AGENTS.md` now say who may push the release tag. The
+  owner pushes it. An agent may carry out the release steps, the tag push
+  included, only when the owner asks for that version in the session. An
+  unattended run never publishes. `docs/RELEASING.md` also names the two tag
+  rulesets. "Protect release tags" blocks deleting, force pushing and updating
+  a `v*` tag and has no bypass. "Restrict release tag creation to owner" lets
+  only the owner's account create a `v*` tag.
 
 ## [1.3.4] - 2026-11-30
 

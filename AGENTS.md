@@ -194,9 +194,11 @@ section. Tag the release commit itself; never tag a commit containing `[skip ci]
 
 Follow [RELEASING.md](docs/RELEASING.md) for the release tiers, separately
 authorized tags, publication, the release record and announcement gates. The
-owner's go comes before the tag. Pushing the signed tag publishes with no
-further approval; the release gates in `release.yml` must pass before the
-upload. PyPI publication precedes the GitHub release; both verify
+owner's go comes before the tag. An agent may carry out the release steps, the
+tag push included, only when the owner asks for that version in the session.
+An unattended run, e.g., a scheduled job, never publishes. Pushing the signed
+tag publishes with no further approval; the release gates in `release.yml` must
+pass before the upload. PyPI publication precedes the GitHub release; both verify
 the same `SHA256SUMS` manifest. If publication succeeds but the GitHub-release job
 fails, rerun only the failed `github-release` job against the retained artifact;
 never rerun successful publication or republish the same version. A green PR is
