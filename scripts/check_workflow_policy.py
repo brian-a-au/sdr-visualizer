@@ -47,6 +47,9 @@ RELEASE_GATES = {
 VERSION_GATE = "uv run python scripts/release_gates.py versions"
 VERSION_SYNC_CHECK = "python3 scripts/release_gates.py versions"
 README_LINK_GATE = "uv run python scripts/release_gates.py readme-links --dist dist/packages"
+PR_README_LINK_GATE = (
+    "uv run --locked python scripts/release_gates.py readme-links --dist dist/packages"
+)
 WORKSPACE_COLLECTION = "uv run python scripts/workspace_collection_smoke.py dist/packages/"
 PUBLICATION_CHECK = "scripts/release_gates.py publication "
 
@@ -522,6 +525,25 @@ def _version_sync_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     return errors
 
 
+def _lint_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
+    """The lint job builds the package and runs the release README link gate on it."""
+    if path.name not in {"lint.yml", "lint.yaml"}:
+        return []
+    jobs = workflow.get("jobs", {})
+    job = jobs.get("lint") if isinstance(jobs, dict) else None
+    if not isinstance(job, dict):
+        return [_error(path, "lint workflow must define the 'lint' job")]
+    build = _step_index(job, lambda step: _run_is(step, "uv build --out-dir dist/packages"))
+    readme = _step_index(job, lambda step: _run_is(step, PR_README_LINK_GATE))
+    if build is None or readme is None or build > readme:
+        return [_error(path, "lint must build the package, then run the README link gate on it")]
+    errors: list[str] = []
+    _require_default_success(errors, path=path, label="job 'lint'", item=job)
+    for label, index in (("lint build step", build), ("lint README link gate", readme)):
+        _require_default_success(errors, path=path, label=label, item=_steps(job)[index])
+    return errors
+
+
 def _examples_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     if path.name not in {"examples.yml", "examples.yaml"}:
         return []
@@ -671,6 +693,7 @@ def check(path: Path) -> list[str]:
         *_lock_errors(path, workflow),
         *_release_errors(path, workflow),
         *_version_sync_errors(path, workflow),
+        *_lint_errors(path, workflow),
         *_examples_errors(path, workflow),
         *_pages_errors(path, workflow),
         *_codeql_errors(path, workflow),

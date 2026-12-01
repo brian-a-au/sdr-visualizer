@@ -39,6 +39,14 @@ jobs:
 
       - name: Markdown links
         run: uv run --locked python scripts/check_markdown_links.py
+
+      # The release gate for README links, run on a package built here, so a
+      # README that the gate rejects is found before any tag.
+      - name: Build distributions
+        run: uv build --out-dir dist/packages
+
+      - name: Verify README links in the built packages
+        run: uv run --locked python scripts/release_gates.py readme-links --dist dist/packages
   actionlint:
     runs-on: ubuntu-latest
     timeout-minutes: 5

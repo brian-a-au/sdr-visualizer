@@ -1075,3 +1075,66 @@ def test_version_sync_runs_the_same_gate_as_the_release(tmp_path):
     for name, (text, expected) in cases.items():
         workflow = _write(tmp_path, "version-sync.yml", text)
         assert any(expected in error for error in check_workflow_policy.check(workflow)), name
+
+
+def _lint_workflow(build_extra: str = "", gate_extra: str = "") -> str:
+    return f"""
+name: lint
+on: pull_request
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@{SHA}
+      - name: Build distributions
+{build_extra}        run: uv build --out-dir dist/packages
+      - name: Verify README links in the built packages
+{gate_extra}        run: uv run --locked python scripts/release_gates.py readme-links --dist dist/packages
+"""
+
+
+def test_pull_requests_run_the_readme_link_gate_on_a_built_package(tmp_path):
+    workflow = _write(tmp_path, "lint.yml", _lint_workflow())
+    assert check_workflow_policy.check(workflow) == []
+    order = "lint must build the package, then run the README link gate on it"
+    build = "        run: uv build --out-dir dist/packages\n"
+    gate = (
+        "        run: uv run --locked python scripts/release_gates.py readme-links "
+        "--dist dist/packages\n"
+    )
+    cases = {
+        "gate-missing": (_lint_workflow().replace(gate, "        run: echo skipped\n"), order),
+        "build-missing": (_lint_workflow().replace(build, "        run: echo skipped\n"), order),
+        "gate-before-build": (
+            _lint_workflow()
+            .replace(build, "        run: PLACEHOLDER\n")
+            .replace(gate, build)
+            .replace("        run: PLACEHOLDER\n", gate),
+            order,
+        ),
+        "renamed-job": (
+            _lint_workflow().replace("  lint:\n", "  other:\n"),
+            "lint workflow must define the 'lint' job",
+        ),
+        "gate-if-false": (
+            _lint_workflow(gate_extra="        if: false\n"),
+            "lint README link gate must use default success gating",
+        ),
+        "gate-continue-on-error": (
+            _lint_workflow(gate_extra="        continue-on-error: true\n"),
+            "lint README link gate must use default success gating",
+        ),
+        "build-continue-on-error": (
+            _lint_workflow(build_extra="        continue-on-error: true\n"),
+            "lint build step must use default success gating",
+        ),
+        "guarded-job": (
+            _lint_workflow().replace("  lint:\n", "  lint:\n    if: false\n"),
+            "job 'lint' must use default success gating",
+        ),
+    }
+    for name, (text, expected) in cases.items():
+        workflow = _write(tmp_path, "lint.yml", text)
+        assert any(expected in error for error in check_workflow_policy.check(workflow)), name

@@ -1806,6 +1806,7 @@ browser = [
 dev = [
     { name = "hypothesis" },
     { name = "jsonschema" },
+    { name = "markdown-it-py" },
     { name = "packaging" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -1829,6 +1830,7 @@ browser = [{ name = "playwright", specifier = ">=1.43" }]
 dev = [
     { name = "hypothesis", specifier = ">=6.100" },
     { name = "jsonschema", specifier = ">=4.21" },
+    { name = "markdown-it-py", specifier = ">=4.0" },
     { name = "packaging", specifier = ">=24.0" },
     { name = "pytest", specifier = ">=8.0" },
     { name = "pytest-cov", specifier = ">=5.0" },
