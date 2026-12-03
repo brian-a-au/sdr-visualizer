@@ -31,6 +31,20 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Changed
 
+- In the `--dataview` and `--rsid` modes, sdr-visualizer now shows the
+  generator's credential notice lines and error lines on its own stderr, on
+  success, on failure and on timeout. The lines it shows have one of three
+  forms: `Notice [code]: message`, `notice: message` and `Error [code]:
+  message`. `code` holds lower case letters, digits and underscores. Every
+  other line of the generator's stderr stays hidden, because it can quote
+  implementation names and owners. The Adobe credentials standard keeps every
+  part of the secret out of these lines. Each line is shown once, its terminal
+  control characters are removed, a line is cut at 2,000 characters, and at
+  most 20 lines are shown. Before this change, a run whose credential lookup
+  failed said only that the generator exited with an error. The message for a
+  failed run now says that the notice lines and error lines are shown. With
+  `LOG_FORMAT=json` in the environment, `cja_auto_sdr` writes a JSON log record
+  in place of the line, and sdr-visualizer does not show it.
 - The signed release tag now publishes the release with no manual approval of
   the `pypi` environment. The owner's go comes before the tag. New gates in
   `release.yml` run before the upload: the tag must be an annotated tag whose

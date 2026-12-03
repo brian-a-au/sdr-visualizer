@@ -177,6 +177,7 @@ def test_mode3_rsid_shells_to_aa_auto_sdr(tmp_path, monkeypatch):
     class FakeRun:
         def __init__(self, stdout: str):
             self.stdout = stdout
+            self.stderr = ""
             self.returncode = 0
 
     captured = {}

@@ -3,14 +3,20 @@
 The visualizer does not call Adobe APIs directly. To run against a live
 data view or report suite, it asks the upstream snapshot tool for JSON
 and parses the emitted snapshot as if it were a Mode 1 file.
+
+The child's stderr stays hidden, except its credential notice lines and error
+lines. See :func:`_pass_child_lines`.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +24,29 @@ from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.input.json_io import DuplicateJSONKeyError, unique_object
 
 SHELL_OUT_TIMEOUT_SECONDS = 600
+
+# The credential notice lines and error lines of the generator child, the only
+# part of its stderr that sdr-visualizer shows. The other lines can quote
+# implementation names and owners, so they stay hidden. The Adobe credentials
+# standard (rule L1.1) keeps every part of the secret out of these lines.
+# cja_auto_sdr prints "Notice [code]: text", and aa_auto_sdr prints it from its
+# next release and "notice: text" before. Both print "Error [code]: text" on a
+# failed credential lookup from their next releases. The child's stderr is
+# untrusted text, so each line loses its control characters and terminal
+# escape sequences, and the length and number of lines are limited. A real
+# line is a few sentences with at most one file path, and a generator has
+# fewer than ten notice and error codes, so no real line reaches these limits.
+# This mirrors the notice lines of sdr-grader and adds the error form.
+MAX_CHILD_LINE_CHARS = 2000
+MAX_CHILD_LINES = 20
+_CHILD_LINE_PREFIX = r"(?:Notice \[[a-z0-9_]+\]|notice|Error \[[a-z0-9_]+\]): "
+_CHILD_LINE_START = re.compile(_CHILD_LINE_PREFIX)
+_CHILD_LINE = re.compile(_CHILD_LINE_PREFIX + r"\S.*")
+_TERMINAL_ESCAPE = re.compile(
+    r"\x1b(?:\[[0-?]*[ -/]*[@-~]?|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[PX^_][^\x1b]*(?:\x1b\\)?|.?)",
+    re.DOTALL,
+)
+_HIDDEN_CHARACTER_CATEGORIES = {"Cc", "Cf", "Zl", "Zp", "Cs", "Co", "Cn"}
 
 
 def _profile_args(profile: str | None) -> list[str]:
@@ -44,6 +73,64 @@ def _profile_test_hint(tool: str, profile: str | None) -> str:
     # whether the credential works.
     name = profile if profile is not None else "NAME"
     return f"To test the credential of a profile, run: {tool} --profile-test {name}"
+
+
+def _clean_child_line(line: str) -> str:
+    """Remove terminal escape sequences and characters that a terminal acts on."""
+    line = _TERMINAL_ESCAPE.sub("", line)
+    return "".join(
+        character
+        for character in line
+        if unicodedata.category(character) not in _HIDDEN_CHARACTER_CATEGORIES
+    )
+
+
+def _child_lines(stderr: str) -> list[str]:
+    """Return the distinct, cleaned notice and error lines of ``stderr``, in order.
+
+    The form is checked on the raw line first, so a line that takes the form
+    only once its control characters are removed stays hidden.
+    """
+    found: list[str] = []
+    seen: set[str] = set()
+    for raw_line in stderr.split("\n"):
+        raw_line = raw_line.removesuffix("\r")
+        if _CHILD_LINE_START.match(raw_line) is None:
+            continue
+        line = _clean_child_line(raw_line).rstrip()
+        if _CHILD_LINE.fullmatch(line) is None:
+            continue
+        if len(line) > MAX_CHILD_LINE_CHARS:
+            line = line[:MAX_CHILD_LINE_CHARS] + "..."
+        if line not in seen:
+            seen.add(line)
+            found.append(line)
+    return found
+
+
+def _pass_child_lines(
+    tool: str, stderr: str | bytes | None, *, whole_lines_only: bool = False
+) -> None:
+    """Print the child's notice and error lines on stderr. Every other line stays hidden.
+
+    ``whole_lines_only`` drops a last line that has no line end, because a
+    child that was stopped can leave its last line cut.
+    """
+    if not stderr:
+        return
+    if isinstance(stderr, bytes):
+        stderr = stderr.decode("utf-8", errors="replace")
+    if whole_lines_only:
+        stderr = stderr[: stderr.rfind("\n") + 1]
+    lines = _child_lines(stderr)
+    for line in lines[:MAX_CHILD_LINES]:
+        print(line, file=sys.stderr)
+    if len(lines) > MAX_CHILD_LINES:
+        print(
+            f"sdr-visualizer: warning: {tool} printed more notice lines and error lines; "
+            f"{len(lines) - MAX_CHILD_LINES} not shown",
+            file=sys.stderr,
+        )
 
 
 def shell_cja(
@@ -135,18 +222,22 @@ def _shell_out(
             timeout=SHELL_OUT_TIMEOUT_SECONDS,
         )
     except subprocess.TimeoutExpired as exc:
+        _pass_child_lines(tool, exc.stderr, whole_lines_only=True)
         raise InvalidSnapshotError(
             f"{tool} exceeded {SHELL_OUT_TIMEOUT_SECONDS}-second timeout"
         ) from exc
     except subprocess.CalledProcessError as exc:
         # Generator stderr can quote implementation names and owners; keep it out
-        # of diagnostics, as sdr-grader does.
+        # of diagnostics, as sdr-grader does. Only its notice and error lines pass.
+        _pass_child_lines(tool, exc.stderr)
         raise InvalidSnapshotError(
-            f"{tool} exited {exc.returncode}; its error output is not shown. "
+            f"{tool} exited {exc.returncode}; its error output is not shown, except "
+            "its notice lines and error lines. "
             f"Run {tool} directly to see the details. {_profile_test_hint(tool, profile)}"
         ) from None
     except (OSError, UnicodeError) as exc:
         raise InvalidSnapshotError(f"{tool} could not be invoked: {exc}") from exc
+    _pass_child_lines(tool, result.stderr)
 
     if json_output_dir is None:
         snapshot_text = result.stdout

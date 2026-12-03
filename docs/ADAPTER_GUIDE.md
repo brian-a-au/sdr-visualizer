@@ -176,7 +176,12 @@ The fixtures may diverge from sdr-grader's over time — the visualizer wants mo
   never by echoing record content. Mirrored from sdr-grader `011b3d2` in 1.2.8.
 - `input.shell_out` failure messages — a nonzero generator exit reports the
   tool and exit status only; generator stderr is not echoed (sdr-grader
-  `011b3d2`). An empty or dash-leading `--dataview` / `--rsid` ID is rejected
+  `011b3d2`), except its credential notice lines and error lines. Those lines
+  are printed once each on success, failure and timeout, cleaned of terminal
+  control characters, and limited to 20 lines of 2,000 characters. The notice
+  forms `Notice [code]: ` and `notice: ` mirror sdr-grader's
+  `_pass_child_notices`. The `Error [code]: ` form is in the visualizer only
+  until sdr-grader adds it. An empty or dash-leading `--dataview` / `--rsid` ID is rejected
   before the generator starts, because it would be read as an option
   (sdr-grader `90a9b3f`). `shell_cja` and `shell_aa` take a `profile` name,
   check it against the profile name rule and pass it to the generator as
