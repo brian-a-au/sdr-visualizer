@@ -141,6 +141,19 @@ one of its parent folders, and `aa_auto_sdr` 1.26.0 and newer reads a `.env`
 file from that folder. Such a file can change the credential that the
 generator uses. See the generator's own documentation for its lookup order.
 
+sdr-visualizer hides the generator's error output, because it can quote
+implementation names and owners. It shows only the generator's credential
+notice lines and error lines, on its own stderr. These lines have one of three
+forms: `Notice [code]: message`, `notice: message` and `Error [code]: message`.
+They hold no implementation names or owners and no part of the secret. Each
+line is shown once, with its terminal control characters removed, and at most
+20 lines of up to 2,000 characters are shown. An `Error [code]` line tells you
+why the generator could not find a complete credential. Every other line stays
+hidden, so when a run fails, run the generator directly to see its full output.
+If `LOG_FORMAT=json` is set in your environment, `cja_auto_sdr` writes a JSON
+log record in place of a notice line or an error line, and sdr-visualizer does
+not show it. sdr-visualizer does not change the environment of the generator.
+
 AA live mode reads the generator's JSON snapshot from stdout and embeds the
 supported normalized component catalog in the report. Keep the original
 generator snapshot when you need platform-specific details that the visualizer
