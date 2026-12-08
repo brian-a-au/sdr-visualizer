@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from typing import Any
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
@@ -25,6 +26,21 @@ from sdr_visualizer.core.structure_limits import (
     validate_unicode_scalars,
 )
 from sdr_visualizer.input.json_io import DuplicateJSONKeyError, unique_object
+
+# A custom variable slot: an eVar, prop, event, list variable or hierarchy
+# with its slot number, optionally followed by a derived part such as
+# "variables/evar12.merchandising". Adobe also makes an entry and an exit
+# dimension for each prop and list variable ("variables/entryprop4") and an
+# instances metric for each eVar ("metrics/evar12instances"); they take the
+# customer's name for the slot, so they are not built-ins either. Other
+# numbered IDs, such as "variables/pageeventvar2", are Adobe's own.
+# Mirrors sdr-grader (#207).
+_CUSTOM_SLOT_ID = re.compile(
+    r"(?:[a-z]+/)?"
+    r"(?:(?:entry|exit)?(?:prop|listvariable)\d+|evar\d+(?:instances)?|event\d+|hier\d+)"
+    r"(?![a-z0-9])",
+    re.IGNORECASE,
+)
 
 
 def adapt(snapshot: dict[str, Any], *, source: str = "<unknown>") -> Implementation:
@@ -127,6 +143,9 @@ def _component_from_record(
 
     handled = {"id", "name", "description", "type", "polarity", "tags"}
     platform_specific = {k: v for k, v in record.items() if k not in handled}
+    # Adobe ships every component that is not a numbered custom slot, and a
+    # customer cannot rename one. Same platform_specific key as sdr-grader.
+    platform_specific["aa_builtin"] = _CUSTOM_SLOT_ID.match(str(component_id)) is None
 
     return Component(
         id=str(component_id),
@@ -381,7 +400,7 @@ def _walk_segment_definition(definition: Any) -> tuple[int, list[str]]:
 # and the historical compatibility corpus; snapshot declarations alone do not
 # establish this marker. Undeclared versions stay unknown and do not warn.
 # The compatibility policy warns about newer declared versions, never refuses.
-TESTED_THROUGH_GENERATOR_VERSION = "1.26.0"
+TESTED_THROUGH_GENERATOR_VERSION = "1.27.0"
 
 
 def generator_version_warning(adapter_version: str) -> str | None:

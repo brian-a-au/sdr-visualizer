@@ -56,7 +56,11 @@ The separate
 [run summary](https://github.com/brian-a-au/cja_auto_sdr/blob/73c3f60e531358d339828abbbb94bbb0afb69b0b/src/cja_auto_sdr/generator.py#L2516-L2530)
 and
 [diff snapshot format](https://github.com/brian-a-au/cja_auto_sdr/blob/73c3f60e531358d339828abbbb94bbb0afb69b0b/src/cja_auto_sdr/diff/models.py#L300-L375)
-record `tool_version`, but those are different artifacts. The catalog adapter
+record `tool_version`, but those are different artifacts. sdr-visualizer does
+not read a diff snapshot. Given one from either generator, it stops before the
+platform is chosen, with or without `--platform`, and names the SDR JSON file
+that the generator writes with `--format json`. It reads only top-level keys
+and echoes no value from the file. This mirrors sdr-grader #208. The catalog adapter
 does not join external provenance or infer a version from the locally installed
 exporter, timestamps, or inventory schema versions. Existing undeclared catalog
 snapshots remain `unknown`; exporter-side version metadata would be needed to
@@ -114,6 +118,12 @@ Reads the JSON output of [`aa_auto_sdr`](https://github.com/brian-a-au/aa_auto_s
 
 **Notes:**
 
+- Every AA component gets `platform_specific["aa_builtin"]`. It is `False` for a
+  numbered custom slot (`evarN`, `evarNinstances`, `propN`, `entrypropN`,
+  `exitpropN`, `listvariableN` with its entry and exit forms, `eventN`, `hierN`)
+  and `True` for every other ID, which Adobe ships and a customer cannot
+  rename. The key and its pattern mirror sdr-grader #207, so both tools build
+  the same normalized model. A key of that name in the snapshot is replaced.
 - AA has no derived-field equivalent; `Implementation.derived_fields` is always `[]` for AA snapshots.
 - AA segment definitions can mix containers under different contexts. The adapter walks the full definition tree to compute `nesting_depth` and the distinct set of `container_types`.
 - AA calc-metric formulas support both legacy `args: [...]` and Adobe's named
@@ -179,9 +189,9 @@ The fixtures may diverge from sdr-grader's over time — the visualizer wants mo
   `011b3d2`), except its credential notice lines and error lines. Those lines
   are printed once each on success, failure and timeout, cleaned of terminal
   control characters, and limited to 20 lines of 2,000 characters. The notice
-  forms `Notice [code]: ` and `notice: ` mirror sdr-grader's
-  `_pass_child_notices`. The `Error [code]: ` form is in the visualizer only
-  until sdr-grader adds it. An empty or dash-leading `--dataview` / `--rsid` ID is rejected
+  forms `Notice [code]: `, `notice: ` and `Error [code]: ` mirror
+  sdr-grader's `_pass_child_notices` (sdr-grader #215), and so does the
+  failure hint that names `--profile-test`. An empty or dash-leading `--dataview` / `--rsid` ID is rejected
   before the generator starts, because it would be read as an option
   (sdr-grader `90a9b3f`). `shell_cja` and `shell_aa` take a `profile` name,
   check it against the profile name rule and pass it to the generator as

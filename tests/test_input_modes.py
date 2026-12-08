@@ -283,7 +283,9 @@ def test_shell_out_nonzero_exit_preserves_status_and_hides_stderr(monkeypatch, s
     message = str(exc_info.value)
     assert "cja_auto_sdr exited 7" in message
     assert "credentials rejected" not in message
-    assert "error output is not shown" in message
+    assert (
+        "The error output of cja_auto_sdr is hidden, except its notice and error lines." in message
+    )
     assert message.endswith("run: cja_auto_sdr --profile-test NAME")
 
 

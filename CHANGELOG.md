@@ -31,6 +31,26 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Changed
 
+- The tested-through generator markers move to `cja_auto_sdr` 3.15.0 and
+  `aa_auto_sdr` 1.27.0, as in sdr-grader #218. Before this change, every
+  `--rsid` run with the current `aa_auto_sdr` printed a warning that the
+  generator was newer than the tested version. `cja-lineage --live` keeps its
+  own marker at `cja_auto_sdr` 3.14.0 until a live run qualifies 3.15.0.
+- Given a diff snapshot that `aa_auto_sdr` or `cja_auto_sdr` writes with
+  `--snapshot`, sdr-visualizer now says what the file is and names the SDR JSON
+  file that the generator writes with `--format json`. Before this change it
+  said only that it could not detect the platform, or with `--platform` it
+  failed on a missing key. It reads only top-level keys and echoes no value
+  from the file. This mirrors sdr-grader #208.
+- The AA adapter now marks each component that Adobe ships, and that a
+  customer cannot rename, with `platform_specific["aa_builtin"]`, as
+  sdr-grader #207 does. A numbered custom slot such as `evar12`, `prop4`,
+  `entryprop4`, `evar12instances` or `event3` is not built in. The key is
+  adapter working data and does not change a report.
+- The message for a failed generator run and the warning for too many lines
+  now use sdr-grader's wording (#215): "The error output of {tool} is hidden,
+  except its notice and error lines" and "{tool} printed more notice and error
+  lines; N not shown".
 - In the `--dataview` and `--rsid` modes, sdr-visualizer now shows the
   generator's credential notice lines and error lines on its own stderr, on
   success, on failure and on timeout. The lines it shows have one of three

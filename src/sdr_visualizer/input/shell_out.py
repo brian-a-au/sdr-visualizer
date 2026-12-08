@@ -72,7 +72,10 @@ def _profile_test_hint(tool: str, profile: str | None) -> str:
     # The child's own error output is hidden, so name the command that shows
     # whether the credential works.
     name = profile if profile is not None else "NAME"
-    return f"To test the credential of a profile, run: {tool} --profile-test {name}"
+    return (
+        f"The error output of {tool} is hidden, except its notice and error lines. To test "
+        f"the credential of a profile, run: {tool} --profile-test {name}"
+    )
 
 
 def _clean_child_line(line: str) -> str:
@@ -127,7 +130,7 @@ def _pass_child_lines(
         print(line, file=sys.stderr)
     if len(lines) > MAX_CHILD_LINES:
         print(
-            f"sdr-visualizer: warning: {tool} printed more notice lines and error lines; "
+            f"sdr-visualizer: warning: {tool} printed more notice and error lines; "
             f"{len(lines) - MAX_CHILD_LINES} not shown",
             file=sys.stderr,
         )
@@ -231,9 +234,8 @@ def _shell_out(
         # of diagnostics, as sdr-grader does. Only its notice and error lines pass.
         _pass_child_lines(tool, exc.stderr)
         raise InvalidSnapshotError(
-            f"{tool} exited {exc.returncode}; its error output is not shown, except "
-            "its notice lines and error lines. "
-            f"Run {tool} directly to see the details. {_profile_test_hint(tool, profile)}"
+            f"{tool} exited {exc.returncode}. Run {tool} directly to see the details. "
+            f"{_profile_test_hint(tool, profile)}"
         ) from None
     except (OSError, UnicodeError) as exc:
         raise InvalidSnapshotError(f"{tool} could not be invoked: {exc}") from exc
