@@ -123,7 +123,7 @@ def test_live_route_and_runtime_failures(tmp_path, monkeypatch, capsys):
 
 def test_live_version_warning_prints_even_when_quiet(tmp_path, monkeypatch, capsys):
     def acquire(*_a, on_warning, **_kw):
-        on_warning("cja_auto_sdr 3.14.1 is newer than tested")
+        on_warning("cja_auto_sdr 3.15.1 is newer than tested")
 
     monkeypatch.setattr(lineage, "acquire_live", acquire)
     monkeypatch.setattr(lineage, "render", lambda *a, **kw: "report")
@@ -132,7 +132,7 @@ def test_live_version_warning_prints_even_when_quiet(tmp_path, monkeypatch, caps
     assert lineage.main([*args, "--quiet"]) == 0
     assert (
         capsys.readouterr().err
-        == "cja-lineage: warning: cja_auto_sdr 3.14.1 is newer than tested\n"
+        == "cja-lineage: warning: cja_auto_sdr 3.15.1 is newer than tested\n"
     )
 
 

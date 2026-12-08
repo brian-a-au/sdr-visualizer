@@ -110,6 +110,7 @@ def test_saved_and_live_success_return_the_same_normalized_topology(tmp_path: Pa
         "cja_auto_sdr 3.13.6",
         "cja_auto_sdr 3.13.11",
         "cja_auto_sdr 3.14.0",
+        "cja_auto_sdr 3.15.0",
     ],
 )
 def test_live_312_acquires_enriched_relationship_metadata(tmp_path: Path, version: str) -> None:
@@ -189,8 +190,9 @@ def test_live_rejects_malformed_or_too_old_versions_before_acquisition(
         ("cja_auto_sdr 3.13.6", False),
         ("cja_auto_sdr 3.13.11", False),
         ("cja_auto_sdr 3.14.0", False),
-        ("cja_auto_sdr 3.14.1", True),
-        ("cja_auto_sdr 3.15.0", True),
+        ("cja_auto_sdr 3.14.1", False),
+        ("cja_auto_sdr 3.15.0", False),
+        ("cja_auto_sdr 3.15.1", True),
         ("cja_auto_sdr 4.0.0", True),
     ],
 )
