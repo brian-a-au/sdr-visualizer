@@ -521,7 +521,65 @@ def test_equal_older_or_unparseable_versions_do_not_warn():
 def test_tuple_length_mismatch_versions_compare_correctly():
     from sdr_visualizer.adapters.aa import generator_version_warning
 
-    assert generator_version_warning("1.27") is not None
+    assert generator_version_warning("1.28") is not None
+    assert generator_version_warning("1.27") is None
     assert generator_version_warning("1.26") is None
-    assert generator_version_warning("1.25") is None
     assert generator_version_warning("1.24") is None
+
+
+# Mirrors sdr-grader #207: platform_specific["aa_builtin"] marks Adobe's own components.
+@pytest.mark.parametrize(
+    ("component_id", "builtin"),
+    [
+        ("variables/evar1", False),
+        ("variables/eVar75", False),
+        ("variables/evar12.merchandising", False),
+        ("variables/prop4", False),
+        ("variables/listvariable2", False),
+        ("variables/hier3", False),
+        # Adobe makes these for every enabled prop and list variable.
+        ("variables/entryprop4", False),
+        ("variables/exitprop4", False),
+        ("variables/entrylistvariable2", False),
+        ("variables/exitlistvariable2", False),
+        # Numbered IDs that are Adobe's own and not custom slots.
+        ("variables/pageeventvar2", True),
+        ("variables/ipaddress1", True),
+        ("variables/latlon3", True),
+        ("variables/entrypage", True),
+        ("variables/evar12x", True),
+        ("variables/page", True),
+        ("variables/eventlist", True),
+        ("variables/proposition", True),
+        ("variables/daterangeday", True),
+    ],
+)
+def test_aa_adapter_marks_built_in_dimensions(messy_aa, component_id, builtin):
+    snapshot = json.loads(json.dumps(messy_aa))
+    snapshot["dimensions"] = [{"id": component_id, "name": "A"}]
+    assert adapt(snapshot).dimensions[0].platform_specific["aa_builtin"] is builtin
+
+
+@pytest.mark.parametrize(
+    ("component_id", "builtin"),
+    [
+        ("metrics/event3", False),
+        ("metrics/event1000", False),
+        # Adobe makes an instances metric for every enabled eVar.
+        ("metrics/evar12instances", False),
+        ("metrics/pageviews", True),
+        ("metrics/latlon1instances", True),
+        ("metrics/videoprogress25", True),
+        ("metrics/firsttouchchannel.3", True),
+    ],
+)
+def test_aa_adapter_marks_built_in_metrics(messy_aa, component_id, builtin):
+    snapshot = json.loads(json.dumps(messy_aa))
+    snapshot["metrics"] = [{"id": component_id, "name": "A"}]
+    assert adapt(snapshot).metrics[0].platform_specific["aa_builtin"] is builtin
+
+
+def test_aa_adapter_built_in_mark_ignores_a_key_of_that_name_in_the_snapshot(messy_aa):
+    snapshot = json.loads(json.dumps(messy_aa))
+    snapshot["dimensions"] = [{"id": "variables/evar1", "name": "A", "aa_builtin": True}]
+    assert adapt(snapshot).dimensions[0].platform_specific["aa_builtin"] is False

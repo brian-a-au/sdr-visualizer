@@ -14,7 +14,7 @@ from sdr_visualizer.adapters.aa import adapt as aa_adapt
 from sdr_visualizer.adapters.cja import adapt as cja_adapt
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.models import Implementation
-from sdr_visualizer.input.detect import detect_platform
+from sdr_visualizer.input.detect import detect_platform, diff_snapshot_tool
 from sdr_visualizer.render.renderer import render
 
 
@@ -54,6 +54,15 @@ def build_implementation(
     source: str = "<unknown>",
     platform: str | None = None,
 ) -> Implementation:
+    tool = diff_snapshot_tool(snapshot)
+    if tool is not None:
+        # Checked before the platform is resolved, so --platform gives the same
+        # message. The file's own values are not echoed.
+        raise InvalidSnapshotError(
+            f"this file is an {tool} diff snapshot (written with --snapshot), which "
+            "sdr-visualizer does not read; use the SDR JSON file that "
+            f"{tool} writes with --format json"
+        )
     if platform is None:
         platform = detect_platform(snapshot)
     if platform == "cja":

@@ -3,6 +3,9 @@
 CJA snapshots have a `metadata` object with "Data View ID" and top-level
 `metrics` / `dimensions` arrays. AA snapshots have `report_suite` with
 rsid plus top-level `metrics` / `dimensions` / (often) classifications.
+
+Both generators also write a diff snapshot, which sdr-visualizer does not read.
+`diff_snapshot_tool` recognizes one so the error can name the right file.
 """
 
 from __future__ import annotations
@@ -36,3 +39,30 @@ def detect_platform(snapshot: Any) -> str:
     raise UnknownPlatformError(
         "could not auto-detect platform from snapshot shape; pass --platform cja|aa to override"
     )
+
+
+def diff_snapshot_tool(snapshot: Any) -> str | None:
+    """Name the generator when `snapshot` is one of its diff snapshots.
+
+    Both generators also write a diff snapshot (`--snapshot`), which is a
+    different file from the SDR JSON (`--format json`) that sdr-visualizer
+    reads. Only top-level keys are read. A file that carries the keys of a
+    readable SDR JSON is never called a diff snapshot. Mirrors sdr-grader (#208).
+    """
+    if not isinstance(snapshot, dict):
+        return None
+    schema = snapshot.get("schema")
+    if (
+        isinstance(schema, str)
+        and schema.startswith("aa-sdr-snapshot/")
+        and "report_suite" not in snapshot
+        and "reportSuite" not in snapshot
+    ):
+        return "aa_auto_sdr"
+    metadata = snapshot.get("metadata")
+    readable_cja = isinstance(metadata, dict) and any(
+        k in metadata for k in ("Data View ID", "data_view_id", "dataViewId")
+    )
+    if "snapshot_version" in snapshot and "data_view_id" in snapshot and not readable_cja:
+        return "cja_auto_sdr"
+    return None

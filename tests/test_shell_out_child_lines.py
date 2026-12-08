@@ -93,7 +93,7 @@ def test_each_form_passes_once_when_the_child_fails(monkeypatch, capsys, line) -
 
     message = str(raised.value)
     assert "cja_auto_sdr exited 1" in message
-    assert "except its notice lines and error lines" in message
+    assert "except its notice and error lines" in message
     err = capsys.readouterr().err
     assert err == f"{line}\n"
     _assert_private_values_absent(err + message)
@@ -230,8 +230,7 @@ def test_line_length_and_count_are_limited(monkeypatch, capsys) -> None:
     assert lines[0] == long_line[: shell_out.MAX_CHILD_LINE_CHARS] + "..."
     assert lines[1:limit] == [f"Notice [mixed_sources]: line {n}" for n in range(limit - 1)]
     assert lines[limit:] == [
-        "sdr-visualizer: warning: aa_auto_sdr printed more notice lines and error lines; "
-        "6 not shown"
+        "sdr-visualizer: warning: aa_auto_sdr printed more notice and error lines; 6 not shown"
     ]
 
 
@@ -251,7 +250,7 @@ def test_cli_prints_the_error_line_of_a_failed_child(tmp_path, monkeypatch, caps
     assert rc == 3
     assert not output.exists()
     err = capsys.readouterr().err
-    assert err.startswith(f"{ERROR_LINE}\nsdr-visualizer: aa_auto_sdr exited 1;")
+    assert err.startswith(f"{ERROR_LINE}\nsdr-visualizer: aa_auto_sdr exited 1. ")
     _assert_private_values_absent(err)
 
 
