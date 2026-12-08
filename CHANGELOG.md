@@ -34,8 +34,9 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 - The tested-through generator markers move to `cja_auto_sdr` 3.15.0 and
   `aa_auto_sdr` 1.27.0, as in sdr-grader #218. Before this change, every
   `--rsid` run with the current `aa_auto_sdr` printed a warning that the
-  generator was newer than the tested version. `cja-lineage --live` keeps its
-  own marker at `cja_auto_sdr` 3.14.0 until a live run qualifies 3.15.0.
+  generator was newer than the tested version. The `cja-lineage --live`
+  marker also moves to `cja_auto_sdr` 3.15.0, after a read-only live lineage
+  run with the released 3.15.0.
 - Given a diff snapshot that `aa_auto_sdr` or `cja_auto_sdr` writes with
   `--snapshot`, sdr-visualizer now says what the file is and names the SDR JSON
   file that the generator writes with `--format json`. Before this change it
