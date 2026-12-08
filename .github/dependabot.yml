@@ -20,3 +20,9 @@ updates:
       default-days: 3
     commit-message:
       prefix: "chore"
+    # The Workspace SDKs are exact pins checked at run time (SDK_VERSIONS in
+    # src/sdr_visualizer/usage/normalize.py). A new version needs characterization
+    # tests first, so bump them by hand, not through Dependabot.
+    ignore:
+      - dependency-name: "aanalytics2"
+      - dependency-name: "cjapy"
