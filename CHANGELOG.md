@@ -4,6 +4,11 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-08
+
+This release matches sdr-grader 1.9.0. No exit code changes in this release.
+The credential lookup chooses the same source and the same values as before.
+
 ### Added
 
 - Two new release gates run in the `build` job of `release.yml` before the
@@ -1305,7 +1310,8 @@ The following are explicitly internal and may change without notice:
 - Workspace project visualization (v0.4)
 - Schema map view (v0.5)
 
-[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.3.4...HEAD
+[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.4.0
 [1.3.4]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.4
 [1.3.3]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.3
 [1.3.2]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.2

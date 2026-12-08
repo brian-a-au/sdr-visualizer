@@ -1,7 +1,7 @@
 {
   "spec": "adobe-credentials/v1",
   "tool": "sdr-visualizer",
-  "tool_version": "1.3.4",
+  "tool_version": "1.4.0",
   "not_applicable": [
     {
       "rule": "L1.3",
