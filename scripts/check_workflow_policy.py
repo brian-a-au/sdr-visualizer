@@ -63,12 +63,13 @@ BUILD_SYNC = "uv sync --locked --only-group build --no-install-project"
 BUILD_COMMAND = "uv build --no-build-isolation --out-dir dist/packages"
 BUILD_DIGESTS = (
     "cd dist/packages && sha256sum -- *.whl *.tar.gz > ../SHA256SUMS\n"
-    'echo "sums_sha256=$(sha256sum ../SHA256SUMS | cut -d \' \' -f 1)" >> "$GITHUB_OUTPUT"'
+    "sums_sha256=\"$(sha256sum ../SHA256SUMS | cut -d ' ' -f 1)\"\n"
+    'test -n "$sums_sha256"\n'
+    'echo "sums_sha256=$sums_sha256" >> "$GITHUB_OUTPUT"'
 )
-# check-dist installs only the groups that its checks need, not the dev group.
-CHECK_DIST_SYNC = (
-    "uv sync --locked --no-dev --no-install-project --group release-check --group browser"
-)
+# check-dist installs only the groups that its checks need, not the dev group
+# and not the runtime dependencies of the project.
+CHECK_DIST_SYNC = "uv sync --locked --only-group release-check --only-group browser"
 SUMS_EXPECTED = "${{ needs.build.outputs.sums_sha256 }}"
 SUMS_COMPARE = "\n".join(
     [
@@ -302,7 +303,8 @@ def _setup_uv_errors(path: Path, job_name: str, job: dict[str, Any]) -> list[str
             options = step.get("with", {})
             if not isinstance(options, dict):
                 options = {}
-            if not str(options.get("version", "")).strip():
+            version = options.get("version")
+            if not isinstance(version, str) or not version.strip():
                 errors.append(_error(path, f"job {job_name!r} setup-uv must pin the uv version"))
             if job_name == "build" and str(options.get("enable-cache")).lower() != "false":
                 errors.append(_error(path, "build job setup-uv must set enable-cache: false"))
@@ -368,14 +370,17 @@ def _build_job_errors(path: Path, build: dict[str, Any]) -> list[str]:
             _error(path, "build must run only the digest and upload steps after uv build")
         )
     errors.extend(_build_step_allowlist_errors(path, build, checksum))
-    checkout = _step_index(build, lambda step: _uses_action(step, "actions/checkout"))
-    if checkout is not None:
-        options = _steps(build)[checkout].get("with", {})
-        if (
-            not isinstance(options, dict)
-            or str(options.get("persist-credentials")).lower() != "false"
-        ):
-            errors.append(_error(path, "build job checkout must set persist-credentials: false"))
+    for step in _steps(build):
+        if _uses_action(step, "actions/checkout"):
+            options = step.get("with", {})
+            if (
+                not isinstance(options, dict)
+                or str(options.get("persist-credentials")).lower() != "false"
+            ):
+                errors.append(
+                    _error(path, "build job checkout must set persist-credentials: false")
+                )
+        _require_default_success(errors, path=path, label="build job step", item=step)
     outputs = build.get("outputs", {})
     step_id = _steps(build)[checksum].get("id")
     expected_output = "${{ steps." + str(step_id) + ".outputs.sums_sha256 }}"
@@ -436,12 +441,18 @@ def _check_dist_errors(path: Path, check_dist: dict[str, Any]) -> list[str]:
         if index is None:
             errors.append(_error(path, message))
     for step in _steps(check_dist):
+        _require_default_success(errors, path=path, label="check-dist step", item=step)
         for line in str(step.get("run", "")).splitlines():
             command = line.strip()
             if re.match(r"^uv\s+sync(?:\s|$)", command) and command != CHECK_DIST_SYNC:
                 errors.append(_error(path, "check-dist must install only the groups it needs"))
             if re.match(r"^uv\s+run(?:\s|$)", command) and "--no-sync" not in command:
                 errors.append(_error(path, f"check-dist must run {command!r} with --no-sync"))
+    for step in _steps(check_dist):
+        if "scripts/install_browsers.sh" in str(step.get("run", "")) and "--no-sync" not in str(
+            step.get("run", "")
+        ):
+            errors.append(_error(path, "check-dist must run install_browsers.sh with --no-sync"))
     if _step_index(check_dist, lambda step: _run_is(step, CHECK_DIST_SYNC)) is None:
         errors.append(_error(path, "check-dist must install only the groups it needs"))
     if (
@@ -512,7 +523,10 @@ def _release_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
         if isinstance(job, dict):
             errors.extend(_setup_uv_errors(path, job_name, job))
             for step in _steps(job):
-                if re.search(r"(?:^|\s)uvx\s", str(step.get("run", ""))):
+                if re.search(
+                    r"\buvx\b|\buv\s+tool\b|\bpipx\b|\bpip3?\s+install\b|\buv\s+run\b[^\n]*--with\b",
+                    str(step.get("run", "")),
+                ):
                     errors.append(
                         _error(path, f"job {job_name!r} must not download a tool by name")
                     )
@@ -675,6 +689,8 @@ def _release_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
         for step in _steps(job):
             if _uses_action(step, "pypa/gh-action-pypi-publish") and job_name != "publish":
                 errors.append(_error(path, "PyPI publication is allowed only in publish"))
+            if _uses_action(step, "actions/upload-artifact") and job_name != "build":
+                errors.append(_error(path, "artifact upload is allowed only in build"))
             if _uses_action(step, "softprops/action-gh-release") and job_name != "github-release":
                 errors.append(_error(path, "GitHub release creation is allowed only after publish"))
     return errors

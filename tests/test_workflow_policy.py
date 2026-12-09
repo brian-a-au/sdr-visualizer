@@ -75,9 +75,7 @@ PUBLISH_NEEDS = "[browser-perf, gates, build, check-dist]"
 BUILD_SYNC = "uv sync --locked --only-group build --no-install-project"
 BUILD_COMMAND = "uv build --no-build-isolation --out-dir dist/packages"
 VERIFY_DIGESTS = "cd dist/packages && sha256sum -c ../SHA256SUMS"
-CHECK_DIST_SYNC = (
-    "uv sync --locked --no-dev --no-install-project --group release-check --group browser"
-)
+CHECK_DIST_SYNC = "uv sync --locked --only-group release-check --only-group browser"
 SUMS_COMPARE = """      - env:
           EXPECTED_SUMS: ${{ needs.build.outputs.sums_sha256 }}
         run: |
@@ -152,7 +150,9 @@ jobs:
         id: sums
         run: |
           cd dist/packages && sha256sum -- *.whl *.tar.gz > ../SHA256SUMS
-          echo "sums_sha256=$(sha256sum ../SHA256SUMS | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          sums_sha256="$(sha256sum ../SHA256SUMS | cut -d ' ' -f 1)"
+          test -n "$sums_sha256"
+          echo "sums_sha256=$sums_sha256" >> "$GITHUB_OUTPUT"
       - name: Store distributions
         uses: actions/upload-artifact@{SHA}
         with:
@@ -1091,7 +1091,7 @@ def test_version_gate_must_run_in_the_gates_job(tmp_path):
 def test_readme_gate_must_run_in_check_dist_after_the_digests(tmp_path, where):
     text = _release_workflow().replace(README_STEP, "", 1)
     anchor = {
-        "before-verify": f"      - run: {VERIFY_DIGESTS}\n      - run: uv sync --locked --no-dev",
+        "before-verify": f"      - run: {VERIFY_DIGESTS}\n      - run: uv sync --locked --only-group",
         "in-build": "      - name: Generate SHA256SUMS\n",
     }[where]
     workflow = _write(tmp_path, "release.yml", text.replace(anchor, README_STEP + anchor, 1))
@@ -1127,7 +1127,7 @@ def test_build_job_must_sync_only_the_build_group(tmp_path):
     workflow = _write(
         tmp_path,
         "release.yml",
-        _build_with(_release_workflow(), BUILD_SYNC, "uv sync --locked --no-dev"),
+        _build_with(_release_workflow(), BUILD_SYNC, "uv sync --locked --only-group"),
     )
     assert any(
         "build job must install only the build group" in error
@@ -1354,8 +1354,8 @@ def test_check_dist_must_not_upload_and_must_fetch_the_dist_artifact(tmp_path):
     upload = f"      - uses: actions/upload-artifact@{SHA}\n        with:\n          path: dist\n"
     text = _build_with(
         _release_workflow(),
-        f"      - run: {VERIFY_DIGESTS}\n      - run: uv sync --locked --no-dev",
-        upload + f"      - run: {VERIFY_DIGESTS}\n      - run: uv sync --locked --no-dev",
+        f"      - run: {VERIFY_DIGESTS}\n      - run: uv sync --locked --only-group",
+        upload + f"      - run: {VERIFY_DIGESTS}\n      - run: uv sync --locked --only-group",
     )
     assert any(
         "check-dist must not upload an artifact" in e
@@ -1447,7 +1447,7 @@ def test_github_release_must_need_build_for_the_output(tmp_path):
     "line",
     [
         "uv sync --locked --all-extras --dev --group browser",
-        "uv sync --locked --no-dev --no-install-project --group dev --group browser",
+        "uv sync --locked --only-group dev --only-group browser",
     ],
 )
 def test_check_dist_installs_only_the_groups_it_needs(tmp_path, line):
@@ -1500,3 +1500,75 @@ def test_sums_comparison_rejects_an_empty_output_and_unlisted_files(tmp_path, jo
     rest = rest.replace("          " + line + "\n", "", 1)
     workflow = _write(tmp_path, "release.yml", head + f"  {job}:\n" + rest)
     assert any(f"{job} must compare SHA256SUMS" in e for e in check_workflow_policy.check(workflow))
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["uv tool run twine check", "pipx run twine", "pip install build", "uv run --with x y"],
+)
+def test_no_release_job_downloads_a_tool_by_name(tmp_path, command):
+    text = _build_with(
+        _release_workflow(),
+        "      - run: uv run pytest tests/test_browser_functional.py\n",
+        f"      - run: {command}\n",
+    )
+    assert any(
+        "must not download a tool by name" in e
+        for e in check_workflow_policy.check(_write(tmp_path, "release.yml", text))
+    )
+
+
+def test_only_the_build_job_uploads_an_artifact(tmp_path):
+    upload = f"      - uses: actions/upload-artifact@{SHA}\n        with:\n          path: dist\n"
+    text = _build_with(
+        _release_workflow(),
+        "      - run: uv run pytest tests/test_browser_functional.py\n",
+        "      - run: uv run pytest tests/test_browser_functional.py\n" + upload,
+    )
+    assert any(
+        "artifact upload is allowed only in build" in e
+        for e in check_workflow_policy.check(_write(tmp_path, "release.yml", text))
+    )
+
+
+@pytest.mark.parametrize("extra", ["        if: false\n", "        continue-on-error: true\n"])
+def test_every_build_step_uses_default_gating(tmp_path, extra):
+    text = _build_with(
+        _release_workflow(),
+        "      - name: Sync the build backend\n",
+        "      - name: Sync the build backend\n" + extra,
+    )
+    assert any(
+        "build job step must use default success gating" in e
+        for e in check_workflow_policy.check(_write(tmp_path, "release.yml", text))
+    )
+
+
+def test_setup_uv_version_must_be_a_string(tmp_path):
+    text = _build_with(_release_workflow(), "          version: 0.13.6\n", "          version:\n")
+    assert any(
+        "pin the uv version" in e
+        for e in check_workflow_policy.check(_write(tmp_path, "release.yml", text))
+    )
+
+
+def test_check_dist_browser_install_keeps_no_sync(tmp_path):
+    text = _build_with(
+        _release_workflow(),
+        f"      - run: {CHECK_DIST_SYNC}\n",
+        f"      - run: {CHECK_DIST_SYNC}\n      - run: scripts/install_browsers.sh\n",
+    )
+    assert any(
+        "install_browsers.sh with --no-sync" in e
+        for e in check_workflow_policy.check(_write(tmp_path, "release.yml", text))
+    )
+
+
+def test_build_group_holds_only_the_build_backend():
+    import tomllib
+
+    groups = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))[
+        "dependency-groups"
+    ]
+    assert groups["build"] == ["hatchling"]
+    assert set(groups["release-check"]) == {"packaging>=24.0", "markdown-it-py>=4.0"}
