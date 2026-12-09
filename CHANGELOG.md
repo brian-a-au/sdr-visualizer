@@ -4,6 +4,20 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- The release workflow now builds the package in a job that installs no
+  development package. The new `gates` job runs the version, tag and changelog
+  gates, the lint, the tests with coverage and the performance gate. The
+  `build` job installs only the new `build` group of `uv.lock`, which holds
+  `hatchling`, runs `uv build --no-build-isolation`, writes `SHA256SUMS` and
+  uploads the files. It does not use the `setup-uv` cache. A new `check-dist`
+  job verifies the digests and then runs the README link check, the installed
+  artifact smoke check and the Workspace collection check. `publish` needs
+  `browser-perf`, `gates`, `build` and `check-dist`. The built wheel and source
+  package hold the same files as before. `check_workflow_policy.py` enforces
+  these rules.
+
 ## [1.4.0] - 2026-12-08
 
 This release matches sdr-grader 1.9.0. No exit code changes in this release.

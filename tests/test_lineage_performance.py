@@ -158,4 +158,4 @@ def test_real_lineage_timing_remains_a_blocking_standalone_gate(workflow_name):
         assert settings.get("continue-on-error", False) is False
         assert "if" not in settings
     if workflow_name == "release.yml":
-        assert workflow["jobs"]["build"]["needs"] == "browser-perf"
+        assert workflow["jobs"]["gates"]["needs"] == "browser-perf"

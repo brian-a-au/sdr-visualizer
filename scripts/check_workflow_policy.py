@@ -52,6 +52,15 @@ PR_README_LINK_GATE = (
 )
 WORKSPACE_COLLECTION = "uv run python scripts/workspace_collection_smoke.py dist/packages/"
 PUBLICATION_CHECK = "scripts/release_gates.py publication "
+# The build job installs only the build backend, from the `build` group of
+# uv.lock, so that no development package can change what the release
+# publishes. Lint, tests and every check of the built files run in other jobs.
+BUILD_SYNC = "uv sync --locked --only-group build --no-install-project"
+BUILD_COMMAND = "uv build --no-build-isolation --out-dir dist/packages"
+BUILD_DIGESTS = "cd dist/packages && sha256sum -- *.whl *.tar.gz > ../SHA256SUMS"
+VERIFY_DIGESTS = "cd dist/packages && sha256sum -c ../SHA256SUMS"
+SMOKE_CHECK = "uv run python scripts/package_smoke_check.py dist/packages/ --browser"
+FORBIDDEN_IN_BUILD = re.compile(r"(?:^|\s)(?:uvx|--dev|--all-extras|--extra(?:=|\s|$))")
 
 
 def _error(path: Path, message: str) -> str:
@@ -244,58 +253,118 @@ def _lock_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     return errors
 
 
-def _release_gate_errors(
-    path: Path,
-    build: dict[str, Any],
-    build_distribution: int | None,
-    smoke: int | None,
-    checksum: int | None,
-) -> list[str]:
+def _release_gate_errors(path: Path, gates: dict[str, Any]) -> list[str]:
     errors = []
     for label, (text, push_only) in RELEASE_GATES.items():
-        index = _step_index(build, lambda step, text=text: text in str(step.get("run", "")))
+        index = _step_index(gates, lambda step, text=text: text in str(step.get("run", "")))
         if index is None:
-            errors.append(_error(path, f"build must run the {label} before the upload"))
+            errors.append(_error(path, f"gates must run the {label}"))
             continue
-        if build_distribution is not None and index > build_distribution:
-            errors.append(_error(path, f"build must run the {label} before building"))
-        step = _steps(build)[index]
+        step = _steps(gates)[index]
         if push_only and step.get("if") == RELEASE_PUBLISH_GUARD:
             step = {key: value for key, value in step.items() if key != "if"}
         _require_default_success(errors, path=path, label=label, item=step)
-    versions = _step_index(build, lambda step: _run_is(step, VERSION_GATE))
+    versions = _step_index(gates, lambda step: _run_is(step, VERSION_GATE))
     if versions is None:
-        errors.append(_error(path, "build must run the version files gate before the upload"))
-    elif build_distribution is not None and versions > build_distribution:
-        errors.append(_error(path, "build must run the version files gate before building"))
+        errors.append(_error(path, "gates must run the version files gate"))
     else:
         _require_default_success(
-            errors, path=path, label="version files gate", item=_steps(build)[versions]
+            errors, path=path, label="version files gate", item=_steps(gates)[versions]
         )
-    readme = _step_index(build, lambda step: _run_is(step, README_LINK_GATE))
-    if readme is None:
-        errors.append(_error(path, "build must check the README links of the built packages"))
-    elif (
-        build_distribution is not None
-        and checksum is not None
-        and not (build_distribution < readme < checksum)
-    ):
-        errors.append(_error(path, "README link gate must run after building and before digests"))
-    else:
-        _require_default_success(
-            errors, path=path, label="README link gate", item=_steps(build)[readme]
-        )
-    collection = _step_index(build, lambda step: _run_is(step, WORKSPACE_COLLECTION))
-    if collection is None:
-        errors.append(_error(path, "build must collect Workspace usage from the installed wheel"))
-    elif smoke is not None and checksum is not None and not (smoke < collection < checksum):
+    return errors
+
+
+def _setup_uv_errors(path: Path, job_name: str, job: dict[str, Any]) -> list[str]:
+    errors = []
+    for step in _steps(job):
+        if _uses_action(step, "astral-sh/setup-uv"):
+            options = step.get("with", {})
+            if not isinstance(options, dict):
+                options = {}
+            if not str(options.get("version", "")).strip():
+                errors.append(_error(path, f"job {job_name!r} setup-uv must pin the uv version"))
+            if job_name == "build" and str(options.get("enable-cache")).lower() != "false":
+                errors.append(_error(path, "build job setup-uv must set enable-cache: false"))
+    return errors
+
+
+def _build_job_errors(path: Path, build: dict[str, Any]) -> list[str]:
+    errors = []
+    if _step_index(build, lambda step: _uses_action(step, "astral-sh/setup-uv")) is None:
+        errors.append(_error(path, "build job must install uv, pinned, with enable-cache: false"))
+    sync = _step_index(build, lambda step: _run_is(step, BUILD_SYNC))
+    for step in _steps(build):
+        for line in str(step.get("run", "")).splitlines():
+            command = line.strip()
+            if re.match(r"^uv\s+sync(?:\s|$)", command) and command != BUILD_SYNC:
+                errors.append(_error(path, "build job must install only the build group"))
+            if FORBIDDEN_IN_BUILD.search(command) or re.match(r"^uv\s+run(?:\s|$)", command):
+                errors.append(_error(path, f"build job must not run {command!r}"))
+    if sync is None:
+        errors.append(_error(path, "build job must install only the build group"))
+    build_distribution = _step_index(build, lambda step: _run_is(step, BUILD_COMMAND))
+    checksum = _step_index(build, lambda step: _run_is(step, BUILD_DIGESTS))
+    upload = _step_index(build, lambda step: _uses_action(step, "actions/upload-artifact"))
+    if build_distribution is None:
+        errors.append(_error(path, f"build must run {BUILD_COMMAND}"))
+    if None in {build_distribution, checksum, upload}:
+        errors.append(_error(path, "build must build, checksum, then upload distributions"))
+        return errors
+    if sync is not None and sync > build_distribution:
+        errors.append(_error(path, "build job must install the build group before building"))
+    if not (build_distribution < checksum < upload):
         errors.append(
-            _error(path, "Workspace collection must run after the smoke check and before digests")
+            _error(path, "build artifact stages must be ordered build -> digest -> upload")
         )
-    else:
-        _require_default_success(
-            errors, path=path, label="Workspace collection step", item=_steps(build)[collection]
+    elif "SHA256SUMS" not in str(_steps(build)[upload].get("with", {}).get("path", "")):
+        errors.append(_error(path, "build artifact upload must include SHA256SUMS"))
+    if any(
+        index not in {checksum, upload}
+        for index in range(build_distribution + 1, len(_steps(build)))
+    ):
+        errors.append(
+            _error(path, "build must run only the digest and upload steps after uv build")
         )
+    for label, index in (
+        ("build distribution step", build_distribution),
+        ("digest generation step", checksum),
+        ("artifact upload step", upload),
+    ):
+        _require_default_success(errors, path=path, label=label, item=_steps(build)[index])
+    return errors
+
+
+def _check_dist_errors(path: Path, check_dist: dict[str, Any]) -> list[str]:
+    """The job after the build checks the built files, with the digests verified first."""
+    errors = []
+    fetch = _step_index(check_dist, lambda step: _uses_action(step, "actions/download-artifact"))
+    verify = _step_index(check_dist, lambda step: _run_is(step, VERIFY_DIGESTS))
+    readme = _step_index(check_dist, lambda step: _run_is(step, README_LINK_GATE))
+    smoke = _step_index(check_dist, lambda step: _run_is(step, SMOKE_CHECK))
+    collection = _step_index(check_dist, lambda step: _run_is(step, WORKSPACE_COLLECTION))
+    checks = {
+        "check-dist must check the README links of the built packages": readme,
+        "check-dist must run the installed-artifact smoke check with --browser": smoke,
+        "check-dist must collect Workspace usage from the installed wheel": collection,
+    }
+    for message, index in checks.items():
+        if index is None:
+            errors.append(_error(path, message))
+    if fetch is None or verify is None or fetch > verify:
+        errors.append(_error(path, "check-dist must fetch the distributions, then verify digests"))
+    elif any(index is not None and index < verify for index in checks.values()):
+        errors.append(_error(path, "check-dist must verify the digests before it runs any check"))
+    if smoke is not None and collection is not None and collection < smoke:
+        errors.append(_error(path, "Workspace collection must run after the smoke check"))
+    for label, index in (
+        ("check-dist artifact fetch step", fetch),
+        ("check-dist digest verification step", verify),
+        ("README link gate", readme),
+        ("installed-artifact smoke step", smoke),
+        ("Workspace collection step", collection),
+    ):
+        if index is not None:
+            _require_default_success(errors, path=path, label=label, item=_steps(check_dist)[index])
     return errors
 
 
@@ -306,21 +375,41 @@ def _release_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     jobs = workflow.get("jobs", {})
     if not isinstance(jobs, dict):
         return [_error(path, "release jobs must be a mapping")]
-    required_jobs = {"build", "publish", "github-release"}
+    required_jobs = {"gates", "build", "check-dist", "publish", "github-release"}
     missing_jobs = sorted(required_jobs - jobs.keys())
     if missing_jobs:
         return [_error(path, f"release workflow is missing jobs: {', '.join(missing_jobs)}")]
+    gates = jobs["gates"]
     build = jobs["build"]
+    check_dist = jobs["check-dist"]
     publish = jobs["publish"]
     github_release = jobs["github-release"]
-    if not all(isinstance(job, dict) for job in (build, publish, github_release)):
+    if not all(
+        isinstance(job, dict) for job in (gates, build, check_dist, publish, github_release)
+    ):
         return [*errors, _error(path, "release jobs must be mappings")]
-    if "build" not in _needs(publish):
-        errors.append(_error(path, "publish must need build"))
+    for job, name, needed in (
+        (gates, "gates", "browser-perf"),
+        (build, "build", "gates"),
+        (check_dist, "check-dist", "build"),
+    ):
+        if (needed != "browser-perf" or needed in jobs) and needed not in _needs(job):
+            errors.append(_error(path, f"{name} must need {needed}"))
+    for needed in ("build", "check-dist", "gates"):
+        if needed not in _needs(publish):
+            errors.append(_error(path, f"publish must need {needed}"))
     if "browser-perf" not in jobs:
         errors.append(_error(path, "release workflow must keep the browser-perf job"))
     elif "browser-perf" not in _needs(publish):
         errors.append(_error(path, "publish must need browser-perf"))
+    for job_name, job in jobs.items():
+        if isinstance(job, dict):
+            errors.extend(_setup_uv_errors(path, job_name, job))
+            for step in _steps(job):
+                if re.search(r"(?:^|\s)uvx\s", str(step.get("run", ""))):
+                    errors.append(
+                        _error(path, f"job {job_name!r} must not download a tool by name")
+                    )
     environment = publish.get("environment")
     if isinstance(environment, dict):
         environment = environment.get("name")
@@ -351,48 +440,9 @@ def _release_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
             )
         )
 
-    build_distribution = _step_index(
-        build, lambda step: _run_is(step, "uv build --out-dir dist/packages")
-    )
-    smoke = _step_index(
-        build,
-        lambda step: _run_is(
-            step,
-            "uv run python scripts/package_smoke_check.py dist/packages/ --browser",
-        ),
-    )
-    checksum = _step_index(
-        build,
-        lambda step: _run_is(
-            step,
-            "cd dist/packages && sha256sum -- *.whl *.tar.gz > ../SHA256SUMS",
-        ),
-    )
-    upload = _step_index(build, lambda step: _uses_action(step, "actions/upload-artifact"))
-    if None in {build_distribution, smoke, checksum, upload}:
-        errors.append(_error(path, "build must build, smoke, checksum, then upload distributions"))
-    elif not (build_distribution < smoke < checksum < upload):
-        errors.append(
-            _error(path, "build artifact stages must be ordered build -> smoke -> digest -> upload")
-        )
-    elif "SHA256SUMS" not in str(_steps(build)[upload].get("with", {}).get("path", "")):
-        errors.append(_error(path, "build artifact upload must include SHA256SUMS"))
-    for label, index in (
-        ("build distribution step", build_distribution),
-        ("installed-artifact smoke step", smoke),
-        ("digest generation step", checksum),
-        ("artifact upload step", upload),
-    ):
-        if index is not None:
-            _require_default_success(
-                errors,
-                path=path,
-                label=label,
-                item=_steps(build)[index],
-            )
-
-    gate_errors = _release_gate_errors(path, build, build_distribution, smoke, checksum)
-    errors.extend(gate_errors)
+    errors.extend(_build_job_errors(path, build))
+    errors.extend(_check_dist_errors(path, check_dist))
+    errors.extend(_release_gate_errors(path, gates))
     verify = jobs.get("verify-publication")
     if not isinstance(verify, dict) or "github-release" not in _needs(verify):
         errors.append(_error(path, "verify-publication must need github-release"))

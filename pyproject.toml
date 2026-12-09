@@ -53,6 +53,9 @@ dev = [
 browser = [
     "playwright>=1.43",
 ]
+build = [
+    "hatchling",
+]
 
 [build-system]
 requires = ["hatchling"]
