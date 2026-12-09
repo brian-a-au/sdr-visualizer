@@ -74,7 +74,7 @@ SUMS_COMPARE = "\n".join(
     [
         'test -n "$EXPECTED_SUMS"',
         'test "$(sha256sum dist/SHA256SUMS | cut -d \' \' -f 1)" = "$EXPECTED_SUMS"',
-        'ls -1 dist/packages | LC_ALL=C sort > "$RUNNER_TEMP/actual.txt"',
+        "find dist/packages -mindepth 1 -printf '%P\\n' | LC_ALL=C sort > \"$RUNNER_TEMP/actual.txt\"",
         "awk '{print $2}' dist/SHA256SUMS | LC_ALL=C sort > \"$RUNNER_TEMP/listed.txt\"",
         'diff "$RUNNER_TEMP/actual.txt" "$RUNNER_TEMP/listed.txt"',
     ]
