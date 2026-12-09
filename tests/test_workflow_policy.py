@@ -969,6 +969,36 @@ def test_auto_merge_workflow_of_the_repository_passes():
             "",
             "must run the review script with --apply",
         ),
+        (
+            "          ref: main\n",
+            "          ref: ${{ github.sha }}\n",
+            "checkout must use ref 'main'",
+        ),
+        (
+            "          persist-credentials: false",
+            "          persist-credentials: true",
+            "persist-credentials",
+        ),
+        ("          enable-cache: false", "          enable-cache: true", "enable-cache: false"),
+        ("          version: 0.13.6\n", "", "must pin a version"),
+        ("uv run --no-project", "uv run", "uv run --no-project"),
+        ("      actions: read\n", "", "exactly the four standard permissions"),
+        ("    types: [completed]", "    types: [requested]", "types: [completed]"),
+        (
+            "github.event.workflow_run.conclusion == 'success' &&",
+            "true &&",
+            "conclusion == 'success'",
+        ),
+        (
+            "github.event.workflow_run.head_repository.full_name == github.repository)",
+            "true)",
+            "head_repository.full_name",
+        ),
+        (
+            "          if [[ -n",
+            "          gh pr merge --admin\n          if [[ -n",
+            "administrator rights",
+        ),
     ],
 )
 def test_auto_merge_workflow_rules(tmp_path, before, after, expected):
@@ -1736,3 +1766,49 @@ def test_build_group_holds_only_the_build_backend():
     ]
     assert groups["build"] == ["hatchling"]
     assert set(groups["release-check"]) == {"packaging>=24.0", "markdown-it-py>=4.0"}
+
+
+def _policy_text() -> str:
+    return (REPO / ".github" / "workflows" / "dependabot-policy.yml").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "before,after,expected",
+    [
+        (
+            "          ref: ${{ github.event.pull_request.base.sha }}",
+            "          ref: main",
+            "checkout must use ref",
+        ),
+        (
+            "          persist-credentials: false",
+            "          persist-credentials: true",
+            "persist-credentials",
+        ),
+        ("          enable-cache: false", "          enable-cache: true", "enable-cache: false"),
+        ("uv run --no-project", "uv run", "uv run --no-project"),
+    ],
+)
+def test_policy_workflow_rules(tmp_path, before, after, expected):
+    text = _policy_text()
+    assert before in text
+    workflow = _write(tmp_path, "dependabot-policy.yml", text.replace(before, after, 1))
+    assert any(expected in error for error in check_workflow_policy.check(workflow)), expected
+    assert (
+        check_workflow_policy.check(REPO / ".github" / "workflows" / "dependabot-policy.yml") == []
+    )
+
+
+def test_missing_dependabot_config_fails(tmp_path):
+    errors = check_workflow_policy._dependabot_config_errors(tmp_path)
+    assert any("must have .github/dependabot.yml" in e for e in errors)
+
+
+def test_dev_group_allows_no_extra_keys(tmp_path):
+    text = (REPO / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    before = "      dev-minor-and-patch:\n"
+    assert before in text
+    errors = _config_errors(
+        tmp_path, text.replace(before, before + "        applies-to: security-updates\n", 1)
+    )
+    assert any("only patterns and update-types" in e for e in errors)

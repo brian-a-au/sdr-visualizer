@@ -735,6 +735,33 @@ def _on_section(workflow: dict[str, Any]) -> dict[str, Any]:
     return section if isinstance(section, dict) else {}
 
 
+def _trusted_review_errors(path: Path, job: dict[str, Any], ref: str) -> list[str]:
+    """The review runs code from a trusted ref, with no cache and no project install."""
+    errors: list[str] = []
+    steps = _steps(job)
+    checkout = next((s for s in steps if "actions/checkout@" in str(s.get("uses", ""))), None)
+    with_ = (checkout or {}).get("with") or {}
+    if with_.get("ref") != ref or with_.get("persist-credentials") is not False:
+        errors.append(_error(path, f"checkout must use ref {ref!r} and persist-credentials: false"))
+    setup = next((s for s in steps if "astral-sh/setup-uv@" in str(s.get("uses", ""))), None)
+    setup_with = (setup or {}).get("with") or {}
+    if setup_with.get("enable-cache") is not False or not setup_with.get("version"):
+        errors.append(_error(path, "setup-uv must pin a version and set enable-cache: false"))
+    if "uv run --no-project" not in _job_run(job):
+        errors.append(_error(path, "the review must run with uv run --no-project"))
+    return errors
+
+
+def _policy_workflow_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
+    if path.name not in {"dependabot-policy.yml", "dependabot-policy.yaml"}:
+        return []
+    jobs = workflow.get("jobs", {})
+    job = jobs.get("dependabot-policy") if isinstance(jobs, dict) else None
+    if not isinstance(job, dict):
+        return [_error(path, "dependabot-policy must define the job 'dependabot-policy'")]
+    return _trusted_review_errors(path, job, "${{ github.event.pull_request.base.sha }}")
+
+
 def _auto_merge_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     """Rules of the auto-merge workflow in version 1 of the Dependabot standard."""
     if path.name not in AUTO_MERGE_NAMES:
@@ -768,6 +795,27 @@ def _auto_merge_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     run = _job_run(job)
     if re.search(r"--approve|gh\s+pr\s+review|--auto\b", run):
         errors.append(_error(path, "auto-merge must not approve a pull request or use --auto"))
+    if job.get("permissions") != {
+        "contents": "write",
+        "pull-requests": "write",
+        "checks": "read",
+        "actions": "read",
+    }:
+        errors.append(
+            _error(path, "job 'review-and-merge' must have exactly the four standard permissions")
+        )
+    if run_trigger and run_trigger.get("types") != ["completed"]:
+        errors.append(_error(path, "workflow_run must start only on types: [completed]"))
+    condition = str(job.get("if", ""))
+    for needle in (
+        "github.event.workflow_run.conclusion == 'success'",
+        "github.event.workflow_run.head_repository.full_name == github.repository",
+    ):
+        if needle not in condition:
+            errors.append(_error(path, f"job 'review-and-merge' if must check {needle}"))
+    if "--admin" in run:
+        errors.append(_error(path, "auto-merge must not use administrator rights"))
+    errors.extend(_trusted_review_errors(path, job, "main"))
     if not _review_applies(run):
         errors.append(_error(path, "auto-merge must run the review script with --apply"))
     return errors
@@ -777,7 +825,7 @@ def _dependabot_config_errors(repo: Path) -> list[str]:
     """Rules of .github/dependabot.yml in version 1 of the Dependabot standard."""
     path = repo / ".github" / "dependabot.yml"
     if not path.exists():
-        return []
+        return [_error(path, "repository must have .github/dependabot.yml")]
     try:
         config = yaml.safe_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as exc:
@@ -823,6 +871,10 @@ def _dependabot_config_errors(repo: Path) -> list[str]:
             or any("*" in str(pattern) for pattern in patterns)
         ):
             errors.append(_error(path, "dev-minor-and-patch must name exact trusted tools"))
+        if not isinstance(dev, dict) or set(dev) != {"patterns", "update-types"}:
+            errors.append(
+                _error(path, "dev-minor-and-patch must have only patterns and update-types")
+            )
         if not isinstance(dev, dict) or dev.get("update-types") != minor_patch:
             errors.append(_error(path, "dev-minor-and-patch must cover minor and patch only"))
         if runtime != {"patterns": ["*"], "update-types": minor_patch}:
@@ -1011,6 +1063,7 @@ def check(path: Path) -> list[str]:
         *_release_errors(path, workflow),
         *_version_sync_errors(path, workflow),
         *_auto_merge_errors(path, workflow),
+        *_policy_workflow_errors(path, workflow),
         *_lint_errors(path, workflow),
         *_examples_errors(path, workflow),
         *_pages_errors(path, workflow),
