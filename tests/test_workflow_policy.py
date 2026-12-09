@@ -75,6 +75,13 @@ PUBLISH_NEEDS = "[browser-perf, gates, build, check-dist]"
 BUILD_SYNC = "uv sync --locked --only-group build --no-install-project"
 BUILD_COMMAND = "uv build --no-build-isolation --out-dir dist/packages"
 VERIFY_DIGESTS = "cd dist/packages && sha256sum -c ../SHA256SUMS"
+CHECK_DIST_SYNC = (
+    "uv sync --locked --no-dev --no-install-project --group release-check --group browser"
+)
+SUMS_COMPARE = """      - env:
+          EXPECTED_SUMS: ${{ needs.build.outputs.sums_sha256 }}
+        run: test "$(sha256sum dist/SHA256SUMS | cut -d ' ' -f 1)" = "$EXPECTED_SUMS"
+"""
 SETUP_UV = f"""      - uses: astral-sh/setup-uv@{SHA}
         with:
           version: 0.13.6
@@ -84,6 +91,7 @@ SETUP_UV = f"""      - uses: astral-sh/setup-uv@{SHA}
 
 def _release_workflow(*, publish_needs: str = PUBLISH_NEEDS, publish_verify: bool = True) -> str:
     verify = f"      - run: {VERIFY_DIGESTS}\n" if publish_verify else ""
+    compare = SUMS_COMPARE
     return f"""
 name: release
 on: push
@@ -123,6 +131,8 @@ jobs:
   build:
     needs: gates
     runs-on: ubuntu-latest
+    outputs:
+      sums_sha256: ${{{{ steps.sums.outputs.sums_sha256 }}}}
     permissions:
       contents: read
     steps:
@@ -134,7 +144,10 @@ jobs:
       - name: Build distributions
         run: {BUILD_COMMAND}
       - name: Generate SHA256SUMS
-        run: cd dist/packages && sha256sum -- *.whl *.tar.gz > ../SHA256SUMS
+        id: sums
+        run: |
+          cd dist/packages && sha256sum -- *.whl *.tar.gz > ../SHA256SUMS
+          echo "sums_sha256=$(sha256sum ../SHA256SUMS | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - name: Store distributions
         uses: actions/upload-artifact@{SHA}
         with:
@@ -154,13 +167,13 @@ jobs:
           name: dist
           path: dist
       - run: {VERIFY_DIGESTS}
-      - run: uv sync --locked --all-extras --dev --group browser
+      - run: {CHECK_DIST_SYNC}
       - name: Verify README links in the built packages
-        run: uv run python scripts/release_gates.py readme-links --dist dist/packages
+        run: uv run --no-sync python scripts/release_gates.py readme-links --dist dist/packages
       - name: Smoke installed artifacts
-        run: uv run python scripts/package_smoke_check.py dist/packages/ --browser
+        run: uv run --no-sync python scripts/package_smoke_check.py dist/packages/ --browser
       - name: Collect Workspace usage from the installed wheel
-        run: uv run python scripts/workspace_collection_smoke.py dist/packages/
+        run: uv run --no-sync python scripts/workspace_collection_smoke.py dist/packages/
   publish:
     needs: {publish_needs}
     runs-on: ubuntu-latest
@@ -171,11 +184,11 @@ jobs:
       - uses: actions/download-artifact@{SHA}
         with:
           path: dist
-{verify}      - uses: pypa/gh-action-pypi-publish@{SHA}
+{compare}{verify}      - uses: pypa/gh-action-pypi-publish@{SHA}
         with:
           packages-dir: dist/packages/
   github-release:
-    needs: publish
+    needs: [build, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -183,7 +196,7 @@ jobs:
       - uses: actions/download-artifact@{SHA}
         with:
           path: dist
-      - run: {VERIFY_DIGESTS}
+{compare}      - run: {VERIFY_DIGESTS}
       - uses: softprops/action-gh-release@{SHA}
         with:
           files: |
@@ -582,7 +595,7 @@ def test_rejects_github_release_that_can_run_before_publish(tmp_path):
         tmp_path,
         "release.yml",
         _release_workflow().replace(
-            "github-release:\n    needs: publish",
+            "github-release:\n    needs: [build, publish]",
             "github-release:\n    needs: build",
         ),
     )
@@ -597,7 +610,7 @@ def test_rejects_always_running_github_release_after_pypi_failure(tmp_path):
         tmp_path,
         "release.yml",
         _release_workflow().replace(
-            "github-release:\n    needs: publish",
+            "github-release:\n    needs: [build, publish]",
             "github-release:\n    needs: publish\n    if: always()",
         ),
     )
@@ -711,30 +724,19 @@ def test_release_critical_steps_require_default_success_gating(tmp_path):
 
 def test_rejects_each_unsafe_release_stage_order(tmp_path):
     cases = {
-        "digest-before-build": (
-            "      - name: Build distributions\n"
-            f"        run: {BUILD_COMMAND}\n"
-            "      - name: Generate SHA256SUMS\n"
-            "        run: cd dist/packages && sha256sum -- *.whl *.tar.gz > ../SHA256SUMS\n",
-            "      - name: Generate SHA256SUMS\n"
-            "        run: cd dist/packages && sha256sum -- *.whl *.tar.gz > ../SHA256SUMS\n"
-            "      - name: Build distributions\n"
-            f"        run: {BUILD_COMMAND}\n",
-            "build artifact stages must be ordered",
-        ),
         "smoke-before-verify": (
             f"      - run: {VERIFY_DIGESTS}\n"
-            "      - run: uv sync --locked --all-extras --dev --group browser\n"
+            f"      - run: {CHECK_DIST_SYNC}\n"
             "      - name: Verify README links in the built packages\n"
-            "        run: uv run python scripts/release_gates.py readme-links --dist dist/packages\n"
+            "        run: uv run --no-sync python scripts/release_gates.py readme-links --dist dist/packages\n"
             "      - name: Smoke installed artifacts\n"
-            "        run: uv run python scripts/package_smoke_check.py dist/packages/ --browser\n",
+            "        run: uv run --no-sync python scripts/package_smoke_check.py dist/packages/ --browser\n",
             "      - name: Smoke installed artifacts\n"
-            "        run: uv run python scripts/package_smoke_check.py dist/packages/ --browser\n"
+            "        run: uv run --no-sync python scripts/package_smoke_check.py dist/packages/ --browser\n"
             f"      - run: {VERIFY_DIGESTS}\n"
-            "      - run: uv sync --locked --all-extras --dev --group browser\n"
+            f"      - run: {CHECK_DIST_SYNC}\n"
             "      - name: Verify README links in the built packages\n"
-            "        run: uv run python scripts/release_gates.py readme-links --dist dist/packages\n",
+            "        run: uv run --no-sync python scripts/release_gates.py readme-links --dist dist/packages\n",
             "check-dist must verify the digests before it runs any check",
         ),
         "verify-after-pypi": (
@@ -992,7 +994,7 @@ def test_release_gates_must_block_on_failure(tmp_path):
 
 
 def test_release_must_collect_workspace_usage_from_the_installed_wheel(tmp_path):
-    line = "        run: uv run python scripts/workspace_collection_smoke.py dist/packages/\n"
+    line = "        run: uv run --no-sync python scripts/workspace_collection_smoke.py dist/packages/\n"
     workflow = _write(
         tmp_path, "release.yml", _release_workflow().replace(line, "        run: echo\n", 1)
     )
@@ -1022,7 +1024,7 @@ VERSION_STEP = (
 )
 README_STEP = (
     "      - name: Verify README links in the built packages\n"
-    "        run: uv run python scripts/release_gates.py readme-links --dist dist/packages\n"
+    "        run: uv run --no-sync python scripts/release_gates.py readme-links --dist dist/packages\n"
 )
 VERSION_MISSING = "gates must run the version files gate"
 README_MISSING = "check-dist must check the README links of the built packages"
@@ -1084,7 +1086,7 @@ def test_version_gate_must_run_in_the_gates_job(tmp_path):
 def test_readme_gate_must_run_in_check_dist_after_the_digests(tmp_path, where):
     text = _release_workflow().replace(README_STEP, "", 1)
     anchor = {
-        "before-verify": f"      - run: {VERIFY_DIGESTS}\n      - run: uv sync --locked --all-extras",
+        "before-verify": f"      - run: {VERIFY_DIGESTS}\n      - run: uv sync --locked --no-dev",
         "in-build": "      - name: Generate SHA256SUMS\n",
     }[where]
     workflow = _write(tmp_path, "release.yml", text.replace(anchor, README_STEP + anchor, 1))
@@ -1347,8 +1349,8 @@ def test_check_dist_must_not_upload_and_must_fetch_the_dist_artifact(tmp_path):
     upload = f"      - uses: actions/upload-artifact@{SHA}\n        with:\n          path: dist\n"
     text = _build_with(
         _release_workflow(),
-        f"      - run: {VERIFY_DIGESTS}\n      - run: uv sync --locked --all-extras",
-        upload + f"      - run: {VERIFY_DIGESTS}\n      - run: uv sync --locked --all-extras",
+        f"      - run: {VERIFY_DIGESTS}\n      - run: uv sync --locked --no-dev",
+        upload + f"      - run: {VERIFY_DIGESTS}\n      - run: uv sync --locked --no-dev",
     )
     assert any(
         "check-dist must not upload an artifact" in e
@@ -1366,4 +1368,98 @@ def test_check_dist_must_not_upload_and_must_fetch_the_dist_artifact(tmp_path):
     assert any(
         "check-dist must download the artifact dist into dist" in e
         for e in check_workflow_policy.check(_write(tmp_path, "release.yml", other))
+    )
+
+
+def test_build_digests_must_follow_the_build(tmp_path):
+    text = _release_workflow()
+    start = text.index("      - name: Build distributions\n")
+    middle = text.index("      - name: Generate SHA256SUMS\n")
+    end = text.index("      - name: Store distributions\n")
+    swapped = text[:start] + text[middle:end] + text[start:middle] + text[end:]
+    workflow = _write(tmp_path, "release.yml", swapped)
+    assert any(
+        "build artifact stages must be ordered" in e for e in check_workflow_policy.check(workflow)
+    )
+
+
+def test_build_must_output_the_hash_of_the_sums_file(tmp_path):
+    text = _build_with(
+        _release_workflow(),
+        "      sums_sha256: ${{ steps.sums.outputs.sums_sha256 }}\n",
+        "",
+    )
+    workflow = _write(tmp_path, "release.yml", text)
+    assert any("build must output sums_sha256" in e for e in check_workflow_policy.check(workflow))
+
+
+@pytest.mark.parametrize("job", ["publish", "github-release"])
+@pytest.mark.parametrize("how", ["missing", "wrong-env", "after-verify", "soft"])
+def test_upload_jobs_compare_the_sums_file_with_the_build_output(tmp_path, job, how):
+    text = _release_workflow()
+    head, rest = text.split(f"  {job}:\n", 1)
+    body, tail = (
+        rest.split("  github-release:\n", 1)
+        if job == "publish"
+        else (rest.split("  verify-publication:\n", 1))
+    )
+    nxt = "  github-release:\n" if job == "publish" else "  verify-publication:\n"
+    assert body.count(SUMS_COMPARE) == 1
+    if how == "missing":
+        body = body.replace(SUMS_COMPARE, "")
+    elif how == "wrong-env":
+        body = body.replace("needs.build.outputs.sums_sha256", "needs.build.outputs.other")
+    elif how == "after-verify":
+        verify = f"      - run: {VERIFY_DIGESTS}\n"
+        body = body.replace(SUMS_COMPARE, "").replace(verify, verify + SUMS_COMPARE)
+    else:
+        body = body.replace(
+            SUMS_COMPARE,
+            SUMS_COMPARE.replace("      - env:", "      - continue-on-error: true\n        env:"),
+        )
+    workflow = _write(tmp_path, "release.yml", head + f"  {job}:\n" + body + nxt + tail)
+    expected = (
+        "must compare SHA256SUMS"
+        if how in {"missing", "wrong-env", "after-verify"}
+        else "default success gating"
+    )
+    assert any(expected in e for e in check_workflow_policy.check(workflow)), how
+
+
+def test_github_release_must_need_build_for_the_output(tmp_path):
+    text = _build_with(
+        _release_workflow(),
+        "github-release:\n    needs: [build, publish]",
+        "github-release:\n    needs: publish",
+    )
+    assert any(
+        "github-release must need build" in e
+        for e in check_workflow_policy.check(_write(tmp_path, "release.yml", text))
+    )
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "uv sync --locked --all-extras --dev --group browser",
+        "uv sync --locked --no-dev --no-install-project --group dev --group browser",
+    ],
+)
+def test_check_dist_installs_only_the_groups_it_needs(tmp_path, line):
+    text = _build_with(_release_workflow(), CHECK_DIST_SYNC, line)
+    assert any(
+        "check-dist must install only the groups it needs" in e
+        for e in check_workflow_policy.check(_write(tmp_path, "release.yml", text))
+    )
+
+
+def test_check_dist_uv_run_must_not_sync_again(tmp_path):
+    text = _build_with(
+        _release_workflow(),
+        "uv run --no-sync python scripts/package_smoke_check.py",
+        "uv run python scripts/package_smoke_check.py",
+    )
+    assert any(
+        "with --no-sync" in e or "smoke check with --browser" in e
+        for e in check_workflow_policy.check(_write(tmp_path, "release.yml", text))
     )

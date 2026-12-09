@@ -46,20 +46,33 @@ RELEASE_GATES = {
 # command is changed, shortened or commented out no longer counts.
 VERSION_GATE = "uv run python scripts/release_gates.py versions"
 VERSION_SYNC_CHECK = "python3 scripts/release_gates.py versions"
-README_LINK_GATE = "uv run python scripts/release_gates.py readme-links --dist dist/packages"
+README_LINK_GATE = (
+    "uv run --no-sync python scripts/release_gates.py readme-links --dist dist/packages"
+)
 PR_README_LINK_GATE = (
     "uv run --locked python scripts/release_gates.py readme-links --dist dist/packages"
 )
-WORKSPACE_COLLECTION = "uv run python scripts/workspace_collection_smoke.py dist/packages/"
+WORKSPACE_COLLECTION = (
+    "uv run --no-sync python scripts/workspace_collection_smoke.py dist/packages/"
+)
 PUBLICATION_CHECK = "scripts/release_gates.py publication "
 # The build job installs only the build backend, from the `build` group of
 # uv.lock, so that no development package can change what the release
 # publishes. Lint, tests and every check of the built files run in other jobs.
 BUILD_SYNC = "uv sync --locked --only-group build --no-install-project"
 BUILD_COMMAND = "uv build --no-build-isolation --out-dir dist/packages"
-BUILD_DIGESTS = "cd dist/packages && sha256sum -- *.whl *.tar.gz > ../SHA256SUMS"
+BUILD_DIGESTS = (
+    "cd dist/packages && sha256sum -- *.whl *.tar.gz > ../SHA256SUMS\n"
+    'echo "sums_sha256=$(sha256sum ../SHA256SUMS | cut -d \' \' -f 1)" >> "$GITHUB_OUTPUT"'
+)
+# check-dist installs only the groups that its checks need, not the dev group.
+CHECK_DIST_SYNC = (
+    "uv sync --locked --no-dev --no-install-project --group release-check --group browser"
+)
+SUMS_EXPECTED = "${{ needs.build.outputs.sums_sha256 }}"
+SUMS_COMPARE = 'test "$(sha256sum dist/SHA256SUMS | cut -d \' \' -f 1)" = "$EXPECTED_SUMS"'
 VERIFY_DIGESTS = "cd dist/packages && sha256sum -c ../SHA256SUMS"
-SMOKE_CHECK = "uv run python scripts/package_smoke_check.py dist/packages/ --browser"
+SMOKE_CHECK = "uv run --no-sync python scripts/package_smoke_check.py dist/packages/ --browser"
 FORBIDDEN_IN_BUILD = re.compile(r"(?:^|\s)(?:uvx|--dev|--all-extras|--extra(?:=|\s|$))")
 
 
@@ -355,12 +368,46 @@ def _build_job_errors(path: Path, build: dict[str, Any]) -> list[str]:
             or str(options.get("persist-credentials")).lower() != "false"
         ):
             errors.append(_error(path, "build job checkout must set persist-credentials: false"))
+    outputs = build.get("outputs", {})
+    step_id = _steps(build)[checksum].get("id")
+    expected_output = "${{ steps." + str(step_id) + ".outputs.sums_sha256 }}"
+    if (
+        not step_id
+        or not isinstance(outputs, dict)
+        or outputs.get("sums_sha256") != expected_output
+    ):
+        errors.append(
+            _error(path, "build must output sums_sha256 from the step that writes SHA256SUMS")
+        )
     for label, index in (
         ("build distribution step", build_distribution),
         ("digest generation step", checksum),
         ("artifact upload step", upload),
     ):
         _require_default_success(errors, path=path, label=label, item=_steps(build)[index])
+    return errors
+
+
+def _sums_compare_errors(
+    path: Path, name: str, job: dict[str, Any], fetch: int | None, verify: int | None
+) -> list[str]:
+    """The job compares the hash of SHA256SUMS with the build job output, then verifies."""
+    errors = []
+    if "build" not in _needs(job):
+        errors.append(_error(path, f"{name} must need build"))
+    index = _step_index(job, lambda step: _run_is(step, SUMS_COMPARE))
+    if index is None or _steps(job)[index].get("env") != {"EXPECTED_SUMS": SUMS_EXPECTED}:
+        errors.append(
+            _error(path, f"{name} must compare SHA256SUMS with the sums_sha256 output of build")
+        )
+        return errors
+    if fetch is not None and verify is not None and not (fetch < index < verify):
+        errors.append(
+            _error(path, f"{name} must compare SHA256SUMS after the fetch and before sha256sum -c")
+        )
+    _require_default_success(
+        errors, path=path, label=f"{name} SHA256SUMS comparison", item=_steps(job)[index]
+    )
     return errors
 
 
@@ -380,6 +427,15 @@ def _check_dist_errors(path: Path, check_dist: dict[str, Any]) -> list[str]:
     for message, index in checks.items():
         if index is None:
             errors.append(_error(path, message))
+    for step in _steps(check_dist):
+        for line in str(step.get("run", "")).splitlines():
+            command = line.strip()
+            if re.match(r"^uv\s+sync(?:\s|$)", command) and command != CHECK_DIST_SYNC:
+                errors.append(_error(path, "check-dist must install only the groups it needs"))
+            if re.match(r"^uv\s+run(?:\s|$)", command) and "--no-sync" not in command:
+                errors.append(_error(path, f"check-dist must run {command!r} with --no-sync"))
+    if _step_index(check_dist, lambda step: _run_is(step, CHECK_DIST_SYNC)) is None:
+        errors.append(_error(path, "check-dist must install only the groups it needs"))
     if (
         _step_index(check_dist, lambda step: _uses_action(step, "actions/upload-artifact"))
         is not None
@@ -535,6 +591,7 @@ def _release_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
         packages_dir = str(_steps(publish)[pypi].get("with", {}).get("packages-dir", ""))
         if packages_dir.rstrip("/") != "dist/packages":
             errors.append(_error(path, "PyPI packages-dir must exclude the SHA256SUMS manifest"))
+    errors.extend(_sums_compare_errors(path, "publish", publish, publish_fetch, publish_verify))
     for label, index in (
         ("publish artifact fetch step", publish_fetch),
         ("publish digest verification step", publish_verify),
@@ -577,6 +634,9 @@ def _release_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
         files = str(_steps(github_release)[release_action].get("with", {}).get("files", ""))
         if "SHA256SUMS" not in files:
             errors.append(_error(path, "GitHub release files must include SHA256SUMS"))
+    errors.extend(
+        _sums_compare_errors(path, "github-release", github_release, release_fetch, release_verify)
+    )
     for label, index in (
         ("release artifact fetch step", release_fetch),
         ("release digest verification step", release_verify),

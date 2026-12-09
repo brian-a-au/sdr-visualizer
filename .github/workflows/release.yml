@@ -142,6 +142,11 @@ jobs:
   build:
     needs: gates
     runs-on: ubuntu-latest
+    outputs:
+      # The hash of SHA256SUMS. publish and github-release compare it with the
+      # file they download, so a later job cannot swap both the files and the
+      # list of hashes.
+      sums_sha256: ${{ steps.sums.outputs.sums_sha256 }}
     env:
       UV_PYTHON: "3.12"
     permissions:
@@ -168,7 +173,10 @@ jobs:
         run: uv build --no-build-isolation --out-dir dist/packages
 
       - name: Generate SHA256SUMS
-        run: cd dist/packages && sha256sum -- *.whl *.tar.gz > ../SHA256SUMS
+        id: sums
+        run: |
+          cd dist/packages && sha256sum -- *.whl *.tar.gz > ../SHA256SUMS
+          echo "sums_sha256=$(sha256sum ../SHA256SUMS | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 
       - name: Store distributions
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -213,12 +221,15 @@ jobs:
       - name: Set up Python
         run: uv python install 3.12
 
+      # Only the packages these checks need: no development group and no
+      # project install. The steps below use --no-sync so that uv run does
+      # not install the dev group again.
       - name: Sync dependencies
-        run: uv sync --locked --all-extras --dev --group browser
+        run: uv sync --locked --no-dev --no-install-project --group release-check --group browser
 
       - name: Verify Python runtime
         run: |
-          uv run python - <<'PYTHON'
+          uv run --no-sync python - <<'PYTHON'
           import os
           import sys
 
@@ -231,17 +242,17 @@ jobs:
 
       - name: Verify README links in the built packages
         # PyPI shows this text with no repository base URL. No URL is fetched.
-        run: uv run python scripts/release_gates.py readme-links --dist dist/packages
+        run: uv run --no-sync python scripts/release_gates.py readme-links --dist dist/packages
 
       - name: Install browsers
         timeout-minutes: 12
-        run: scripts/install_browsers.sh
+        run: scripts/install_browsers.sh --no-sync
 
       - name: Smoke installed artifacts
-        run: uv run python scripts/package_smoke_check.py dist/packages/ --browser
+        run: uv run --no-sync python scripts/package_smoke_check.py dist/packages/ --browser
 
       - name: Collect Workspace usage from the installed wheel
-        run: uv run python scripts/workspace_collection_smoke.py dist/packages/
+        run: uv run --no-sync python scripts/workspace_collection_smoke.py dist/packages/
 
   publish:
     needs: [browser-perf, gates, build, check-dist]
@@ -260,6 +271,11 @@ jobs:
           name: dist
           path: dist
 
+      - name: Compare SHA256SUMS with the build job
+        env:
+          EXPECTED_SUMS: ${{ needs.build.outputs.sums_sha256 }}
+        run: test "$(sha256sum dist/SHA256SUMS | cut -d ' ' -f 1)" = "$EXPECTED_SUMS"
+
       - name: Verify distribution digests
         run: cd dist/packages && sha256sum -c ../SHA256SUMS
 
@@ -269,7 +285,7 @@ jobs:
           packages-dir: dist/packages/
 
   github-release:
-    needs: publish
+    needs: [build, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -279,6 +295,11 @@ jobs:
         with:
           name: dist
           path: dist
+
+      - name: Compare SHA256SUMS with the build job
+        env:
+          EXPECTED_SUMS: ${{ needs.build.outputs.sums_sha256 }}
+        run: test "$(sha256sum dist/SHA256SUMS | cut -d ' ' -f 1)" = "$EXPECTED_SUMS"
 
       - name: Verify distribution digests
         run: cd dist/packages && sha256sum -c ../SHA256SUMS

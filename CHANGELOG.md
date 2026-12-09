@@ -15,8 +15,11 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   job verifies the digests and then runs the README link check, the installed
   artifact smoke check and the Workspace collection check. `publish` needs
   `browser-perf`, `gates`, `build` and `check-dist`. The built wheel and source
-  package hold the same files as before. `check_workflow_policy.py` enforces
-  these rules.
+  package hold the same files as before. The `build` job gives the hash of
+  `SHA256SUMS` as an output, and `publish` and `github-release` compare the file
+  they download with it before they check the digests. `check-dist` installs
+  only the new `release-check` group and the `browser` group, not the `dev`
+  group. `check_workflow_policy.py` enforces these rules.
 
 ## [1.4.0] - 2026-12-08
 
