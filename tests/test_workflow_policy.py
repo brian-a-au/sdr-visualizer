@@ -1489,7 +1489,7 @@ def test_jobs_that_run_repository_code_only_read_contents(tmp_path, job, extra):
         'test -n "$EXPECTED_SUMS"',
         'diff "$RUNNER_TEMP/actual.txt" "$RUNNER_TEMP/listed.txt"',
         "find dist/packages -mindepth 1 -printf '%P\\n' | LC_ALL=C sort > "
-        '"$RUNNER_TEMP/actual.txt"',
+        + '"$RUNNER_TEMP/actual.txt"',
     ],
 )
 @pytest.mark.parametrize("job", ["publish", "github-release"])
