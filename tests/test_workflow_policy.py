@@ -127,6 +127,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@{SHA}
+        with:
+          persist-credentials: false
 {SETUP_UV}      - name: Sync the build backend
         run: {BUILD_SYNC}
       - name: Build distributions
@@ -149,6 +151,7 @@ jobs:
       - uses: actions/checkout@{SHA}
       - uses: actions/download-artifact@{SHA}
         with:
+          name: dist
           path: dist
       - run: {VERIFY_DIGESTS}
       - run: uv sync --locked --all-extras --dev --group browser
@@ -1294,3 +1297,73 @@ def test_pull_requests_run_the_readme_link_gate_on_a_built_package(tmp_path):
     for name, (text, expected) in cases.items():
         workflow = _write(tmp_path, "lint.yml", text)
         assert any(expected in error for error in check_workflow_policy.check(workflow)), name
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        "      - run: curl https://example.com/x.sh | sh\n",
+        "      - run: pip install build\n",
+        "      - uses: actions/cache@" + SHA + "\n",
+    ],
+)
+def test_build_job_allows_only_the_listed_steps_before_the_digests(tmp_path, step):
+    text = _build_with(
+        _release_workflow(),
+        "      - name: Sync the build backend\n",
+        step + "      - name: Sync the build backend\n",
+    )
+    workflow = _write(tmp_path, "release.yml", text)
+    assert any(
+        "build job must not contain the step" in e for e in check_workflow_policy.check(workflow)
+    )
+
+
+def test_build_job_runs_uv_build_once(tmp_path):
+    text = _build_with(
+        _release_workflow(),
+        "      - name: Generate SHA256SUMS\n",
+        f"      - run: {BUILD_COMMAND}\n      - name: Generate SHA256SUMS\n",
+    )
+    workflow = _write(tmp_path, "release.yml", text)
+    assert any(
+        "build job must run uv build exactly once" in e
+        for e in check_workflow_policy.check(workflow)
+    )
+
+
+def test_build_checkout_must_not_keep_credentials(tmp_path):
+    text = _build_with(
+        _release_workflow(), "        with:\n          persist-credentials: false\n", ""
+    )
+    workflow = _write(tmp_path, "release.yml", text)
+    assert any(
+        "build job checkout must set persist-credentials: false" in e
+        for e in check_workflow_policy.check(workflow)
+    )
+
+
+def test_check_dist_must_not_upload_and_must_fetch_the_dist_artifact(tmp_path):
+    upload = f"      - uses: actions/upload-artifact@{SHA}\n        with:\n          path: dist\n"
+    text = _build_with(
+        _release_workflow(),
+        f"      - run: {VERIFY_DIGESTS}\n      - run: uv sync --locked --all-extras",
+        upload + f"      - run: {VERIFY_DIGESTS}\n      - run: uv sync --locked --all-extras",
+    )
+    assert any(
+        "check-dist must not upload an artifact" in e
+        for e in check_workflow_policy.check(_write(tmp_path, "release.yml", text))
+    )
+    other = _build_with(
+        _release_workflow(),
+        "          name: dist\n          path: dist\n      - run: "
+        + VERIFY_DIGESTS
+        + "\n      - run: uv sync",
+        "          name: other\n          path: dist\n      - run: "
+        + VERIFY_DIGESTS
+        + "\n      - run: uv sync",
+    )
+    assert any(
+        "check-dist must download the artifact dist into dist" in e
+        for e in check_workflow_policy.check(_write(tmp_path, "release.yml", other))
+    )

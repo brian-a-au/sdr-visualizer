@@ -288,6 +288,27 @@ def _setup_uv_errors(path: Path, job_name: str, job: dict[str, Any]) -> list[str
     return errors
 
 
+def _build_step_allowlist_errors(path: Path, build: dict[str, Any], checksum: int) -> list[str]:
+    """Before the digests, the build job may run only these steps."""
+    errors = []
+    builds = 0
+    for step in _steps(build)[:checksum]:
+        run = str(step.get("run", "")).strip()
+        if _uses_action(step, "actions/checkout") or _uses_action(step, "astral-sh/setup-uv"):
+            continue
+        if re.fullmatch(r"uv python install [0-9.]+", run) or run == BUILD_SYNC:
+            continue
+        if run == BUILD_COMMAND:
+            builds += 1
+            continue
+        errors.append(
+            _error(path, f"build job must not contain the step {step.get('name', run)!r}")
+        )
+    if builds != 1:
+        errors.append(_error(path, "build job must run uv build exactly once"))
+    return errors
+
+
 def _build_job_errors(path: Path, build: dict[str, Any]) -> list[str]:
     errors = []
     if _step_index(build, lambda step: _uses_action(step, "astral-sh/setup-uv")) is None:
@@ -325,6 +346,15 @@ def _build_job_errors(path: Path, build: dict[str, Any]) -> list[str]:
         errors.append(
             _error(path, "build must run only the digest and upload steps after uv build")
         )
+    errors.extend(_build_step_allowlist_errors(path, build, checksum))
+    checkout = _step_index(build, lambda step: _uses_action(step, "actions/checkout"))
+    if checkout is not None:
+        options = _steps(build)[checkout].get("with", {})
+        if (
+            not isinstance(options, dict)
+            or str(options.get("persist-credentials")).lower() != "false"
+        ):
+            errors.append(_error(path, "build job checkout must set persist-credentials: false"))
     for label, index in (
         ("build distribution step", build_distribution),
         ("digest generation step", checksum),
@@ -350,6 +380,18 @@ def _check_dist_errors(path: Path, check_dist: dict[str, Any]) -> list[str]:
     for message, index in checks.items():
         if index is None:
             errors.append(_error(path, message))
+    if (
+        _step_index(check_dist, lambda step: _uses_action(step, "actions/upload-artifact"))
+        is not None
+    ):
+        errors.append(_error(path, "check-dist must not upload an artifact"))
+    if fetch is not None:
+        options = _steps(check_dist)[fetch].get("with", {})
+        if not isinstance(options, dict) or (options.get("name"), options.get("path")) != (
+            "dist",
+            "dist",
+        ):
+            errors.append(_error(path, "check-dist must download the artifact dist into dist"))
     if fetch is None or verify is None or fetch > verify:
         errors.append(_error(path, "check-dist must fetch the distributions, then verify digests"))
     elif any(index is not None and index < verify for index in checks.values()):
