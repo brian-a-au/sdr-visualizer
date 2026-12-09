@@ -120,6 +120,9 @@ fail_under = 99.00
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+# This file is a copy of the shared script in bau-claude-skills. Do not reformat it.
+# sync_dependabot.py --check guards it.
+extend-exclude = ["scripts/dependabot_review.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
