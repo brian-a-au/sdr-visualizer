@@ -80,7 +80,12 @@ CHECK_DIST_SYNC = (
 )
 SUMS_COMPARE = """      - env:
           EXPECTED_SUMS: ${{ needs.build.outputs.sums_sha256 }}
-        run: test "$(sha256sum dist/SHA256SUMS | cut -d ' ' -f 1)" = "$EXPECTED_SUMS"
+        run: |
+          test -n "$EXPECTED_SUMS"
+          test "$(sha256sum dist/SHA256SUMS | cut -d ' ' -f 1)" = "$EXPECTED_SUMS"
+          ls -1 dist/packages | LC_ALL=C sort > "$RUNNER_TEMP/actual.txt"
+          awk '{print $2}' dist/SHA256SUMS | LC_ALL=C sort > "$RUNNER_TEMP/listed.txt"
+          diff "$RUNNER_TEMP/actual.txt" "$RUNNER_TEMP/listed.txt"
 """
 SETUP_UV = f"""      - uses: astral-sh/setup-uv@{SHA}
         with:
@@ -1463,3 +1468,34 @@ def test_check_dist_uv_run_must_not_sync_again(tmp_path):
         "with --no-sync" in e or "smoke check with --browser" in e
         for e in check_workflow_policy.check(_write(tmp_path, "release.yml", text))
     )
+
+
+@pytest.mark.parametrize("job", ["gates", "check-dist", "build", "browser-perf"])
+@pytest.mark.parametrize("extra", ["      id-token: write\n", "      actions: write\n"])
+def test_jobs_that_run_repository_code_only_read_contents(tmp_path, job, extra):
+    text = _release_workflow()
+    head, rest = text.split(f"  {job}:\n", 1)
+    rest = rest.replace("      contents: read\n", "      contents: read\n" + extra, 1)
+    workflow = _write(tmp_path, "release.yml", head + f"  {job}:\n" + rest)
+    assert any(
+        f"job {job!r} must have only 'contents: read' permission" in e
+        for e in check_workflow_policy.check(workflow)
+    )
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'test -n "$EXPECTED_SUMS"',
+        'diff "$RUNNER_TEMP/actual.txt" "$RUNNER_TEMP/listed.txt"',
+        'ls -1 dist/packages | LC_ALL=C sort > "$RUNNER_TEMP/actual.txt"',
+    ],
+)
+@pytest.mark.parametrize("job", ["publish", "github-release"])
+def test_sums_comparison_rejects_an_empty_output_and_unlisted_files(tmp_path, job, line):
+    text = _release_workflow()
+    head, rest = text.split(f"  {job}:\n", 1)
+    assert line + "\n" in rest
+    rest = rest.replace("          " + line + "\n", "", 1)
+    workflow = _write(tmp_path, "release.yml", head + f"  {job}:\n" + rest)
+    assert any(f"{job} must compare SHA256SUMS" in e for e in check_workflow_policy.check(workflow))

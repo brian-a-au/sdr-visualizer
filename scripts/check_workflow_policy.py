@@ -70,7 +70,15 @@ CHECK_DIST_SYNC = (
     "uv sync --locked --no-dev --no-install-project --group release-check --group browser"
 )
 SUMS_EXPECTED = "${{ needs.build.outputs.sums_sha256 }}"
-SUMS_COMPARE = 'test "$(sha256sum dist/SHA256SUMS | cut -d \' \' -f 1)" = "$EXPECTED_SUMS"'
+SUMS_COMPARE = "\n".join(
+    [
+        'test -n "$EXPECTED_SUMS"',
+        'test "$(sha256sum dist/SHA256SUMS | cut -d \' \' -f 1)" = "$EXPECTED_SUMS"',
+        'ls -1 dist/packages | LC_ALL=C sort > "$RUNNER_TEMP/actual.txt"',
+        "awk '{print $2}' dist/SHA256SUMS | LC_ALL=C sort > \"$RUNNER_TEMP/listed.txt\"",
+        'diff "$RUNNER_TEMP/actual.txt" "$RUNNER_TEMP/listed.txt"',
+    ]
+)
 VERIFY_DIGESTS = "cd dist/packages && sha256sum -c ../SHA256SUMS"
 SMOKE_CHECK = "uv run --no-sync python scripts/package_smoke_check.py dist/packages/ --browser"
 FORBIDDEN_IN_BUILD = re.compile(r"(?:^|\s)(?:uvx|--dev|--all-extras|--extra(?:=|\s|$))")
@@ -538,6 +546,14 @@ def _release_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
             )
         )
 
+    # Only the two jobs that upload files may write. Every other job runs code
+    # from the repository or its development packages, so it only reads.
+    for job_name, job in jobs.items():
+        if job_name not in {"publish", "github-release"} and isinstance(job, dict):
+            if job.get("permissions") != {"contents": "read"}:
+                errors.append(
+                    _error(path, f"job {job_name!r} must have only 'contents: read' permission")
+                )
     errors.extend(_build_job_errors(path, build))
     errors.extend(_check_dist_errors(path, check_dist))
     errors.extend(_release_gate_errors(path, gates))
