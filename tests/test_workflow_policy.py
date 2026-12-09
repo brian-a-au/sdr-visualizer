@@ -871,7 +871,7 @@ def test_dependabot_apply_requires_only_contents_and_reviews_write(tmp_path):
         "dependabot-auto-merge.yml",
         _basic_workflow(SHA, "contents: write\n      pull-requests: write")
         + "      - run: |\n          args=(\n            --apply\n          )\n"
-        + '          python scripts/dependabot_review.py "${args[@]}"\n',
+        + '          uv run python scripts/dependabot_review.py "${args[@]}"\n',
     )
     permission_errors = [e for e in check_workflow_policy.check(workflow) if "permission" in e]
     assert permission_errors == []
