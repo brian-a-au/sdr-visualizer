@@ -17,6 +17,7 @@ import yaml
 
 SHA_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 DOCKER_DIGEST_RE = re.compile(r"^docker://.+@sha256:[0-9a-fA-F]{64}$")
+AUTO_MERGE_NAMES = {"dependabot-auto-merge.yml", "dependabot-auto-merge.yaml"}
 WRITE_CAPABILITIES = {
     "contents": "repository contents",
     "pages": "GitHub Pages",
@@ -119,7 +120,27 @@ def _job_run(job: dict[str, Any]) -> str:
     return "\n".join(str(step.get("run", "")) for step in _steps(job))
 
 
-def _required_write_permissions(job: dict[str, Any]) -> set[str]:
+def _review_applies(run: str) -> bool:
+    """True when the review script runs with an uncommented --apply inside its args=( block."""
+    lines = [line.strip() for line in run.splitlines()]
+    in_args = False
+    applies = False
+    for line in lines:
+        if line.startswith("args=("):
+            in_args = True
+        elif in_args and line == ")":
+            in_args = False
+        elif in_args and line == "--apply":
+            applies = True
+    return applies and any(
+        line.startswith("uv run")
+        and "scripts/dependabot_review.py" in line
+        and '"${args[@]}"' in line
+        for line in lines
+    )
+
+
+def _required_write_permissions(path: Path, job_name: str, job: dict[str, Any]) -> set[str]:
     actions = [(_remote_action(uses) or ("", ""))[0] for uses in _job_actions(job)]
     run = _job_run(job)
     required = set()
@@ -133,11 +154,7 @@ def _required_write_permissions(job: dict[str, Any]) -> set[str]:
         required.add("id-token")
     if any(action == "github/codeql-action/analyze" for action in actions):
         required.add("security-events")
-    if any(
-        line.strip()
-        == 'uv run --no-project --python 3.14 python scripts/dependabot_review.py --repo "$REPO" --apply "${args[@]}"'
-        for line in run.splitlines()
-    ):
+    if path.name in AUTO_MERGE_NAMES and job_name == "review-and-merge" and _review_applies(run):
         required.update({"contents", "pull-requests"})
     return required
 
@@ -166,7 +183,7 @@ def _permission_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
             errors.append(_error(path, f"job {job_name!r} must declare mapping permissions"))
             continue
         actual_writes = {key for key, value in permissions.items() if value == "write"}
-        required_writes = _required_write_permissions(job)
+        required_writes = _required_write_permissions(path, job_name, job)
         for permission in sorted(actual_writes - required_writes):
             label = WRITE_CAPABILITIES.get(permission, permission)
             errors.append(
@@ -712,6 +729,189 @@ def _version_sync_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     return errors
 
 
+def _on_section(workflow: dict[str, Any]) -> dict[str, Any]:
+    # YAML 1.1 reads the key "on" as the boolean True.
+    section = workflow.get("on", workflow.get(True))
+    return section if isinstance(section, dict) else {}
+
+
+def _trusted_review_errors(path: Path, job: dict[str, Any], ref: str) -> list[str]:
+    """The review runs code from a trusted ref, with no cache and no project install."""
+    errors: list[str] = []
+    steps = _steps(job)
+    checkouts = [s for s in steps if "actions/checkout@" in str(s.get("uses", ""))]
+    setups = [s for s in steps if "astral-sh/setup-uv@" in str(s.get("uses", ""))]
+    if len(checkouts) != 1 or len(setups) != 1:
+        errors.append(_error(path, "the review job must have one checkout and one setup-uv step"))
+    for checkout in checkouts:
+        with_ = checkout.get("with")
+        with_ = with_ if isinstance(with_, dict) else {}
+        if with_.get("ref") != ref or with_.get("persist-credentials") is not False:
+            errors.append(
+                _error(path, f"checkout must use ref {ref!r} and persist-credentials: false")
+            )
+    for setup in setups:
+        setup_with = setup.get("with")
+        setup_with = setup_with if isinstance(setup_with, dict) else {}
+        if setup_with.get("enable-cache") is not False or not setup_with.get("version"):
+            errors.append(_error(path, "setup-uv must pin a version and set enable-cache: false"))
+    if "uv run --no-project" not in _job_run(job):
+        errors.append(_error(path, "the review must run with uv run --no-project"))
+    return errors
+
+
+def _policy_workflow_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
+    if path.name not in {"dependabot-policy.yml", "dependabot-policy.yaml"}:
+        return []
+    jobs = workflow.get("jobs", {})
+    job = jobs.get("dependabot-policy") if isinstance(jobs, dict) else None
+    if not isinstance(job, dict):
+        return [_error(path, "dependabot-policy must define the job 'dependabot-policy'")]
+    return _trusted_review_errors(path, job, "${{ github.event.pull_request.base.sha }}")
+
+
+def _auto_merge_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
+    """Rules of the auto-merge workflow in version 1 of the Dependabot standard."""
+    if path.name not in AUTO_MERGE_NAMES:
+        return []
+    errors: list[str] = []
+    triggers = _on_section(workflow)
+    if "pull_request" in triggers or "pull_request_target" in triggers:
+        errors.append(_error(path, "auto-merge must start on workflow_run, not on a pull request"))
+    run_trigger = triggers.get("workflow_run")
+    if not isinstance(run_trigger, dict) or run_trigger.get("branches") != ["dependabot/uv/**"]:
+        errors.append(
+            _error(path, "auto-merge must filter workflow_run on branches 'dependabot/uv/**'")
+        )
+    if "concurrency" in workflow:
+        errors.append(_error(path, "auto-merge must set concurrency on the job, not the workflow"))
+    jobs = workflow.get("jobs", {})
+    job = jobs.get("review-and-merge") if isinstance(jobs, dict) else None
+    if not isinstance(job, dict):
+        return [*errors, _error(path, "auto-merge must define the job 'review-and-merge'")]
+    if len(jobs) != 1:
+        errors.append(_error(path, "auto-merge must define only the job 'review-and-merge'"))
+    concurrency = job.get("concurrency")
+    if not isinstance(concurrency, dict) or concurrency.get("cancel-in-progress") is not False:
+        errors.append(
+            _error(
+                path, "job 'review-and-merge' must set concurrency with cancel-in-progress: false"
+            )
+        )
+    if "startsWith(github.event.workflow_run.head_branch, 'dependabot/uv/')" not in str(
+        job.get("if", "")
+    ):
+        errors.append(_error(path, "job 'review-and-merge' must check the dependabot/uv/ branch"))
+    run = _job_run(job)
+    if re.search(r"--approve|gh\s+pr\s+review|--auto\b", run):
+        errors.append(_error(path, "auto-merge must not approve a pull request or use --auto"))
+    if job.get("permissions") != {
+        "contents": "write",
+        "pull-requests": "write",
+        "checks": "read",
+        "actions": "read",
+    }:
+        errors.append(
+            _error(path, "job 'review-and-merge' must have exactly the four standard permissions")
+        )
+    if isinstance(run_trigger, dict) and run_trigger.get("types") != ["completed"]:
+        errors.append(_error(path, "workflow_run must start only on types: [completed]"))
+    condition = str(job.get("if", ""))
+    for needle in (
+        "github.event.workflow_run.conclusion == 'success'",
+        "github.event.workflow_run.head_repository.full_name == github.repository",
+    ):
+        if needle not in condition:
+            errors.append(_error(path, f"job 'review-and-merge' if must check {needle}"))
+    if "--admin" in run:
+        errors.append(_error(path, "auto-merge must not use administrator rights"))
+    errors.extend(_trusted_review_errors(path, job, "main"))
+    if not _review_applies(run):
+        errors.append(_error(path, "auto-merge must run the review script with --apply"))
+    return errors
+
+
+def _dependabot_config_errors(repo: Path) -> list[str]:
+    """Rules of .github/dependabot.yml in version 1 of the Dependabot standard."""
+    path = repo / ".github" / "dependabot.yml"
+    if not path.exists():
+        return [_error(path, "repository must have .github/dependabot.yml")]
+    try:
+        config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        return [_error(path, f"could not parse dependabot config: {exc}")]
+    updates = config.get("updates") if isinstance(config, dict) else None
+    if not isinstance(updates, list):
+        return [_error(path, "dependabot config must define updates")]
+    by_name = {item.get("package-ecosystem"): item for item in updates if isinstance(item, dict)}
+    errors: list[str] = []
+    for name, day, days, prefix in (
+        ("uv", "monday", 4, "build"),
+        ("github-actions", "wednesday", 7, "ci"),
+    ):
+        item = by_name.get(name)
+        if item is None:
+            errors.append(_error(path, f"dependabot config must update {name}"))
+            continue
+        schedule = item.get("schedule") or {}
+        if schedule.get("interval") != "weekly" or schedule.get("day") != day:
+            errors.append(_error(path, f"{name} must run weekly on {day}"))
+        if item.get("cooldown") != {"default-days": days}:
+            errors.append(_error(path, f"{name} must have cooldown with only default-days: {days}"))
+        if (item.get("commit-message") or {}).get("prefix") != prefix:
+            errors.append(_error(path, f"{name} must use the commit prefix {prefix!r}"))
+    minor_patch = ["minor", "patch"]
+    uv_groups = (by_name.get("uv") or {}).get("groups")
+    if not isinstance(uv_groups, dict) or list(uv_groups) != [
+        "dev-minor-and-patch",
+        "runtime-minor-and-patch",
+    ]:
+        errors.append(
+            _error(
+                path, "uv must have the groups dev-minor-and-patch, then runtime-minor-and-patch"
+            )
+        )
+    else:
+        dev = uv_groups["dev-minor-and-patch"]
+        runtime = uv_groups["runtime-minor-and-patch"]
+        patterns = dev.get("patterns") if isinstance(dev, dict) else None
+        if (
+            not isinstance(patterns, list)
+            or not patterns
+            or any(
+                not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", str(pattern))
+                for pattern in patterns
+            )
+        ):
+            errors.append(_error(path, "dev-minor-and-patch must name exact trusted tools"))
+        if not isinstance(dev, dict) or set(dev) != {"patterns", "update-types"}:
+            errors.append(
+                _error(path, "dev-minor-and-patch must have only patterns and update-types")
+            )
+        if not isinstance(dev, dict) or dev.get("update-types") != minor_patch:
+            errors.append(_error(path, "dev-minor-and-patch must cover minor and patch only"))
+        if runtime != {"patterns": ["*"], "update-types": minor_patch}:
+            errors.append(_error(path, "runtime-minor-and-patch must match * for minor and patch"))
+    actions_groups = (by_name.get("github-actions") or {}).get("groups")
+    if actions_groups != {
+        "actions-minor-and-patch": {"patterns": ["*"], "update-types": minor_patch}
+    }:
+        errors.append(_error(path, "github-actions must have only actions-minor-and-patch"))
+    ignored = {
+        entry.get("dependency-name")
+        for entry in (by_name.get("uv") or {}).get("ignore") or []
+        if isinstance(entry, dict)
+    }
+    ignore_entries = (by_name.get("uv") or {}).get("ignore") or []
+    if any(
+        set(entry) != {"dependency-name"} for entry in ignore_entries if isinstance(entry, dict)
+    ):
+        errors.append(_error(path, "uv ignores must name a package with no version limit"))
+    if ignored != {"aanalytics2", "cjapy"}:
+        errors.append(_error(path, "uv must ignore exactly aanalytics2 and cjapy"))
+    return errors
+
+
 def _lint_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     """The lint job builds the package and runs the release README link gate on it."""
     if path.name not in {"lint.yml", "lint.yaml"}:
@@ -880,6 +1080,8 @@ def check(path: Path) -> list[str]:
         *_lock_errors(path, workflow),
         *_release_errors(path, workflow),
         *_version_sync_errors(path, workflow),
+        *_auto_merge_errors(path, workflow),
+        *_policy_workflow_errors(path, workflow),
         *_lint_errors(path, workflow),
         *_examples_errors(path, workflow),
         *_pages_errors(path, workflow),
@@ -902,6 +1104,10 @@ def check_repository(repo: Path) -> list[str]:
             )
         )
     errors.extend(_codeql_config_errors(repo))
+    errors.extend(_dependabot_config_errors(repo))
+    for required in ("dependabot-policy.yml", "dependabot-auto-merge.yml"):
+        if not (workflow_dir / required).exists():
+            errors.append(_error(workflow_dir / required, f"repository must have {required}"))
     return errors
 
 
