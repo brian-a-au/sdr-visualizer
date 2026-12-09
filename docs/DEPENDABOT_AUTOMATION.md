@@ -1,128 +1,119 @@
 # Dependabot review and auto-merge
 
-The repository automatically reviews and merges these development-tool updates
-when the release is at least 3 days old and all required CI checks pass on an
-up-to-date branch:
+This repository follows version 1 of the Dependabot standard. A deterministic
+script reviews each Dependabot pull request. It does not claim to review the
+source code of a release or to give an AI review.
 
-| Package | Automatic updates |
-|---|---|
-| `ruff`, `pytest`, `pytest-cov`, `pytest-xdist` | Patch (same major and minor version) |
-| `hypothesis` | Minor and patch (same major version) |
+## What merges with no person
 
-Other dependency updates remain available for manual review and merge.
-This is a deterministic policy review; it does not claim to review arbitrary
-upstream source code or to provide an AI review.
+Only minor and patch updates of these trusted tools, when the review script
+allows it and every required check passed on an up-to-date branch:
 
-## Review policy
+`ruff`, `pytest`, `pytest-cov`, `pytest-xdist`, `hypothesis`
 
-`scripts/dependabot_review.py` checks the PR author is the Dependabot bot, both
-branches belong to this repository, the target is `main`, and the source is a
-`dependabot/uv/` branch. Only an existing `uv.lock` may change.
+Every other update waits for the owner: runtime dependencies, the groups
+`release-check` and `browser`, the Workspace SDKs, GitHub Actions and every
+major update. Dependabot never proposes `aanalytics2` or `cjapy`, because the
+config ignores them. They are exact pins that need new tests first, so the
+owner updates them by hand.
 
-The reviewer parses the base and head lockfiles and requires:
+## The Dependabot config
 
-- Only allowlisted, direct development dependencies change. A dependency
-  reachable from the runtime or any optional extra is excluded.
-- Versions move forward within each package's allowed level in the table above.
-  Prereleases, postreleases, downgrades, and nonstandard versions are excluded.
-- Dependency metadata, all other packages, and lockfile settings are unchanged.
-  Transitive updates and new packages require manual review. Unchanged alternative
-  platform/Python resolutions are retained exactly; runtime exclusion traverses
-  every alternative. Changes to a multiply resolved package require manual review.
-- Artifacts use the expected PyPI URLs and filenames with SHA-256 hashes. Every
-  URL, hash, and size must match PyPI's release metadata; yanked files are rejected.
-- Every changed artifact was uploaded to PyPI at least 3 days ago. A newer
-  release gets a **manual merge required** decision, because it could still be
-  yanked or found compromised. Dependabot's `cooldown` of 3 days for `uv`
-  updates normally keeps such PRs from opening at all. A missing or malformed
-  upload time fails the check.
+`.github/dependabot.yml` has two ecosystems.
 
-Malformed lockfiles and API failures fail the check. A well-formed PR outside
-the policy passes the check with a **manual merge required** decision and receives
-no automatic approval or merge request. SDK updates and GitHub Actions updates
-are outside the allowlist.
+| Ecosystem | Day | Wait after a release | Groups | Commit prefix |
+|---|---|---|---|---|
+| `uv` | Monday | 4 days | `dev-minor-and-patch` (the trusted tools), then `runtime-minor-and-patch` | `build` |
+| `github-actions` | Wednesday | 7 days | `actions-minor-and-patch` | `ci` |
 
-## Workflow and trust boundary
+A major update is in no group, so it gets its own pull request. Security
+updates have no group, so each package gets its own pull request. The config
+uses only `default-days` for the wait, and the wait does not apply to security
+updates. `scripts/check_workflow_policy.py` checks these values.
 
-`dependabot-policy.yml` runs on every PR with a read-only token and checks out
-the **base commit's** review script. It reads PR lockfiles as data through the
-GitHub API; it never installs PR dependencies or executes PR code.
+## The review script
 
-After a successful required CI workflow run, `dependabot-auto-merge.yml` runs the **main-branch**
-script with narrowly scoped write permissions. It resolves the current PR from
-the triggering head SHA and repeats the review, including registry verification.
-Stale events are ignored. Before approving, it verifies required branch gates, confirms every required
-check succeeded, rechecks both base and head SHAs, and verifies the reviewed
-head contains current main through the comparison API. The review is attached
-to the reviewed commit; `gh pr merge --squash --match-head-commit` uses no
-administrator bypass. GitHub enforces the required tests and up-to-date-branch
-rule. A pending or failed check causes no write; the next successful workflow
-completion retries the review. The bot does not leave a persistent auto-merge
-request that could apply to a subsequently changed PR.
+`scripts/dependabot_review.py` is a copy of the shared script of the standard.
+`scripts/dependabot_review.SOURCE.json` records the commit it came from and its
+SHA-256. Do not edit the copy. A test compares it with that hash. Both workflows
+pass the repository values as arguments: the package name, each trusted tool and
+each required check.
 
-The privileged workflow does not consume PR artifacts or caches. Both workflows
-use only the Python standard library and pinned actions. No additional secret,
-Adobe credential, or external review service is needed.
+The script reads the lockfiles of `main` and of the pull request as data. It
+installs nothing from the pull request and runs no code from it. It allows a
+merge with no person only when all of these hold:
 
-## Repository settings
+- Dependabot opened the pull request from a `dependabot/uv/` branch of this
+  repository, against `main`.
+- Dependabot made every commit. Each commit has the Dependabot author (checked
+  by account ID), GitHub as the committer, a verified signature and one parent.
+- Only `uv.lock` changes, and its format revision does not.
+- Every changed package is a trusted tool and a direct dependency of the `dev`
+  group. A package that a runtime dependency or an extra reaches is excluded.
+- Every version moves forward within the same major version. Prereleases,
+  postreleases and downgrades are excluded. No other package changes.
+- Each file has the expected PyPI URL, name and SHA-256 hash, matches the
+  release data on PyPI and is not yanked.
+- Every new file has been on PyPI for at least 3 days.
 
-The deployment enables **Allow auto-merge** and adds `dependabot-policy` to the
-existing required checks, with the GitHub Actions app as the check source:
+When a rule about the kind of update does not hold, the check passes with the
+result "manual merge required". The check fails when a file does not match PyPI
+or is yanked, or when a lockfile or an API cannot be read. The script does not
+approve the pull request.
 
-`lint`, `test (3.11)`, `test (3.12)`, `test (3.13)`, `test (3.14)`, `browser-perf`, `check`, `verify`, `analyze (python, none)`, `analyze (javascript-typescript, none)`, `dependency-review`, `actionlint`, `lockfile`, `dependabot-policy`.
+## The workflows
 
-Branch protection continues to require up-to-date branches and enforce the
-requirements for administrators. Existing review requirements are preserved;
-this setup does not introduce a second-maintainer requirement for human PRs.
-The dependency-review check rejects newly introduced vulnerabilities of moderate
-severity or higher. The test gates cover Python 3.11/3.12/3.13/3.14 tests with 99% combined line/branch coverage, Chromium and WebKit functional tests, browser performance, example drift, version identity, and Python/JavaScript CodeQL. Required CI sync and run commands use `--locked`.
+`dependabot-policy.yml` runs on every pull request to `main` with a read-only
+token. It runs the review script from the base commit, never from the branch.
+The pull request that first adds the script passes only when a person opened it.
 
-Install the workflow through a normal PR before requiring its new check. Its
-first installation PR is explicitly treated as a manual bootstrap because the
-trusted base does not contain the review script yet.
-
-## Existing PRs and maintenance
-
-To evaluate an existing PR without changes:
-
-```bash
-uv run --no-project --python 3.14 python scripts/dependabot_review.py \
-  --repo brian-a-au/sdr-visualizer --pr 74
-```
-
-After installation, dispatch the workflow to review an existing PR under the
-same policy and merge if eligible and all required checks have passed:
+`dependabot-auto-merge.yml` starts on `workflow_run` when a required workflow
+completes, only for branches that start with `dependabot/uv/`. It runs the
+script of `main` with `--apply`, with `concurrency` on the job. The script
+merges with `gh pr merge --squash --match-head-commit`, only when every required
+check passed on the current head and the branch is not behind `main`. It uses no
+`--auto` and no administrator rights. The owner can run it again for an older
+pull request:
 
 ```bash
 gh workflow run dependabot-auto-merge.yml --ref main -f pr=74
 ```
 
-An old PR must also receive the new required `dependabot-policy` check before
-it can merge. Updating its branch through GitHub or a Dependabot rebase triggers
-fresh PR checks. If another PR merges first, GitHub requires the remaining PR
-to update and retest; automation never bypasses that requirement.
+## Keeping pull requests up to date
 
-The built-in `GITHUB_TOKEN` does not trigger ordinary push workflows when it
-merges a PR. Validation therefore happens before merging; main-branch badge
-refresh workflows may need a manual dispatch. Use a separately configured GitHub
-App if triggering those downstream workflows becomes necessary.
+`main` requires an up-to-date branch. When an update is behind, comment
+`@dependabot rebase` on it. Do not use "Update branch" or `gh pr update-branch`.
+Such a push adds a commit that Dependabot did not make, and the update then
+needs the owner.
 
-To pause automatic merging, disable `dependabot-auto-merge.yml`. Keep the policy and existing required CI checks.
-Change the allowlist only through a reviewed repository PR.
+## Repository settings
 
-## Consistency across the SDR repositories
+- Dependabot alerts and security updates are on.
+- The setting that lets GitHub Actions approve pull requests is off.
+- Required checks of `main`: `lint`, `test (3.11)`, `test (3.12)`, `test (3.13)`,
+  `test (3.14)`, `browser-perf`, `check`, `verify`, `analyze (python, none)`,
+  `analyze (javascript-typescript, none)`, `dependency-review`, `actionlint`,
+  `lockfile`, `dependabot-policy`. Branches must be up to date, and the rules
+  apply to administrators.
 
-This policy matches `aa_auto_sdr` and `cja_auto_sdr`: the same patch-only
-allowlist, trusted-base reviewer, PyPI artifact verification, required-check
-verification, and commit-bound protected squash merge. Runtime and optional-extra
-dependencies (including downstream optional dependencies), transitive changes,
-GitHub Actions, manifest changes, and updates outside the allowlist require
-manual review. Repository names, root package names, and CI contexts differ.
+The built-in `GITHUB_TOKEN` starts no workflow when it merges a pull request, so
+checks run before the merge, never after.
 
-Python updates are individual PRs so manual-review packages cannot hold an
-otherwise eligible patch in a mixed group. GitHub Actions updates remain grouped.
-No package version bump, tag, or publication is triggered by this automation.
+To pause automatic merging, disable `dependabot-auto-merge.yml`. Change the list
+of trusted tools only through a reviewed pull request, and keep the config and
+both workflows the same.
 
-Automatic Copilot review is supplementary, requested on new PRs and each new
-push through a repository ruleset, subject to availability and quota. It does not
-replace policy review or CI, and no Copilot approval-counting feature is required.
+## Security updates
+
+The owner merges a security update, or closes it with a reason, within these
+times after Dependabot opens it.
+
+| Highest severity | Runtime dependency | Development dependency |
+|---|---|---|
+| Critical | 2 days | 2 days |
+| High | 2 days | 7 days |
+| Moderate | 7 days | 30 days |
+| Low | 30 days | 30 days |
+
+A merge changes only `uv.lock`, so for a runtime dependency the owner also
+raises the lowest allowed version in `pyproject.toml` and makes a release.

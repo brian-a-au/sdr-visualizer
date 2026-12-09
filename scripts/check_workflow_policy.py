@@ -133,10 +133,8 @@ def _required_write_permissions(job: dict[str, Any]) -> set[str]:
         required.add("id-token")
     if any(action == "github/codeql-action/analyze" for action in actions):
         required.add("security-events")
-    if any(
-        line.strip()
-        == 'uv run --no-project --python 3.14 python scripts/dependabot_review.py --repo "$REPO" --apply "${args[@]}"'
-        for line in run.splitlines()
+    if "scripts/dependabot_review.py" in run and any(
+        line.strip() == "--apply" for line in run.splitlines()
     ):
         required.update({"contents", "pull-requests"})
     return required
@@ -712,6 +710,121 @@ def _version_sync_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     return errors
 
 
+def _on_section(workflow: dict[str, Any]) -> dict[str, Any]:
+    # YAML 1.1 reads the key "on" as the boolean True.
+    section = workflow.get("on", workflow.get(True))
+    return section if isinstance(section, dict) else {}
+
+
+def _auto_merge_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
+    """Rules of the auto-merge workflow in version 1 of the Dependabot standard."""
+    if path.name not in {"dependabot-auto-merge.yml", "dependabot-auto-merge.yaml"}:
+        return []
+    errors: list[str] = []
+    triggers = _on_section(workflow)
+    if "pull_request" in triggers or "pull_request_target" in triggers:
+        errors.append(_error(path, "auto-merge must start on workflow_run, not on a pull request"))
+    run_trigger = triggers.get("workflow_run")
+    if not isinstance(run_trigger, dict) or run_trigger.get("branches") != ["dependabot/uv/**"]:
+        errors.append(
+            _error(path, "auto-merge must filter workflow_run on branches 'dependabot/uv/**'")
+        )
+    if "concurrency" in workflow:
+        errors.append(_error(path, "auto-merge must set concurrency on the job, not the workflow"))
+    jobs = workflow.get("jobs", {})
+    job = jobs.get("review-and-merge") if isinstance(jobs, dict) else None
+    if not isinstance(job, dict):
+        return [*errors, _error(path, "auto-merge must define the job 'review-and-merge'")]
+    concurrency = job.get("concurrency")
+    if not isinstance(concurrency, dict) or concurrency.get("cancel-in-progress") is not False:
+        errors.append(
+            _error(
+                path, "job 'review-and-merge' must set concurrency with cancel-in-progress: false"
+            )
+        )
+    if "startsWith(github.event.workflow_run.head_branch, 'dependabot/uv/')" not in str(
+        job.get("if", "")
+    ):
+        errors.append(_error(path, "job 'review-and-merge' must check the dependabot/uv/ branch"))
+    run = _job_run(job)
+    if re.search(r"--approve|gh\s+pr\s+review|--auto\b", run):
+        errors.append(_error(path, "auto-merge must not approve a pull request or use --auto"))
+    if "scripts/dependabot_review.py" not in run or not any(
+        line.strip() == "--apply" for line in run.splitlines()
+    ):
+        errors.append(_error(path, "auto-merge must run the review script with --apply"))
+    return errors
+
+
+def _dependabot_config_errors(repo: Path) -> list[str]:
+    """Rules of .github/dependabot.yml in version 1 of the Dependabot standard."""
+    path = repo / ".github" / "dependabot.yml"
+    if not path.exists():
+        return []
+    try:
+        config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        return [_error(path, f"could not parse dependabot config: {exc}")]
+    updates = config.get("updates") if isinstance(config, dict) else None
+    if not isinstance(updates, list):
+        return [_error(path, "dependabot config must define updates")]
+    by_name = {item.get("package-ecosystem"): item for item in updates if isinstance(item, dict)}
+    errors: list[str] = []
+    for name, day, days, prefix in (
+        ("uv", "monday", 4, "build"),
+        ("github-actions", "wednesday", 7, "ci"),
+    ):
+        item = by_name.get(name)
+        if item is None:
+            errors.append(_error(path, f"dependabot config must update {name}"))
+            continue
+        schedule = item.get("schedule") or {}
+        if schedule.get("interval") != "weekly" or schedule.get("day") != day:
+            errors.append(_error(path, f"{name} must run weekly on {day}"))
+        if item.get("cooldown") != {"default-days": days}:
+            errors.append(_error(path, f"{name} must have cooldown with only default-days: {days}"))
+        if (item.get("commit-message") or {}).get("prefix") != prefix:
+            errors.append(_error(path, f"{name} must use the commit prefix {prefix!r}"))
+    minor_patch = ["minor", "patch"]
+    uv_groups = (by_name.get("uv") or {}).get("groups")
+    if not isinstance(uv_groups, dict) or list(uv_groups) != [
+        "dev-minor-and-patch",
+        "runtime-minor-and-patch",
+    ]:
+        errors.append(
+            _error(
+                path, "uv must have the groups dev-minor-and-patch, then runtime-minor-and-patch"
+            )
+        )
+    else:
+        dev = uv_groups["dev-minor-and-patch"]
+        runtime = uv_groups["runtime-minor-and-patch"]
+        patterns = dev.get("patterns") if isinstance(dev, dict) else None
+        if (
+            not isinstance(patterns, list)
+            or not patterns
+            or any("*" in str(pattern) for pattern in patterns)
+        ):
+            errors.append(_error(path, "dev-minor-and-patch must name exact trusted tools"))
+        if not isinstance(dev, dict) or dev.get("update-types") != minor_patch:
+            errors.append(_error(path, "dev-minor-and-patch must cover minor and patch only"))
+        if runtime != {"patterns": ["*"], "update-types": minor_patch}:
+            errors.append(_error(path, "runtime-minor-and-patch must match * for minor and patch"))
+    actions_groups = (by_name.get("github-actions") or {}).get("groups")
+    if actions_groups != {
+        "actions-minor-and-patch": {"patterns": ["*"], "update-types": minor_patch}
+    }:
+        errors.append(_error(path, "github-actions must have only actions-minor-and-patch"))
+    ignored = {
+        entry.get("dependency-name")
+        for entry in (by_name.get("uv") or {}).get("ignore", [])
+        if isinstance(entry, dict)
+    }
+    if ignored != {"aanalytics2", "cjapy"}:
+        errors.append(_error(path, "uv must ignore exactly aanalytics2 and cjapy"))
+    return errors
+
+
 def _lint_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     """The lint job builds the package and runs the release README link gate on it."""
     if path.name not in {"lint.yml", "lint.yaml"}:
@@ -880,6 +993,7 @@ def check(path: Path) -> list[str]:
         *_lock_errors(path, workflow),
         *_release_errors(path, workflow),
         *_version_sync_errors(path, workflow),
+        *_auto_merge_errors(path, workflow),
         *_lint_errors(path, workflow),
         *_examples_errors(path, workflow),
         *_pages_errors(path, workflow),
@@ -902,6 +1016,7 @@ def check_repository(repo: Path) -> list[str]:
             )
         )
     errors.extend(_codeql_config_errors(repo))
+    errors.extend(_dependabot_config_errors(repo))
     return errors
 
 

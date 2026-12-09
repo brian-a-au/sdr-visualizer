@@ -6,6 +6,16 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Changed
 
+- The repository now follows version 1 of the Dependabot standard. The `uv`
+  updates run on Monday with a wait of 4 days, in the groups
+  `dev-minor-and-patch` (`ruff`, `pytest`, `pytest-cov`, `pytest-xdist`,
+  `hypothesis`) and `runtime-minor-and-patch`. GitHub Actions updates run on
+  Wednesday with a wait of 7 days, in `actions-minor-and-patch`. The commit
+  prefixes are `build` and `ci`. The review script is now the shared copy, and
+  it merges a trusted tool with no person for minor and patch updates, while a
+  test checks its hash. The auto-merge workflow runs only for `dependabot/uv/`
+  branches and sets `concurrency` on the job. `check_workflow_policy.py` and
+  `docs/DEPENDABOT_AUTOMATION.md` describe the new rules.
 - The release workflow now builds the package in a job that installs no
   development package. The new `gates` job runs the version, tag and changelog
   gates, the lint, the tests with coverage and the performance gate. The
