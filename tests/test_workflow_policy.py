@@ -29,12 +29,12 @@ def _write_repo_workflow(tmp_path: Path, name: str, text: str) -> Path:
     return _write(workflow_dir, name, text)
 
 
-def _basic_workflow(action_ref: str, permissions: str = "contents: read") -> str:
+def _basic_workflow(action_ref: str, permissions: str = "contents: read", job: str = "test") -> str:
     return f"""
 name: basic
 on: push
 jobs:
-  test:
+  {job}:
     runs-on: ubuntu-latest
     permissions:
       {permissions}
@@ -869,11 +869,13 @@ def test_dependabot_apply_requires_only_contents_and_reviews_write(tmp_path):
     workflow = _write(
         tmp_path,
         "dependabot-auto-merge.yml",
-        _basic_workflow(SHA, "contents: write\n      pull-requests: write")
+        _basic_workflow(SHA, "contents: write\n      pull-requests: write", "review-and-merge")
         + "      - run: |\n          args=(\n            --apply\n          )\n"
         + '          uv run python scripts/dependabot_review.py "${args[@]}"\n',
     )
-    permission_errors = [e for e in check_workflow_policy.check(workflow) if "permission" in e]
+    permission_errors = [
+        e for e in check_workflow_policy.check(workflow) if "write permission" in e
+    ]
     assert permission_errors == []
     workflow.write_text(workflow.read_text().replace("--apply", "--other"))
     assert any(
@@ -899,17 +901,17 @@ def test_apply_write_permission_only_in_the_auto_merge_workflow(tmp_path):
     other = _write(tmp_path, "other.yml", text.replace("contents: read", "contents: write"))
     assert any("unneeded write permission" in e for e in check_workflow_policy.check(other))
     other.write_text(text)
-    assert not any("permission" in e for e in check_workflow_policy.check(other))
+    assert not any("write permission" in e for e in check_workflow_policy.check(other))
 
 
 def test_commented_apply_does_not_require_write_permission(tmp_path):
     text = (
-        _basic_workflow(SHA, "contents: read")
+        _basic_workflow(SHA, "contents: read", "review-and-merge")
         + "      - run: |\n          args=(\n            # --apply\n          )\n"
         + '          uv run python scripts/dependabot_review.py "${args[@]}"\n'
     )
     workflow = _write(tmp_path, "dependabot-auto-merge.yml", text)
-    assert not any("permission" in e for e in check_workflow_policy.check(workflow))
+    assert not any("write permission" in e for e in check_workflow_policy.check(workflow))
     workflow.write_text(text.replace("# --apply", "--apply"))
     assert any(
         "missing required write permission" in e for e in check_workflow_policy.check(workflow)
@@ -923,7 +925,7 @@ def test_apply_outside_the_args_block_does_not_count(tmp_path):
         + '          uv run python scripts/dependabot_review.py "${args[@]}"\n'
     )
     workflow = _write(tmp_path, "dependabot-auto-merge.yml", text)
-    assert not any("permission" in e for e in check_workflow_policy.check(workflow))
+    assert not any("write permission" in e for e in check_workflow_policy.check(workflow))
 
 
 def test_auto_merge_workflow_of_the_repository_passes():
@@ -1812,3 +1814,38 @@ def test_dev_group_allows_no_extra_keys(tmp_path):
         tmp_path, text.replace(before, before + "        applies-to: security-updates\n", 1)
     )
     assert any("only patterns and update-types" in e for e in errors)
+
+
+def test_auto_merge_allows_only_the_one_job(tmp_path):
+    text = _auto_merge_text() + (
+        "  other:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n"
+        "    steps:\n      - run: echo hi\n"
+    )
+    workflow = _write(tmp_path, "dependabot-auto-merge.yml", text)
+    assert any(
+        "only the job 'review-and-merge'" in e for e in check_workflow_policy.check(workflow)
+    )
+
+
+def test_second_checkout_in_the_review_job_fails(tmp_path):
+    text = _auto_merge_text()
+    step = "      - uses: actions/checkout@" + SHA + "\n"
+    marker = "      - uses: astral-sh/setup-uv@"
+    assert marker in text
+    workflow = _write(tmp_path, "dependabot-auto-merge.yml", text.replace(marker, step + marker, 1))
+    assert any("one checkout and one setup-uv" in e for e in check_workflow_policy.check(workflow))
+
+
+def test_ignore_entries_cannot_be_narrowed(tmp_path):
+    text = (REPO / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    before = '      - dependency-name: "cjapy"\n'
+    errors = _config_errors(
+        tmp_path, text.replace(before, before + "        versions: ['1.x']\n", 1)
+    )
+    assert any("no version limit" in e for e in errors)
+
+
+def test_repository_needs_both_dependabot_workflows(tmp_path):
+    errors = check_workflow_policy.check_repository(tmp_path)
+    assert any("must have dependabot-policy.yml" in e for e in errors)
+    assert any("must have dependabot-auto-merge.yml" in e for e in errors)

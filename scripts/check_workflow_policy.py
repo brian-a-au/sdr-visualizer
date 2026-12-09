@@ -140,7 +140,7 @@ def _review_applies(run: str) -> bool:
     )
 
 
-def _required_write_permissions(path: Path, job: dict[str, Any]) -> set[str]:
+def _required_write_permissions(path: Path, job_name: str, job: dict[str, Any]) -> set[str]:
     actions = [(_remote_action(uses) or ("", ""))[0] for uses in _job_actions(job)]
     run = _job_run(job)
     required = set()
@@ -154,7 +154,7 @@ def _required_write_permissions(path: Path, job: dict[str, Any]) -> set[str]:
         required.add("id-token")
     if any(action == "github/codeql-action/analyze" for action in actions):
         required.add("security-events")
-    if path.name in AUTO_MERGE_NAMES and _review_applies(run):
+    if path.name in AUTO_MERGE_NAMES and job_name == "review-and-merge" and _review_applies(run):
         required.update({"contents", "pull-requests"})
     return required
 
@@ -183,7 +183,7 @@ def _permission_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
             errors.append(_error(path, f"job {job_name!r} must declare mapping permissions"))
             continue
         actual_writes = {key for key, value in permissions.items() if value == "write"}
-        required_writes = _required_write_permissions(path, job)
+        required_writes = _required_write_permissions(path, job_name, job)
         for permission in sorted(actual_writes - required_writes):
             label = WRITE_CAPABILITIES.get(permission, permission)
             errors.append(
@@ -739,14 +739,22 @@ def _trusted_review_errors(path: Path, job: dict[str, Any], ref: str) -> list[st
     """The review runs code from a trusted ref, with no cache and no project install."""
     errors: list[str] = []
     steps = _steps(job)
-    checkout = next((s for s in steps if "actions/checkout@" in str(s.get("uses", ""))), None)
-    with_ = (checkout or {}).get("with") or {}
-    if with_.get("ref") != ref or with_.get("persist-credentials") is not False:
-        errors.append(_error(path, f"checkout must use ref {ref!r} and persist-credentials: false"))
-    setup = next((s for s in steps if "astral-sh/setup-uv@" in str(s.get("uses", ""))), None)
-    setup_with = (setup or {}).get("with") or {}
-    if setup_with.get("enable-cache") is not False or not setup_with.get("version"):
-        errors.append(_error(path, "setup-uv must pin a version and set enable-cache: false"))
+    checkouts = [s for s in steps if "actions/checkout@" in str(s.get("uses", ""))]
+    setups = [s for s in steps if "astral-sh/setup-uv@" in str(s.get("uses", ""))]
+    if len(checkouts) != 1 or len(setups) != 1:
+        errors.append(_error(path, "the review job must have one checkout and one setup-uv step"))
+    for checkout in checkouts:
+        with_ = checkout.get("with")
+        with_ = with_ if isinstance(with_, dict) else {}
+        if with_.get("ref") != ref or with_.get("persist-credentials") is not False:
+            errors.append(
+                _error(path, f"checkout must use ref {ref!r} and persist-credentials: false")
+            )
+    for setup in setups:
+        setup_with = setup.get("with")
+        setup_with = setup_with if isinstance(setup_with, dict) else {}
+        if setup_with.get("enable-cache") is not False or not setup_with.get("version"):
+            errors.append(_error(path, "setup-uv must pin a version and set enable-cache: false"))
     if "uv run --no-project" not in _job_run(job):
         errors.append(_error(path, "the review must run with uv run --no-project"))
     return errors
@@ -781,6 +789,8 @@ def _auto_merge_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     job = jobs.get("review-and-merge") if isinstance(jobs, dict) else None
     if not isinstance(job, dict):
         return [*errors, _error(path, "auto-merge must define the job 'review-and-merge'")]
+    if len(jobs) != 1:
+        errors.append(_error(path, "auto-merge must define only the job 'review-and-merge'"))
     concurrency = job.get("concurrency")
     if not isinstance(concurrency, dict) or concurrency.get("cancel-in-progress") is not False:
         errors.append(
@@ -804,7 +814,7 @@ def _auto_merge_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
         errors.append(
             _error(path, "job 'review-and-merge' must have exactly the four standard permissions")
         )
-    if run_trigger and run_trigger.get("types") != ["completed"]:
+    if isinstance(run_trigger, dict) and run_trigger.get("types") != ["completed"]:
         errors.append(_error(path, "workflow_run must start only on types: [completed]"))
     condition = str(job.get("if", ""))
     for needle in (
@@ -868,7 +878,10 @@ def _dependabot_config_errors(repo: Path) -> list[str]:
         if (
             not isinstance(patterns, list)
             or not patterns
-            or any("*" in str(pattern) for pattern in patterns)
+            or any(
+                not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", str(pattern))
+                for pattern in patterns
+            )
         ):
             errors.append(_error(path, "dev-minor-and-patch must name exact trusted tools"))
         if not isinstance(dev, dict) or set(dev) != {"patterns", "update-types"}:
@@ -886,9 +899,14 @@ def _dependabot_config_errors(repo: Path) -> list[str]:
         errors.append(_error(path, "github-actions must have only actions-minor-and-patch"))
     ignored = {
         entry.get("dependency-name")
-        for entry in (by_name.get("uv") or {}).get("ignore", [])
+        for entry in (by_name.get("uv") or {}).get("ignore") or []
         if isinstance(entry, dict)
     }
+    ignore_entries = (by_name.get("uv") or {}).get("ignore") or []
+    if any(
+        set(entry) != {"dependency-name"} for entry in ignore_entries if isinstance(entry, dict)
+    ):
+        errors.append(_error(path, "uv ignores must name a package with no version limit"))
     if ignored != {"aanalytics2", "cjapy"}:
         errors.append(_error(path, "uv must ignore exactly aanalytics2 and cjapy"))
     return errors
@@ -1087,6 +1105,9 @@ def check_repository(repo: Path) -> list[str]:
         )
     errors.extend(_codeql_config_errors(repo))
     errors.extend(_dependabot_config_errors(repo))
+    for required in ("dependabot-policy.yml", "dependabot-auto-merge.yml"):
+        if not (workflow_dir / required).exists():
+            errors.append(_error(workflow_dir / required, f"repository must have {required}"))
     return errors
 
 
