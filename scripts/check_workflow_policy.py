@@ -17,6 +17,7 @@ import yaml
 
 SHA_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 DOCKER_DIGEST_RE = re.compile(r"^docker://.+@sha256:[0-9a-fA-F]{64}$")
+AUTO_MERGE_NAMES = {"dependabot-auto-merge.yml", "dependabot-auto-merge.yaml"}
 WRITE_CAPABILITIES = {
     "contents": "repository contents",
     "pages": "GitHub Pages",
@@ -119,7 +120,27 @@ def _job_run(job: dict[str, Any]) -> str:
     return "\n".join(str(step.get("run", "")) for step in _steps(job))
 
 
-def _required_write_permissions(job: dict[str, Any]) -> set[str]:
+def _review_applies(run: str) -> bool:
+    """True when the review script runs with an uncommented --apply inside its args=( block."""
+    lines = [line.strip() for line in run.splitlines()]
+    in_args = False
+    applies = False
+    for line in lines:
+        if line.startswith("args=("):
+            in_args = True
+        elif in_args and line == ")":
+            in_args = False
+        elif in_args and line == "--apply":
+            applies = True
+    return applies and any(
+        line.startswith("uv run")
+        and "scripts/dependabot_review.py" in line
+        and '"${args[@]}"' in line
+        for line in lines
+    )
+
+
+def _required_write_permissions(path: Path, job: dict[str, Any]) -> set[str]:
     actions = [(_remote_action(uses) or ("", ""))[0] for uses in _job_actions(job)]
     run = _job_run(job)
     required = set()
@@ -133,9 +154,7 @@ def _required_write_permissions(job: dict[str, Any]) -> set[str]:
         required.add("id-token")
     if any(action == "github/codeql-action/analyze" for action in actions):
         required.add("security-events")
-    if "scripts/dependabot_review.py" in run and any(
-        line.strip() == "--apply" for line in run.splitlines()
-    ):
+    if path.name in AUTO_MERGE_NAMES and _review_applies(run):
         required.update({"contents", "pull-requests"})
     return required
 
@@ -164,7 +183,7 @@ def _permission_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
             errors.append(_error(path, f"job {job_name!r} must declare mapping permissions"))
             continue
         actual_writes = {key for key, value in permissions.items() if value == "write"}
-        required_writes = _required_write_permissions(job)
+        required_writes = _required_write_permissions(path, job)
         for permission in sorted(actual_writes - required_writes):
             label = WRITE_CAPABILITIES.get(permission, permission)
             errors.append(
@@ -718,7 +737,7 @@ def _on_section(workflow: dict[str, Any]) -> dict[str, Any]:
 
 def _auto_merge_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     """Rules of the auto-merge workflow in version 1 of the Dependabot standard."""
-    if path.name not in {"dependabot-auto-merge.yml", "dependabot-auto-merge.yaml"}:
+    if path.name not in AUTO_MERGE_NAMES:
         return []
     errors: list[str] = []
     triggers = _on_section(workflow)
@@ -749,9 +768,7 @@ def _auto_merge_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     run = _job_run(job)
     if re.search(r"--approve|gh\s+pr\s+review|--auto\b", run):
         errors.append(_error(path, "auto-merge must not approve a pull request or use --auto"))
-    if "scripts/dependabot_review.py" not in run or not any(
-        line.strip() == "--apply" for line in run.splitlines()
-    ):
+    if not _review_applies(run):
         errors.append(_error(path, "auto-merge must run the review script with --apply"))
     return errors
 

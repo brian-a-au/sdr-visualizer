@@ -890,6 +890,42 @@ def test_dependabot_apply_requires_only_contents_and_reviews_write(tmp_path):
     )
 
 
+def test_apply_write_permission_only_in_the_auto_merge_workflow(tmp_path):
+    text = (
+        _basic_workflow(SHA, "contents: read")
+        + "      - run: |\n          args=(\n            --apply\n          )\n"
+        + '          uv run python scripts/dependabot_review.py "${args[@]}"\n'
+    )
+    other = _write(tmp_path, "other.yml", text.replace("contents: read", "contents: write"))
+    assert any("unneeded write permission" in e for e in check_workflow_policy.check(other))
+    other.write_text(text)
+    assert not any("permission" in e for e in check_workflow_policy.check(other))
+
+
+def test_commented_apply_does_not_require_write_permission(tmp_path):
+    text = (
+        _basic_workflow(SHA, "contents: read")
+        + "      - run: |\n          args=(\n            # --apply\n          )\n"
+        + '          uv run python scripts/dependabot_review.py "${args[@]}"\n'
+    )
+    workflow = _write(tmp_path, "dependabot-auto-merge.yml", text)
+    assert not any("permission" in e for e in check_workflow_policy.check(workflow))
+    workflow.write_text(text.replace("# --apply", "--apply"))
+    assert any(
+        "missing required write permission" in e for e in check_workflow_policy.check(workflow)
+    )
+
+
+def test_apply_outside_the_args_block_does_not_count(tmp_path):
+    text = (
+        _basic_workflow(SHA, "contents: read")
+        + "      - run: |\n          --apply\n          args=(\n          )\n"
+        + '          uv run python scripts/dependabot_review.py "${args[@]}"\n'
+    )
+    workflow = _write(tmp_path, "dependabot-auto-merge.yml", text)
+    assert not any("permission" in e for e in check_workflow_policy.check(workflow))
+
+
 def test_auto_merge_workflow_of_the_repository_passes():
     path = REPO / ".github" / "workflows" / "dependabot-auto-merge.yml"
     assert check_workflow_policy.check(path) == []
