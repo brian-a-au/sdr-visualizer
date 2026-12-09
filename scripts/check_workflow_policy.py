@@ -549,11 +549,14 @@ def _release_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     # Only the two jobs that upload files may write. Every other job runs code
     # from the repository or its development packages, so it only reads.
     for job_name, job in jobs.items():
-        if job_name not in {"publish", "github-release"} and isinstance(job, dict):
-            if job.get("permissions") != {"contents": "read"}:
-                errors.append(
-                    _error(path, f"job {job_name!r} must have only 'contents: read' permission")
-                )
+        if (
+            job_name not in {"publish", "github-release"}
+            and isinstance(job, dict)
+            and job.get("permissions") != {"contents": "read"}
+        ):
+            errors.append(
+                _error(path, f"job {job_name!r} must have only 'contents: read' permission")
+            )
     errors.extend(_build_job_errors(path, build))
     errors.extend(_check_dist_errors(path, check_dist))
     errors.extend(_release_gate_errors(path, gates))
