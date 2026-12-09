@@ -176,7 +176,7 @@ def test_release_workflow_and_checklist_run_the_check():
     workflow = (REPO / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     releasing = (REPO / "docs" / "RELEASING.md").read_text(encoding="utf-8")
     command = "uv run python scripts/workspace_collection_smoke.py dist/packages/"
-    assert command in workflow
+    assert command.replace("uv run", "uv run --no-sync") in workflow
     assert command in releasing
 
 

@@ -53,6 +53,15 @@ dev = [
 browser = [
     "playwright>=1.43",
 ]
+build = [
+    "hatchling",
+]
+# The checks of the built files in the release workflow install only these
+# groups, not the whole dev group.
+release-check = [
+    "packaging>=24.0",
+    "markdown-it-py>=4.0",
+]
 
 [build-system]
 requires = ["hatchling"]

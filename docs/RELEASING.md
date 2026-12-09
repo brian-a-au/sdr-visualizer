@@ -148,12 +148,13 @@ A patch tier release needs the items below and nothing else.
    before the tag.
 4. Push the signed, annotated tag. The tag starts `release.yml` and publishes
    with no further approval. All of its jobs must pass: `browser-perf`,
-   `build`, `publish`, `github-release` and `verify-publication`. The `build`
-   job runs the release gates, the lint, the tests with coverage, the
-   performance gate, the build, the README link check of the built packages,
-   the installed artifact smoke check and the installed Workspace collection
-   for each extra. If a gate fails, nothing is
-   uploaded.
+   `gates`, `build`, `check-dist`, `publish`, `github-release` and
+   `verify-publication`. The `gates` job runs the release gates, the lint, the
+   tests with coverage and the performance gate. The `build` job installs only
+   the build backend and builds the files. The `check-dist` job verifies their
+   digests, then runs the README link check of the built packages, the
+   installed artifact smoke check and the installed Workspace collection for
+   each extra. If a gate fails, nothing is uploaded to PyPI.
 5. After publication, check that the PyPI digests, the GitHub release asset
    digests and the `SHA256SUMS` asset agree:
 
@@ -699,8 +700,9 @@ and authoritative `SHA256SUMS`. Verify that:
 1. browser/performance gates pass;
 2. the release gates pass: version files, tag version, signed tag on `main`,
    and changelog;
-3. one build job creates the wheel and source distribution, checks the README
-   links in their long descriptions, and smoke-tests them;
+3. one build job creates the wheel and source distribution with no
+   development package installed, and a later job checks their digests, checks
+   the README links in their long descriptions, and smoke-tests them;
 4. the digest manifest covers exactly those distributions;
 5. PyPI trusted publishing succeeds;
 6. only then does the GitHub release job verify the same digests and attach the

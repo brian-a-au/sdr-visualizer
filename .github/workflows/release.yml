@@ -65,7 +65,9 @@ jobs:
       - name: Browser performance gate
         run: uv run python scripts/perf_browser_check.py
 
-  build:
+  # Every check that needs the development packages runs here. The build job
+  # below installs none of them.
+  gates:
     needs: browser-perf
     runs-on: ubuntu-latest
     env:
@@ -137,37 +139,48 @@ jobs:
           uv run python scripts/generate_large_fixture.py --scale 1.67 --output tests/fixtures/cja_snapshot_xl.json
           uv run python scripts/perf_check.py
 
-      - name: Remove generated fixtures before packaging
-        # pytest/conftest and the gate above materialize multi-MB fixtures
-        # under tests/fixtures/; make sure none of them leak into the sdist.
-        run: |
-          rm -f tests/fixtures/cja_snapshot_small.json \
-                tests/fixtures/cja_snapshot_medium.json \
-                tests/fixtures/cja_snapshot_xl.json \
-                tests/fixtures/cja_snapshot_large.json \
-                tests/fixtures/aa_snapshot_large.json
+  build:
+    needs: gates
+    runs-on: ubuntu-latest
+    outputs:
+      # The hash of SHA256SUMS. publish and github-release compare it with the
+      # file they download, so a later job cannot swap both the files and the
+      # list of hashes.
+      sums_sha256: ${{ steps.sums.outputs.sums_sha256 }}
+    env:
+      UV_PYTHON: "3.12"
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # No cache: another workflow writes the cache with development packages.
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.6
+          enable-cache: false
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install the build backend only
+        run: uv sync --locked --only-group build --no-install-project
 
       - name: Build distributions
-        run: uv build --out-dir dist/packages
-
-      - name: Verify README links in the built packages
-        # PyPI shows this text with no repository base URL. No URL is fetched.
-        run: uv run python scripts/release_gates.py readme-links --dist dist/packages
-
-      - name: Install browsers
-        timeout-minutes: 12
-        run: scripts/install_browsers.sh
-
-      - name: Smoke installed artifacts
-        run: uv run python scripts/package_smoke_check.py dist/packages/ --browser
-
-      - name: Collect Workspace usage from the installed wheel
-        run: uv run python scripts/workspace_collection_smoke.py dist/packages/
+        run: uv build --no-build-isolation --out-dir dist/packages
 
       - name: Generate SHA256SUMS
-        run: cd dist/packages && sha256sum -- *.whl *.tar.gz > ../SHA256SUMS
+        id: sums
+        run: |
+          cd dist/packages && sha256sum -- *.whl *.tar.gz > ../SHA256SUMS
+          sums_sha256="$(sha256sum ../SHA256SUMS | cut -d ' ' -f 1)"
+          test -n "$sums_sha256"
+          echo "sums_sha256=$sums_sha256" >> "$GITHUB_OUTPUT"
 
-      - name: Store verified distributions
+      - name: Store distributions
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dist
@@ -178,8 +191,73 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+  # These checks install packages that uv.lock does not fully control, such as
+  # the wheel smoke install, so they run after the build and cannot change the
+  # files. They check the digests first.
+  check-dist:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: "3.12"
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Fetch distributions
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: dist
+          path: dist
+
+      - name: Verify distribution digests
+        run: cd dist/packages && sha256sum -c ../SHA256SUMS
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.6
+          enable-cache: true
+          prune-cache: false
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      # Only the packages these checks need: the two groups and nothing else,
+      # not even the runtime dependencies of the project. The steps below use --no-sync so that uv run does
+      # not install the dev group again.
+      - name: Sync dependencies
+        run: uv sync --locked --only-group release-check --only-group browser
+
+      - name: Verify Python runtime
+        run: |
+          uv run --no-sync python - <<'PYTHON'
+          import os
+          import sys
+
+          expected = tuple(map(int, os.environ["UV_PYTHON"].split(".")))
+          actual = sys.version_info[:2]
+          print(f"Requested Python {os.environ['UV_PYTHON']}; running {sys.version}", flush=True)
+          if actual != expected:
+              raise SystemExit(f"Python version mismatch: expected {expected}, got {actual}")
+          PYTHON
+
+      - name: Verify README links in the built packages
+        # PyPI shows this text with no repository base URL. No URL is fetched.
+        run: uv run --no-sync python scripts/release_gates.py readme-links --dist dist/packages
+
+      - name: Install browsers
+        timeout-minutes: 12
+        run: scripts/install_browsers.sh --no-sync
+
+      - name: Smoke installed artifacts
+        run: uv run --no-sync python scripts/package_smoke_check.py dist/packages/ --browser
+
+      - name: Collect Workspace usage from the installed wheel
+        run: uv run --no-sync python scripts/workspace_collection_smoke.py dist/packages/
+
   publish:
-    needs: [browser-perf, build]
+    needs: [browser-perf, gates, build, check-dist]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     # Trusted publishing: the pypi.org pending publisher names this
@@ -195,6 +273,16 @@ jobs:
           name: dist
           path: dist
 
+      - name: Compare SHA256SUMS with the build job
+        env:
+          EXPECTED_SUMS: ${{ needs.build.outputs.sums_sha256 }}
+        run: |
+          test -n "$EXPECTED_SUMS"
+          test "$(sha256sum dist/SHA256SUMS | cut -d ' ' -f 1)" = "$EXPECTED_SUMS"
+          find dist/packages -mindepth 1 -printf '%P\n' | LC_ALL=C sort > "$RUNNER_TEMP/actual.txt"
+          awk '{print $2}' dist/SHA256SUMS | LC_ALL=C sort > "$RUNNER_TEMP/listed.txt"
+          diff "$RUNNER_TEMP/actual.txt" "$RUNNER_TEMP/listed.txt"
+
       - name: Verify distribution digests
         run: cd dist/packages && sha256sum -c ../SHA256SUMS
 
@@ -204,7 +292,7 @@ jobs:
           packages-dir: dist/packages/
 
   github-release:
-    needs: publish
+    needs: [build, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -214,6 +302,16 @@ jobs:
         with:
           name: dist
           path: dist
+
+      - name: Compare SHA256SUMS with the build job
+        env:
+          EXPECTED_SUMS: ${{ needs.build.outputs.sums_sha256 }}
+        run: |
+          test -n "$EXPECTED_SUMS"
+          test "$(sha256sum dist/SHA256SUMS | cut -d ' ' -f 1)" = "$EXPECTED_SUMS"
+          find dist/packages -mindepth 1 -printf '%P\n' | LC_ALL=C sort > "$RUNNER_TEMP/actual.txt"
+          awk '{print $2}' dist/SHA256SUMS | LC_ALL=C sort > "$RUNNER_TEMP/listed.txt"
+          diff "$RUNNER_TEMP/actual.txt" "$RUNNER_TEMP/listed.txt"
 
       - name: Verify distribution digests
         run: cd dist/packages && sha256sum -c ../SHA256SUMS
