@@ -857,12 +857,14 @@ h1 {
   .footer { flex-direction: column; align-items: flex-start; gap: 4px; }
   h1 { font-size: 26px; }
   .filter-row { gap: 16px; }
-  .col-owner, .col-tags { display: none; }
 
   /* Search label, field and result count stack instead of squeezing. */
   .search-row { flex-wrap: wrap; gap: 6px 12px; }
   .search-label, .result-count { flex-basis: 100%; }
   #search-input { flex: 1 1 100%; max-width: none; }
+  .graph-search-row { flex-wrap: wrap; gap: 6px 12px; }
+  .graph-search-row .search-label, .graph-stats { flex-basis: 100%; }
+  #graph-search { flex: 1 1 100%; max-width: none; }
 
   /* Catalog rows become stacked cards; the sortable headers stay as a sort bar. */
   .catalog-table, .catalog-table thead, .catalog-table tbody { display: block; }
@@ -918,6 +920,7 @@ h1 {
     line-clamp: 2;
   }
   .catalog-table tbody tr.catalog-truncated { display: block; }
+  .catalog-table tbody tr.catalog-truncated td { padding: 14px 16px; text-align: center; }
   .detail-panel {
     top: auto;
     width: 100%;
@@ -944,7 +947,7 @@ h1 {
     background: var(--sdr-print-background) !important;
   }
   body { font-size: 11pt; }
-  .header, .footer::before, .catalog-table thead th, .catalog-table tbody tr,
+  .header, .footer::before, .catalog-table thead th, .catalog-table tbody tr, .reference-notes,
   .trend-chart, .trend-interval, .change-row, .graph-stage {
     border-color: var(--sdr-print-border) !important;
   }
@@ -961,6 +964,8 @@ h1 {
   .graph-node text { fill: var(--sdr-print-foreground); }
   .graph-edge { stroke: var(--sdr-print-border); }
   .catalog-table-wrap { overflow: visible; }
+  /* Only the active sort direction is worth printing. */
+  .catalog-table th:not(.is-sorted) .sort-button::after { content: none; }
   .trend-chart, .trend-interval, .change-row { break-inside: avoid; }
   a { color: var(--sdr-print-foreground); }
 }
