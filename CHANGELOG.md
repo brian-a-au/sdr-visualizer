@@ -9,13 +9,16 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 - The HTML report works better from the keyboard. Sortable catalog headers
   are buttons and the sorted one carries `aria-sort`. Each component name is a
   button that opens the detail panel, which takes focus on open and returns it
-  on close. The closed panel is `inert`. The type filter chips can now be
+  on close. The panel is a modal dialog: while it is open the page behind it
+  is `inert`, and when it is closed the panel itself is `inert`. The type filter chips can now be
   reached with Tab; before, their checkboxes were hidden with `display: none`.
   The active view button carries `aria-current="page"`.
 - On screens 720px wide or less, catalog rows show as stacked cards with the
   sortable headers kept as a sort bar, and nothing scrolls sideways. The search
   field, the Changes summary and the Changes rows stack instead of squeezing,
-  and the header and footer drop their dot separators.
+  and the header and footer drop their dot separators. Long unbroken names and
+  IDs wrap. These rules apply to screens only, so printing keeps the full
+  table.
 - Report layout polish: the tab bar and footer rules line up with the content
   column, header cells such as "Used by" keep the shared header style, every
   sortable header shows a sort indicator, the count strip shows the type dots,
