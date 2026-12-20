@@ -9,6 +9,7 @@
  * default visual hierarchy for secondary copy, overlays, nested shading, and
  * subtle operator backgrounds. Chromatic meaning uses the semantic pack roles. */
 :root {
+  --sdr-page-gutter: 32px;
   --sdr-fixed-neutral-strong-text: #2A2A2A;
   --sdr-fixed-neutral-secondary-text: #4A4A44;
   --sdr-fixed-neutral-faint: #C8C4B8;
@@ -64,7 +65,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .header-inner {
   max-width: 1280px;
   margin: 0 auto;
-  padding: 40px 32px 24px;
+  padding: 40px var(--sdr-page-gutter) 24px;
 }
 .eyebrow {
   font-family: "Söhne", "Inter", system-ui, sans-serif;
@@ -115,6 +116,7 @@ h1 {
   font-size: 13px;
 }
 .meta-item { display: flex; flex-direction: column; gap: 2px; }
+.meta-label .dot { width: 6px; height: 6px; margin-right: 6px; vertical-align: 1px; }
 .meta-label {
   font-size: 10px;
   letter-spacing: 0.12em;
@@ -122,20 +124,28 @@ h1 {
   color: var(--sdr-text-muted);
   font-weight: 500;
 }
-.meta-value { font-size: 18px; color: var(--sdr-text-primary); font-weight: 500; }
+.meta-value { font-size: 18px; color: var(--sdr-text-primary); font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* ---------- View nav ---------- */
 .view-nav {
   max-width: 1280px;
   margin: 0 auto;
-  padding: 14px 32px;
+  padding: 14px var(--sdr-page-gutter);
   display: flex;
   gap: 24px;
-  border-bottom: 1px solid var(--sdr-surface-emphasis);
   background: var(--sdr-surface-page);
   position: sticky;
   top: 0;
   z-index: 5;
+}
+/* The rule sits inside the gutters so it lines up with the content column. */
+.view-nav::after {
+  content: "";
+  position: absolute;
+  left: var(--sdr-page-gutter);
+  right: var(--sdr-page-gutter);
+  bottom: 0;
+  border-bottom: 1px solid var(--sdr-surface-emphasis);
 }
 .view-button {
   font-size: 12px;
@@ -155,7 +165,7 @@ h1 {
 .view {
   max-width: 1280px;
   margin: 0 auto;
-  padding: 24px 32px 96px;
+  padding: 24px var(--sdr-page-gutter) 96px;
 }
 .catalog-controls {
   display: flex;
@@ -177,7 +187,7 @@ h1 {
   color: var(--sdr-text-muted);
   font-weight: 500;
 }
-#search-input {
+#changes-search, #search-input {
   flex: 1;
   max-width: 480px;
   font: inherit;
@@ -189,7 +199,7 @@ h1 {
   background: var(--sdr-surface-panel);
   color: var(--sdr-text-primary);
 }
-#search-input:focus {
+#changes-search:focus, #search-input:focus {
   outline: none;
   border-color: var(--sdr-text-primary);
 }
@@ -252,7 +262,16 @@ h1 {
   color: var(--sdr-text-muted);
   transition: border-color 0.12s, color 0.12s, background 0.12s;
 }
-.chip input { display: none; }
+/* Visually hidden but still focusable, so the chips work from the keyboard. */
+.chip { position: relative; }
+.chip input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
 .chip:has(input:checked) {
   border-color: var(--sdr-text-primary);
   color: var(--sdr-text-primary);
@@ -270,6 +289,16 @@ h1 {
 .dot-derived_field     { background: var(--sdr-component-derived-field); }
 .dot-segment           { background: var(--sdr-component-segment); }
 .dot-calculated_metric { background: var(--sdr-visualizer-calculated-metric); }
+
+/* The note about what reference counts cover sits in a light panel. */
+.reference-notes {
+  background: var(--sdr-surface-panel);
+  border: 1px solid var(--sdr-surface-emphasis);
+  border-radius: 2px;
+  padding: 2px 14px;
+  margin: 0 0 16px;
+}
+.reference-notes summary { cursor: pointer; }
 
 /* ---------- Catalog table ---------- */
 .catalog-table-wrap { overflow-x: auto; }
@@ -292,14 +321,40 @@ h1 {
 }
 .catalog-table thead th.num { text-align: right; }
 .catalog-table thead th.sortable { cursor: pointer; user-select: none; }
-.catalog-table thead th.sortable:hover { color: var(--sdr-text-primary); }
-.catalog-table thead th.is-sorted::after {
-  content: "↑";
+.catalog-table .sort-button {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  padding: 0;
+  white-space: nowrap;
+}
+.catalog-table thead th.sortable:hover,
+.catalog-table thead th.is-sorted { color: var(--sdr-text-primary); }
+/* Every sortable header shows an indicator; the sorted one shows direction. */
+.catalog-table .sort-button::after {
+  content: "↕";
   display: inline-block;
   margin-left: 6px;
   font-size: 10px;
+  color: var(--sdr-fixed-neutral-faint);
 }
-.catalog-table thead th.is-sorted.is-desc::after { content: "↓"; }
+.catalog-table th.is-sorted .sort-button::after { content: "↑"; color: inherit; }
+.catalog-table th.is-sorted.is-desc .sort-button::after { content: "↓"; }
+.catalog-table .row-open {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  padding: 0;
+}
+.sort-button:focus-visible,
+.row-open:focus-visible,
+.view-button:focus-visible,
+.detail-close:focus-visible,
+.chip:has(input:focus-visible) {
+  outline: 2px solid var(--sdr-focus-ring);
+  outline-offset: 2px;
+}
 
 .catalog-table tbody tr {
   border-bottom: 1px solid var(--sdr-surface-emphasis);
@@ -312,7 +367,7 @@ h1 {
   vertical-align: top;
 }
 .catalog-table tbody td.num { text-align: right; }
-.catalog-table .col-name {
+.catalog-table td.col-name {
   font-weight: 500;
   max-width: 280px;
 }
@@ -330,25 +385,25 @@ h1 {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.catalog-table .col-type {
+.catalog-table td.col-type {
   font-family: "Söhne", "Inter", system-ui, sans-serif;
   font-size: 12px;
   color: var(--sdr-text-muted);
   white-space: nowrap;
 }
-.catalog-table .col-type .dot { margin-right: 6px; }
-.catalog-table .col-description {
+.catalog-table td.col-type .dot { margin-right: 6px; }
+.catalog-table td.col-description {
   color: var(--sdr-fixed-neutral-secondary-text);
   max-width: 360px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.catalog-table .col-description.is-missing {
+.catalog-table td.col-description.is-missing {
   color: var(--sdr-visualizer-missing-content);
   font-style: italic;
 }
-.catalog-table .col-tags {
+.catalog-table td.col-tags {
   font-family: "Söhne", "Inter", system-ui, sans-serif;
   font-size: 12px;
   color: var(--sdr-text-muted);
@@ -362,13 +417,14 @@ h1 {
   border-radius: 2px;
   color: var(--sdr-fixed-neutral-secondary-text);
 }
-.catalog-table .col-refs {
+.catalog-table td.col-refs {
   font-family: "Söhne", "Inter", system-ui, sans-serif;
   font-size: 13px;
   color: var(--sdr-text-primary);
+  font-variant-numeric: tabular-nums;
 }
-.catalog-table .col-refs.zero { color: var(--sdr-fixed-neutral-faint); }
-.catalog-table .col-modified, .catalog-table .col-owner {
+.catalog-table td.col-refs.zero { color: var(--sdr-fixed-neutral-faint); }
+.catalog-table td.col-modified, .catalog-table td.col-owner {
   font-family: "Söhne", "Inter", system-ui, sans-serif;
   font-size: 12px;
   color: var(--sdr-text-muted);
@@ -769,10 +825,10 @@ h1 {
 
 /* ---------- Footer ---------- */
 .footer {
+  position: relative;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 32px;
-  border-top: 1px solid var(--sdr-surface-emphasis);
+  padding: 32px var(--sdr-page-gutter);
   font-size: 11px;
   color: var(--sdr-text-muted);
   display: flex;
@@ -781,13 +837,69 @@ h1 {
   gap: 8px;
 }
 .footer .separator { color: var(--sdr-fixed-neutral-faint); }
+.footer::before {
+  content: "";
+  position: absolute;
+  left: var(--sdr-page-gutter);
+  right: var(--sdr-page-gutter);
+  top: 0;
+  border-top: 1px solid var(--sdr-surface-emphasis);
+}
 
 /* ---------- Mobile ---------- */
 @media (max-width: 720px) {
-  .header-inner, .view-nav, .view, .footer { padding-left: 20px; padding-right: 20px; }
+  :root { --sdr-page-gutter: 20px; }
+  .subtitle .separator, .footer .separator { display: none; }
+  .subtitle { gap: 6px 10px; }
+  .footer { flex-direction: column; align-items: flex-start; gap: 4px; }
   h1 { font-size: 26px; }
   .filter-row { gap: 16px; }
-  .col-modified, .col-owner, .col-tags { display: none; }
+  .col-owner, .col-tags { display: none; }
+
+  /* Search label, field and result count stack instead of squeezing. */
+  .search-row { flex-wrap: wrap; gap: 6px 12px; }
+  .search-label, .result-count { flex-basis: 100%; }
+  #search-input { flex: 1 1 100%; max-width: none; }
+
+  /* Catalog rows become stacked cards; the sortable headers stay as a sort bar. */
+  .catalog-table, .catalog-table thead, .catalog-table tbody { display: block; }
+  .catalog-table thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--sdr-fixed-neutral-strong-text);
+  }
+  .catalog-table thead th { display: none; padding: 0; border: 0; }
+  .catalog-table thead th.sortable { display: block; }
+  .catalog-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
+    padding: 12px 0;
+  }
+  .catalog-table tbody td { display: block; padding: 0; text-align: left; }
+  .catalog-table tbody td.col-owner, .catalog-table tbody td.col-tags { display: none; }
+  .catalog-table tbody td.num { text-align: left; }
+  .catalog-table td.col-name { order: 0; flex-basis: 100%; max-width: none; }
+  .catalog-table td.col-type { order: 1; }
+  .catalog-table td.col-refs { order: 2; font-size: 12px; }
+  .catalog-table td.col-refs::before { content: "Used by "; color: var(--sdr-text-muted); }
+  .catalog-table td.col-refs.zero { color: var(--sdr-text-muted); }
+  .catalog-table td.col-modified { order: 3; }
+  .catalog-table td.col-modified::before { content: "Modified "; }
+  .catalog-table td.col-description {
+    order: 4;
+    flex-basis: 100%;
+    max-width: none;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .catalog-table tbody tr.catalog-truncated { display: block; }
   .detail-panel {
     top: auto;
     width: 100%;
@@ -814,7 +926,7 @@ h1 {
     background: var(--sdr-print-background) !important;
   }
   body { font-size: 11pt; }
-  .header, .footer, .catalog-table thead th, .catalog-table tbody tr,
+  .header, .footer::before, .catalog-table thead th, .catalog-table tbody tr,
   .trend-chart, .trend-interval, .change-row, .graph-stage {
     border-color: var(--sdr-print-border) !important;
   }
@@ -825,6 +937,7 @@ h1 {
   .view { max-width: none; padding: 16px 0 0; }
   .view[hidden] { display: none !important; }
   .header-inner, .footer { max-width: none; padding: 12px 0; }
+  .footer::before { left: 0; right: 0; }
   .graph-stage { height: 170mm; min-height: 0; overflow: visible; }
   .graph-node-symbol { stroke: var(--sdr-print-background); }
   .graph-node text { fill: var(--sdr-print-foreground); }
@@ -846,7 +959,8 @@ h1 {
 
 /* ---------- Changes view (comparative report) ---------- */
 .changes-header { padding-bottom: 16px; border-bottom: 1px solid var(--sdr-surface-emphasis); margin-bottom: 8px; }
-.changes-summary { display: flex; align-items: baseline; gap: 10px; font-size: 14px; }
+.changes-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 14px; }
+.changes-summary .separator { color: var(--sdr-fixed-neutral-faint); }
 .change-count { font-weight: 600; }
 .change-count-added    { color: var(--sdr-change-added); }
 .change-count-removed  { color: var(--sdr-change-removed); }
@@ -877,7 +991,7 @@ h1 {
 .change-list-removed { color: var(--sdr-change-removed); margin-right: 8px; }
 .changes-empty { color: var(--sdr-text-muted); }
 .changes-search-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
-#changes-search { flex: 1; max-width: 420px; }
+#changes-search { max-width: 420px; }
 .changes-status {
   display: flex;
   align-items: center;
@@ -896,6 +1010,20 @@ h1 {
   cursor: pointer;
 }
 .progressive-button:hover { background: var(--sdr-fixed-neutral-soft-background); }
+
+/* Changes on narrow screens: one count per line, the baseline on its own
+ * line, and each ID under its name. Kept after the base rules it overrides. */
+@media (max-width: 720px) {
+  .changes-summary { flex-direction: column; gap: 2px; }
+  .changes-summary .separator { display: none; }
+  .changes-baseline { margin-left: 0; margin-top: 4px; }
+  .changes-search-row { flex-wrap: wrap; gap: 6px; }
+  .changes-search-row .search-label { flex-basis: 100%; }
+  #changes-search { flex: 1 1 100%; max-width: none; }
+  .change-link, .change-static { display: inline-block; vertical-align: top; max-width: calc(100% - 72px); }
+  .change-row .row-id { display: block; margin-left: 14px; overflow-wrap: anywhere; }
+  .change-no-desc { display: block; margin-left: 14px; }
+}
 
 /* ---------- Trend view ---------- */
 .trend-charts {
@@ -1285,7 +1413,7 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
       <div class="subtitle ui">
         <span class="platform-tag platform-cja">CJA</span>
         <span>Dataset lineage</span>
-        <span class="separator">·</span>
+        <span class="separator" aria-hidden="true">·</span>
         <span class="mono">Synthetic CJA lineage example</span>
       </div>
       </div>
@@ -1437,9 +1565,9 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
 
   <footer class="footer ui">
     <span>Generated by sdr-visualizer 1.4.0</span>
-    <span class="separator">·</span>
+    <span class="separator" aria-hidden="true">·</span>
     <span>Color pack: default</span>
-    <span class="separator">·</span>
+    <span class="separator" aria-hidden="true">·</span>
     <span>CJA lineage</span>
   </footer>
 

@@ -6,6 +6,22 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Changed
 
+- The HTML report works better from the keyboard. Sortable catalog headers
+  are buttons and the sorted one carries `aria-sort`. Each component name is a
+  button that opens the detail panel, which takes focus on open and returns it
+  on close. The closed panel is `inert`. The type filter chips can now be
+  reached with Tab; before, their checkboxes were hidden with `display: none`.
+  The active view button carries `aria-current="page"`.
+- On screens 720px wide or less, catalog rows show as stacked cards with the
+  sortable headers kept as a sort bar, and nothing scrolls sideways. The search
+  field, the Changes summary and the Changes rows stack instead of squeezing,
+  and the header and footer drop their dot separators.
+- Report layout polish: the tab bar and footer rules line up with the content
+  column, header cells such as "Used by" keep the shared header style, every
+  sortable header shows a sort indicator, the count strip shows the type dots,
+  empty Tags cells show a dash, counts use tabular numerals, and the note on
+  reference counts sits in a light panel. Payload, colors and color packs are
+  unchanged.
 - The repository now follows version 1 of the Dependabot standard. The `uv`
   updates run on Monday with a wait of 4 days, in the groups
   `dev-minor-and-patch` (`ruff`, `pytest`, `pytest-cov`, `pytest-xdist`,
