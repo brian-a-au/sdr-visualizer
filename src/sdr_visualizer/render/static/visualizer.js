@@ -420,18 +420,22 @@
     if (!openDetailId) return;
     openDetailId = null;
     updateHash();
-    $detailPanel.classList.remove("is-open");
-    $detailPanel.setAttribute("aria-hidden", "true");
-    $detailPanel.inert = true;
+    // Wake the page and move focus out of the panel before hiding it, so the
+    // panel is never aria-hidden while it still holds focus.
     setBackgroundInert(false);
-    $detailOverlay.classList.remove("is-open");
-    $detailOverlay.setAttribute("aria-hidden", "true");
-    document.body.style.overflow = "";
     // An opener in a view that has since been hidden cannot take focus.
     if (detailOpener && document.contains(detailOpener) && detailOpener.getClientRects().length > 0) {
       detailOpener.focus({ preventScroll: true });
+    } else if ($detailPanel.contains(document.activeElement)) {
+      document.activeElement.blur();
     }
     detailOpener = null;
+    $detailPanel.classList.remove("is-open");
+    $detailPanel.setAttribute("aria-hidden", "true");
+    $detailPanel.inert = true;
+    $detailOverlay.classList.remove("is-open");
+    $detailOverlay.setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "";
   }
 
   // While the panel is open the rest of the page is inert, so Tab stays in
