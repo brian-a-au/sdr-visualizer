@@ -1787,16 +1787,33 @@ def test_catalog_keyboard_sort_open_and_close(browser_page, tmp_path):
     used_by.locator(".sort-button").press("Space")
     assert used_by.get_attribute("aria-sort") == "ascending"
     assert browser_page.locator("th[aria-sort]").count() == 1
+    # Sort glyphs are visual only; aria-sort carries the state.
+    assert browser_page.get_by_role("button", name="Used by", exact=True).count() == 1
 
-    first_open = browser_page.locator("#catalog-body tr[data-id] .row-open").first
-    row_id = first_open.evaluate("el => el.closest('tr').getAttribute('data-id')")
+    # Open a component that uses others, so the panel has references to follow.
+    source_id = browser_page.evaluate(
+        "JSON.parse(document.getElementById('sdr-data').textContent).graph.edges[0].source"
+    )
+    first_open = browser_page.locator(f'#catalog-body tr[data-id="{source_id}"] .row-open')
+    row_id = source_id
     first_open.press("Enter")
     browser_page.wait_for_selector("#detail-panel.is-open", timeout=5_000)
     assert browser_page.evaluate("document.activeElement.id") == "detail-close"
     assert "detail=" in browser_page.evaluate("location.hash")
+    assert browser_page.locator("#detail-panel").evaluate("el => el.inert") is False
+    assert browser_page.locator("#catalog-view").evaluate("el => el.inert") is True
+    assert browser_page.locator(".view-nav").evaluate("el => el.inert") is True
+
+    # Following a reference inside the panel keeps focus in the panel.
+    ref_link = browser_page.locator("#detail-body button.ref-link").first
+    ref_link.press("Enter")
+    assert browser_page.locator("#detail-panel.is-open").count() == 1
+    assert browser_page.evaluate("document.activeElement.id") == "detail-close"
 
     browser_page.keyboard.press("Escape")
     browser_page.wait_for_selector("#detail-panel:not(.is-open)", state="attached")
+    assert browser_page.locator("#detail-panel").evaluate("el => el.inert") is True
+    assert browser_page.locator("#catalog-view").evaluate("el => el.inert") is False
     assert (
         browser_page.evaluate(
             "document.activeElement.classList.contains('row-open') && "
@@ -1804,6 +1821,11 @@ def test_catalog_keyboard_sort_open_and_close(browser_page, tmp_path):
         )
         == row_id
     )
+    # Escape with the panel already closed leaves focus and the URL alone.
+    hash_before = browser_page.evaluate("location.hash")
+    browser_page.keyboard.press("Escape")
+    assert browser_page.evaluate("location.hash") == hash_before
+    assert browser_page.evaluate("document.activeElement.classList.contains('row-open')")
 
     browser_page.locator('.view-button[data-view="graph"]').press("Enter")
     assert current.get_attribute("data-view") == "graph"
@@ -1820,6 +1842,20 @@ def test_type_filter_chip_toggles_from_keyboard(browser_page, tmp_path):
     browser_page.keyboard.press("Space")
     assert metric.is_checked() is False
     assert browser_page.locator("#catalog-body tr[data-id] .dot-metric").count() == 0
+
+    # A mouse click on the chip label toggles exactly once.
+    browser_page.locator('#type-filter label.chip:has(input[value="metric"])').click()
+    assert metric.is_checked() is True
+
+    browser_page.locator('.view-button[data-view="graph"]').click()
+    graph_metric = browser_page.locator('#graph-type-filter input[value="metric"]')
+    graph_metric.focus()
+    assert browser_page.evaluate("document.activeElement.value") == "metric"
+    browser_page.keyboard.press("Space")
+    assert graph_metric.is_checked() is False
+
+
+LONG_UNBROKEN = "VeryLongUnbrokenComponentNameForOverflowTestingPurposesOnlyXYZ"
 
 
 def test_narrow_catalog_renders_rows_as_cards(browser_page, tmp_path):

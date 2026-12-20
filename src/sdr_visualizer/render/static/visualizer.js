@@ -408,6 +408,7 @@
     $detailPanel.classList.add("is-open");
     $detailPanel.setAttribute("aria-hidden", "false");
     $detailPanel.inert = false;
+    setBackgroundInert(true);
     $detailOverlay.classList.add("is-open");
     $detailOverlay.setAttribute("aria-hidden", "false");
     document.body.style.overflow = "hidden";
@@ -416,19 +417,29 @@
   }
 
   function closeDetail() {
-    var wasOpen = !!openDetailId;
+    if (!openDetailId) return;
     openDetailId = null;
     updateHash();
     $detailPanel.classList.remove("is-open");
     $detailPanel.setAttribute("aria-hidden", "true");
     $detailPanel.inert = true;
+    setBackgroundInert(false);
     $detailOverlay.classList.remove("is-open");
     $detailOverlay.setAttribute("aria-hidden", "true");
     document.body.style.overflow = "";
-    if (wasOpen && detailOpener && document.contains(detailOpener)) {
+    // An opener in a view that has since been hidden cannot take focus.
+    if (detailOpener && document.contains(detailOpener) && detailOpener.getClientRects().length > 0) {
       detailOpener.focus({ preventScroll: true });
     }
     detailOpener = null;
+  }
+
+  // While the panel is open the rest of the page is inert, so Tab stays in
+  // the panel. The overlay stays live so a click on it still closes the panel.
+  function setBackgroundInert(isInert) {
+    document.querySelectorAll("body > header, body > nav, body > section.view, body > footer").forEach(function (el) {
+      el.inert = isInert;
+    });
   }
 
   function detailHtml(entry) {
