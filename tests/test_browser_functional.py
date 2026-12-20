@@ -1810,8 +1810,23 @@ def test_catalog_keyboard_sort_open_and_close(browser_page, tmp_path):
     assert browser_page.locator("#detail-panel.is-open").count() == 1
     assert browser_page.evaluate("document.activeElement.id") == "detail-close"
 
+    # Focus leaves the panel before the panel is hidden from assistive tech.
+    browser_page.evaluate(
+        """() => {
+          const panel = document.getElementById('detail-panel');
+          const set = panel.setAttribute.bind(panel);
+          window.__hiddenWithFocus = null;
+          panel.setAttribute = (name, value) => {
+            if (name === 'aria-hidden' && value === 'true' && window.__hiddenWithFocus === null) {
+              window.__hiddenWithFocus = panel.contains(document.activeElement);
+            }
+            set(name, value);
+          };
+        }"""
+    )
     browser_page.keyboard.press("Escape")
     browser_page.wait_for_selector("#detail-panel:not(.is-open)", state="attached")
+    assert browser_page.evaluate("window.__hiddenWithFocus") is False
     assert browser_page.locator("#detail-panel").evaluate("el => el.inert") is True
     assert browser_page.locator("#catalog-view").evaluate("el => el.inert") is False
     assert (
@@ -1896,16 +1911,54 @@ def test_narrow_catalog_renders_rows_as_cards(browser_page, tmp_path):
             "(w => w.scrollWidth <= w.clientWidth)(document.querySelector('.catalog-table-wrap'))"
         )
 
-        # Printing keeps the full table even when the page is narrow.
+        # Printing keeps the full table even when the page is narrow, prints only
+        # the active sort arrow, and gives the reference notes the print border.
         browser_page.emulate_media(media="print")
-        assert (
-            browser_page.evaluate(
-                "getComputedStyle(document.querySelector('.catalog-table')).display"
-            )
-            == "table"
+        printed = browser_page.evaluate(
+            """() => ({
+              table: getComputedStyle(document.querySelector('.catalog-table')).display,
+              unsorted: getComputedStyle(
+                document.querySelector('th.sortable:not(.is-sorted) .sort-button'), '::after'
+              ).content,
+              notes: getComputedStyle(document.querySelector('.reference-notes')).borderTopColor,
+              rule: getComputedStyle(document.querySelector('.catalog-table thead th')).borderBottomColor,
+            })"""
         )
+        assert printed["table"] == "table"
+        assert printed["unsorted"] == "none"
+        assert printed["notes"] == printed["rule"]
     finally:
         browser_page.emulate_media(media="screen")
+        browser_page.set_viewport_size(original)
+
+
+def test_narrow_truncated_catalog_and_graph_search(browser_page, tmp_path):
+    """On phones the truncation row stays centered and the graph search gets a full row."""
+    snap = {
+        "metadata": {"Data View ID": "dv-many", "Generated At": "2026-04-01T00:00:00Z"},
+        "metrics": [{"id": f"metrics/m{i}", "name": f"Metric {i}"} for i in range(1005)],
+        "dimensions": [],
+    }
+    out = tmp_path / "narrow-many.html"
+    out.write_text(render(cja_adapt(snap)), encoding="utf-8")
+    original = browser_page.viewport_size
+    browser_page.set_viewport_size({"width": 390, "height": 844})
+    try:
+        browser_page.goto(out.as_uri())
+        cell = browser_page.locator("#catalog-body tr.catalog-truncated td")
+        cell.wait_for(state="attached", timeout=10_000)
+        style = cell.evaluate(
+            "el => { const s = getComputedStyle(el); return [s.textAlign, s.paddingTop]; }"
+        )
+        assert style == ["center", "14px"]
+
+        browser_page.locator('.view-button[data-view="graph"]').click()
+        field = browser_page.locator("#graph-search")
+        field.wait_for(state="visible", timeout=10_000)
+        row_box = browser_page.locator(".graph-search-row").bounding_box()
+        assert field.bounding_box()["width"] >= row_box["width"] - 1
+        assert browser_page.evaluate("document.documentElement.scrollWidth") <= 390
+    finally:
         browser_page.set_viewport_size(original)
 
 
@@ -1917,10 +1970,11 @@ def test_narrow_changes_view_wraps_long_names(browser_page, tmp_path):
             "dimensions": [],
         }
 
-    old = snap([{"id": "metrics/m1", "name": "One", "description": "short"}])
+    long_id = "metrics/" + LONG_UNBROKEN.lower()
+    old = snap([{"id": long_id, "name": LONG_UNBROKEN + "Old", "description": "short"}])
     new = snap(
         [
-            {"id": "metrics/m1", "name": "One", "description": LONG_UNBROKEN * 2},
+            {"id": long_id, "name": LONG_UNBROKEN + "Old", "description": LONG_UNBROKEN * 2},
             {"id": "metrics/m2", "name": LONG_UNBROKEN, "description": "d"},
         ]
     )
@@ -1931,7 +1985,14 @@ def test_narrow_changes_view_wraps_long_names(browser_page, tmp_path):
         browser_page.goto(out.as_uri() + "#view=changes")
         browser_page.wait_for_selector("#changes-body .change-row", timeout=10_000)
         assert browser_page.evaluate("document.documentElement.scrollWidth") <= 390
-        browser_page.locator("details.change-modified summary").first.click()
+        summary = browser_page.locator("details.change-modified summary").first
+        # A long modified name wraps beside the field count, not over it.
+        link_box = summary.locator(".change-link, .change-static").first.bounding_box()
+        count_box = summary.locator(".change-field-count").bounding_box()
+        assert count_box["y"] < link_box["y"] + 24
+        assert count_box["x"] >= link_box["x"] + link_box["width"]
+        assert count_box["x"] + count_box["width"] <= 390
+        summary.click()
         assert browser_page.evaluate("document.documentElement.scrollWidth") <= 390
         baseline = browser_page.locator(".changes-baseline").bounding_box()
         added = browser_page.locator(".change-count-added").bounding_box()
