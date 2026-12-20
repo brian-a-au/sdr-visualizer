@@ -1820,3 +1820,25 @@ def test_type_filter_chip_toggles_from_keyboard(browser_page, tmp_path):
     browser_page.keyboard.press("Space")
     assert metric.is_checked() is False
     assert browser_page.locator("#catalog-body tr[data-id] .dot-metric").count() == 0
+
+
+def test_narrow_catalog_renders_rows_as_cards(browser_page, tmp_path):
+    """At phone width the catalog stacks each row and never scrolls sideways."""
+    out = _render_to(tmp_path, "cja_snapshot_messy.json", "narrow.html")
+    original = browser_page.viewport_size
+    browser_page.set_viewport_size({"width": 390, "height": 844})
+    try:
+        browser_page.goto(out.as_uri())
+        browser_page.wait_for_selector("#catalog-body tr", state="attached", timeout=10_000)
+        assert browser_page.evaluate("document.documentElement.scrollWidth") <= 390
+        row = browser_page.locator("#catalog-body tr[data-id]").first
+        assert row.locator("td.col-modified").is_visible()
+        assert not row.locator("td.col-owner").is_visible()
+        assert not row.locator("td.col-tags").is_visible()
+        name_box = row.locator("td.col-name").bounding_box()
+        type_box = row.locator("td.col-type").bounding_box()
+        assert type_box["y"] >= name_box["y"] + name_box["height"] - 1
+        assert browser_page.locator('th[data-sort="modified_at"] .sort-button').is_visible()
+        assert not browser_page.locator("th.col-description").is_visible()
+    finally:
+        browser_page.set_viewport_size(original)

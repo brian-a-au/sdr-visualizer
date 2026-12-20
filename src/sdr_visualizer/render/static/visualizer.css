@@ -836,7 +836,52 @@ h1 {
   .footer { flex-direction: column; align-items: flex-start; gap: 4px; }
   h1 { font-size: 26px; }
   .filter-row { gap: 16px; }
-  .col-modified, .col-owner, .col-tags { display: none; }
+  .col-owner, .col-tags { display: none; }
+
+  /* Search label, field and result count stack instead of squeezing. */
+  .search-row { flex-wrap: wrap; gap: 6px 12px; }
+  .search-label, .result-count { flex-basis: 100%; }
+  #search-input { flex: 1 1 100%; max-width: none; }
+
+  /* Catalog rows become stacked cards; the sortable headers stay as a sort bar. */
+  .catalog-table, .catalog-table thead, .catalog-table tbody { display: block; }
+  .catalog-table thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--sdr-fixed-neutral-strong-text);
+  }
+  .catalog-table thead th { display: none; padding: 0; border: 0; }
+  .catalog-table thead th.sortable { display: block; }
+  .catalog-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
+    padding: 12px 0;
+  }
+  .catalog-table tbody td { display: block; padding: 0; text-align: left; }
+  .catalog-table tbody td.col-owner, .catalog-table tbody td.col-tags { display: none; }
+  .catalog-table tbody td.num { text-align: left; }
+  .catalog-table td.col-name { order: 0; flex-basis: 100%; max-width: none; }
+  .catalog-table td.col-type { order: 1; }
+  .catalog-table td.col-refs { order: 2; font-size: 12px; }
+  .catalog-table td.col-refs::before { content: "Used by "; color: var(--sdr-text-muted); }
+  .catalog-table td.col-refs.zero { color: var(--sdr-text-muted); }
+  .catalog-table td.col-modified { order: 3; }
+  .catalog-table td.col-modified::before { content: "Modified "; }
+  .catalog-table td.col-description {
+    order: 4;
+    flex-basis: 100%;
+    max-width: none;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .catalog-table tbody tr.catalog-truncated { display: block; }
   .detail-panel {
     top: auto;
     width: 100%;
