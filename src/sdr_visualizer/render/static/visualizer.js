@@ -353,6 +353,7 @@
     if (allTags.length > 4) {
       tags += '<span class="tag">+' + (allTags.length - 4) + "</span>";
     }
+    if (!tags) tags = "—";
     var desc = entry.description;
     var descHtml = desc
       ? escapeHtml(desc)

@@ -109,6 +109,7 @@ h1 {
   font-size: 13px;
 }
 .meta-item { display: flex; flex-direction: column; gap: 2px; }
+.meta-label .dot { width: 6px; height: 6px; margin-right: 6px; vertical-align: 1px; }
 .meta-label {
   font-size: 10px;
   letter-spacing: 0.12em;
@@ -179,7 +180,7 @@ h1 {
   color: var(--sdr-text-muted);
   font-weight: 500;
 }
-#search-input, #changes-search {
+#changes-search, #search-input {
   flex: 1;
   max-width: 480px;
   font: inherit;
@@ -191,7 +192,7 @@ h1 {
   background: var(--sdr-surface-panel);
   color: var(--sdr-text-primary);
 }
-#search-input:focus, #changes-search:focus {
+#changes-search:focus, #search-input:focus {
   outline: none;
   border-color: var(--sdr-text-primary);
 }
@@ -281,6 +282,16 @@ h1 {
 .dot-derived_field     { background: var(--sdr-component-derived-field); }
 .dot-segment           { background: var(--sdr-component-segment); }
 .dot-calculated_metric { background: var(--sdr-visualizer-calculated-metric); }
+
+/* The note about what reference counts cover sits in a light panel. */
+.reference-notes {
+  background: var(--sdr-surface-panel);
+  border: 1px solid var(--sdr-surface-emphasis);
+  border-radius: 2px;
+  padding: 2px 14px;
+  margin: 0 0 16px;
+}
+.reference-notes summary { cursor: pointer; }
 
 /* ---------- Catalog table ---------- */
 .catalog-table-wrap { overflow-x: auto; }
