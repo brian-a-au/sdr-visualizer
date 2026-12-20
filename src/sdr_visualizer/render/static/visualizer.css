@@ -325,15 +325,18 @@ h1 {
 .catalog-table thead th.sortable:hover,
 .catalog-table thead th.is-sorted { color: var(--sdr-text-primary); }
 /* Every sortable header shows an indicator; the sorted one shows direction. */
+/* The glyphs are visual only: aria-sort carries the state, so the empty
+ * alternative text keeps them out of each button's accessible name. */
 .catalog-table .sort-button::after {
   content: "↕";
+  content: "↕" / "";
   display: inline-block;
   margin-left: 6px;
   font-size: 10px;
-  color: var(--sdr-fixed-neutral-faint);
+  color: var(--sdr-text-muted);
 }
-.catalog-table th.is-sorted .sort-button::after { content: "↑"; color: inherit; }
-.catalog-table th.is-sorted.is-desc .sort-button::after { content: "↓"; }
+.catalog-table th.is-sorted .sort-button::after { content: "↑"; content: "↑" / ""; color: inherit; }
+.catalog-table th.is-sorted.is-desc .sort-button::after { content: "↓"; content: "↓" / ""; }
 .catalog-table .row-open {
   font: inherit;
   color: inherit;
@@ -840,7 +843,7 @@ h1 {
 }
 
 /* ---------- Mobile ---------- */
-@media (max-width: 720px) {
+@media screen and (max-width: 720px) {
   :root { --sdr-page-gutter: 20px; }
   .subtitle .separator, .footer .separator { display: none; }
   .subtitle { gap: 6px 10px; }
@@ -857,6 +860,7 @@ h1 {
   /* Catalog rows become stacked cards; the sortable headers stay as a sort bar. */
   .catalog-table, .catalog-table thead, .catalog-table tbody { display: block; }
   .catalog-table thead tr {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     gap: 4px 18px;
@@ -864,6 +868,17 @@ h1 {
     border-bottom: 1px solid var(--sdr-fixed-neutral-strong-text);
   }
   .catalog-table thead th { display: none; padding: 0; border: 0; }
+  /* The description cell stays visible in each card, so its header stays in
+   * the accessibility tree (visually hidden) to keep headers and cells paired. */
+  .catalog-table thead th.col-description {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .catalog-table thead th.sortable { display: block; }
   .catalog-table tbody tr {
     display: flex;
@@ -878,10 +893,13 @@ h1 {
   .catalog-table td.col-name { order: 0; flex-basis: 100%; max-width: none; }
   .catalog-table td.col-type { order: 1; }
   .catalog-table td.col-refs { order: 2; font-size: 12px; }
-  .catalog-table td.col-refs::before { content: "Used by "; color: var(--sdr-text-muted); }
+  .catalog-table td.col-refs::before { content: "Used by "; content: "Used by " / ""; color: var(--sdr-text-muted); }
   .catalog-table td.col-refs.zero { color: var(--sdr-text-muted); }
   .catalog-table td.col-modified { order: 3; }
-  .catalog-table td.col-modified::before { content: "Modified "; }
+  .catalog-table td.col-modified::before { content: "Modified "; content: "Modified " / ""; }
+  /* Long unbroken names, IDs and descriptions wrap inside the card. */
+  .catalog-table td.col-name, .catalog-table td.col-description { min-width: 0; }
+  .catalog-table .row-open, .catalog-table td .row-id, .catalog-table td.col-description { overflow-wrap: anywhere; }
   .catalog-table td.col-description {
     order: 4;
     flex-basis: 100%;
@@ -1006,14 +1024,18 @@ h1 {
 
 /* Changes on narrow screens: one count per line, the baseline on its own
  * line, and each ID under its name. Kept after the base rules it overrides. */
-@media (max-width: 720px) {
+@media screen and (max-width: 720px) {
   .changes-summary { flex-direction: column; gap: 2px; }
   .changes-summary .separator { display: none; }
   .changes-baseline { margin-left: 0; margin-top: 4px; }
   .changes-search-row { flex-wrap: wrap; gap: 6px; }
   .changes-search-row .search-label { flex-basis: 100%; }
   #changes-search { flex: 1 1 100%; max-width: none; }
-  .change-link, .change-static { display: inline-block; vertical-align: top; max-width: calc(100% - 72px); }
+  .change-link, .change-static { display: inline-block; vertical-align: top; max-width: 100%; }
+  /* Modified rows leave room for the disclosure marker and the field count. */
+  .change-modified summary .change-link,
+  .change-modified summary .change-static { max-width: calc(100% - 100px); }
+  .change-name, .change-field { overflow-wrap: anywhere; }
   .change-row .row-id { display: block; margin-left: 14px; overflow-wrap: anywhere; }
   .change-no-desc { display: block; margin-left: 14px; }
 }

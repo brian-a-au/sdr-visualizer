@@ -1824,13 +1824,16 @@ def test_type_filter_chip_toggles_from_keyboard(browser_page, tmp_path):
 
 def test_narrow_catalog_renders_rows_as_cards(browser_page, tmp_path):
     """At phone width the catalog stacks each row and never scrolls sideways."""
-    out = _render_to(tmp_path, "cja_snapshot_messy.json", "narrow.html")
+    snap = json.loads((FIXTURES / "cja_snapshot_messy.json").read_text(encoding="utf-8"))
+    snap["metrics"][0]["name"] = LONG_UNBROKEN
+    snap["metrics"][0]["id"] = "metrics/" + LONG_UNBROKEN.lower()
+    out = tmp_path / "narrow.html"
+    out.write_text(render(cja_adapt(snap)), encoding="utf-8")
     original = browser_page.viewport_size
     browser_page.set_viewport_size({"width": 390, "height": 844})
     try:
         browser_page.goto(out.as_uri())
         browser_page.wait_for_selector("#catalog-body tr", state="attached", timeout=10_000)
-        assert browser_page.evaluate("document.documentElement.scrollWidth") <= 390
         row = browser_page.locator("#catalog-body tr[data-id]").first
         assert row.locator("td.col-modified").is_visible()
         assert not row.locator("td.col-owner").is_visible()
@@ -1839,6 +1842,67 @@ def test_narrow_catalog_renders_rows_as_cards(browser_page, tmp_path):
         type_box = row.locator("td.col-type").bounding_box()
         assert type_box["y"] >= name_box["y"] + name_box["height"] - 1
         assert browser_page.locator('th[data-sort="modified_at"] .sort-button').is_visible()
-        assert not browser_page.locator("th.col-description").is_visible()
+
+        # Headers stay paired with the visible cells: the description header is
+        # visually hidden but still in the table, and the card labels are not read.
+        description_th = browser_page.locator("th.col-description")
+        assert description_th.evaluate("el => getComputedStyle(el).display") != "none"
+        assert description_th.bounding_box()["width"] <= 1
+        assert "Used by" not in row.locator("td.col-refs").aria_snapshot()
+
+        # A long unbroken name wraps inside its card instead of scrolling.
+        browser_page.fill("#search-input", LONG_UNBROKEN[:20])
+        browser_page.wait_for_function(
+            "document.querySelectorAll('#catalog-body tr[data-id]').length === 1"
+        )
+        assert browser_page.evaluate("document.documentElement.scrollWidth") <= 390
+        assert browser_page.evaluate(
+            "(w => w.scrollWidth <= w.clientWidth)(document.querySelector('.catalog-table-wrap'))"
+        )
+
+        # Printing keeps the full table even when the page is narrow.
+        browser_page.emulate_media(media="print")
+        assert (
+            browser_page.evaluate(
+                "getComputedStyle(document.querySelector('.catalog-table')).display"
+            )
+            == "table"
+        )
+    finally:
+        browser_page.emulate_media(media="screen")
+        browser_page.set_viewport_size(original)
+
+
+def test_narrow_changes_view_wraps_long_names(browser_page, tmp_path):
+    def snap(metrics):
+        return {
+            "metadata": {"Data View ID": "dv-narrow", "Generated At": "2026-04-01T00:00:00Z"},
+            "metrics": metrics,
+            "dimensions": [],
+        }
+
+    old = snap([{"id": "metrics/m1", "name": "One", "description": "short"}])
+    new = snap(
+        [
+            {"id": "metrics/m1", "name": "One", "description": LONG_UNBROKEN * 2},
+            {"id": "metrics/m2", "name": LONG_UNBROKEN, "description": "d"},
+        ]
+    )
+    out = _render_compare(tmp_path, "narrow-changes.html", old, new)
+    original = browser_page.viewport_size
+    browser_page.set_viewport_size({"width": 390, "height": 844})
+    try:
+        browser_page.goto(out.as_uri() + "#view=changes")
+        browser_page.wait_for_selector("#changes-body .change-row", timeout=10_000)
+        assert browser_page.evaluate("document.documentElement.scrollWidth") <= 390
+        browser_page.locator("details.change-modified summary").first.click()
+        assert browser_page.evaluate("document.documentElement.scrollWidth") <= 390
+        baseline = browser_page.locator(".changes-baseline").bounding_box()
+        added = browser_page.locator(".change-count-added").bounding_box()
+        assert baseline["y"] > added["y"]
+        row = browser_page.locator(".change-added").first
+        name_box = row.locator(".change-name").bounding_box()
+        id_box = row.locator(".row-id").bounding_box()
+        assert id_box["y"] >= name_box["y"] + name_box["height"] - 1
     finally:
         browser_page.set_viewport_size(original)
