@@ -1476,10 +1476,10 @@
     document.getElementById("changes-summary").innerHTML =
       '<span class="change-count change-count-added">+' + ch.added.length + " added" +
         changeTypeBreakdown(ch.added) + "</span>" +
-      '<span class="separator">·</span>' +
+      '<span class="separator" aria-hidden="true">·</span>' +
       '<span class="change-count change-count-removed">−' + ch.removed.length + " removed" +
         changeTypeBreakdown(ch.removed) + "</span>" +
-      '<span class="separator">·</span>' +
+      '<span class="separator" aria-hidden="true">·</span>' +
       '<span class="change-count change-count-modified">~' + ch.modified.length + " modified" +
         changeTypeBreakdown(ch.modified) + "</span>" +
       '<span class="changes-baseline">against ' + escapeHtml(baselineLabel) + "</span>";

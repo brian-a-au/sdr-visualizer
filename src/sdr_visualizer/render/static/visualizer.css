@@ -179,7 +179,7 @@ h1 {
   color: var(--sdr-text-muted);
   font-weight: 500;
 }
-#search-input {
+#search-input, #changes-search {
   flex: 1;
   max-width: 480px;
   font: inherit;
@@ -191,7 +191,7 @@ h1 {
   background: var(--sdr-surface-panel);
   color: var(--sdr-text-primary);
 }
-#search-input:focus {
+#search-input:focus, #changes-search:focus {
   outline: none;
   border-color: var(--sdr-text-primary);
 }
@@ -941,7 +941,8 @@ h1 {
 
 /* ---------- Changes view (comparative report) ---------- */
 .changes-header { padding-bottom: 16px; border-bottom: 1px solid var(--sdr-surface-emphasis); margin-bottom: 8px; }
-.changes-summary { display: flex; align-items: baseline; gap: 10px; font-size: 14px; }
+.changes-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 14px; }
+.changes-summary .separator { color: var(--sdr-fixed-neutral-faint); }
 .change-count { font-weight: 600; }
 .change-count-added    { color: var(--sdr-change-added); }
 .change-count-removed  { color: var(--sdr-change-removed); }
@@ -972,7 +973,7 @@ h1 {
 .change-list-removed { color: var(--sdr-change-removed); margin-right: 8px; }
 .changes-empty { color: var(--sdr-text-muted); }
 .changes-search-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
-#changes-search { flex: 1; max-width: 420px; }
+#changes-search { max-width: 420px; }
 .changes-status {
   display: flex;
   align-items: center;
@@ -991,6 +992,20 @@ h1 {
   cursor: pointer;
 }
 .progressive-button:hover { background: var(--sdr-fixed-neutral-soft-background); }
+
+/* Changes on narrow screens: one count per line, the baseline on its own
+ * line, and each ID under its name. Kept after the base rules it overrides. */
+@media (max-width: 720px) {
+  .changes-summary { flex-direction: column; gap: 2px; }
+  .changes-summary .separator { display: none; }
+  .changes-baseline { margin-left: 0; margin-top: 4px; }
+  .changes-search-row { flex-wrap: wrap; gap: 6px; }
+  .changes-search-row .search-label { flex-basis: 100%; }
+  #changes-search { flex: 1 1 100%; max-width: none; }
+  .change-link, .change-static { display: inline-block; vertical-align: top; max-width: calc(100% - 72px); }
+  .change-row .row-id { display: block; margin-left: 14px; overflow-wrap: anywhere; }
+  .change-no-desc { display: block; margin-left: 14px; }
+}
 
 /* ---------- Trend view ---------- */
 .trend-charts {
