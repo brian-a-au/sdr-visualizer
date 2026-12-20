@@ -60,8 +60,8 @@
   </div>
 </header>
 
-<nav class="view-nav ui">
-  <button type="button" class="view-button is-active" data-view="catalog">Catalog</button>
+<nav class="view-nav ui" aria-label="Report views">
+  <button type="button" class="view-button is-active" data-view="catalog" aria-current="page">Catalog</button>
   <button type="button" class="view-button" data-view="graph">Reference graph</button>
   {% if has_changes %}
   <button type="button" class="view-button" data-view="changes">Changes</button>
@@ -76,7 +76,7 @@
 {% if has_changes %}{% include "changes.html.j2" %}{% endif %}
 {% if has_trend %}{% include "trend.html.j2" %}{% endif %}
 
-<aside id="detail-panel" class="detail-panel" aria-hidden="true">
+<aside id="detail-panel" class="detail-panel" aria-hidden="true" aria-label="Component details" inert>
   <div class="detail-panel-inner">
     <button type="button" id="detail-close" class="detail-close ui" aria-label="Close detail panel">×</button>
     <div id="detail-body"></div>

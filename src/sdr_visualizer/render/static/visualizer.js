@@ -104,6 +104,7 @@
 
   var activeView = "catalog";
   var openDetailId = null;
+  var detailOpener = null;
 
   function updateHash() {
     var params = new URLSearchParams();
@@ -364,7 +365,7 @@
       '<tr data-id="' + escapeHtml(entry.id) + '">' +
         '<td class="col-name">' +
           '<div class="row-name-cell">' +
-            '<span>' + escapeHtml(entry.name) + "</span>" +
+            '<button type="button" class="row-open">' + escapeHtml(entry.name) + "</button>" +
           "</div>" +
           '<span class="row-id mono">' + escapeHtml(entry.id) + "</span>" +
         "</td>" +
@@ -381,9 +382,11 @@
   function updateHeaderSortIndicators() {
     $headers.forEach(function (th) {
       th.classList.remove("is-sorted", "is-desc");
+      th.removeAttribute("aria-sort");
       if (th.getAttribute("data-sort") === sortKey) {
         th.classList.add("is-sorted");
         if (sortDir === "desc") th.classList.add("is-desc");
+        th.setAttribute("aria-sort", sortDir === "desc" ? "descending" : "ascending");
       }
     });
   }
@@ -393,25 +396,38 @@
   function openDetail(id) {
     var entry = byId[id];
     if (!entry) return;
+    // Remember where keyboard focus was so closing the panel can return it.
+    if (!openDetailId && document.activeElement && !$detailPanel.contains(document.activeElement)) {
+      detailOpener = document.activeElement;
+    }
     openDetailId = id;
     updateHash();
     workspacePage = 0;
     $detailBody.innerHTML = detailHtml(entry);
     $detailPanel.classList.add("is-open");
     $detailPanel.setAttribute("aria-hidden", "false");
+    $detailPanel.inert = false;
     $detailOverlay.classList.add("is-open");
     $detailOverlay.setAttribute("aria-hidden", "false");
     document.body.style.overflow = "hidden";
+    // Also covers following a reference inside the panel, whose button is replaced.
+    $detailClose.focus({ preventScroll: true });
   }
 
   function closeDetail() {
+    var wasOpen = !!openDetailId;
     openDetailId = null;
     updateHash();
     $detailPanel.classList.remove("is-open");
     $detailPanel.setAttribute("aria-hidden", "true");
+    $detailPanel.inert = true;
     $detailOverlay.classList.remove("is-open");
     $detailOverlay.setAttribute("aria-hidden", "true");
     document.body.style.overflow = "";
+    if (wasOpen && detailOpener && document.contains(detailOpener)) {
+      detailOpener.focus({ preventScroll: true });
+    }
+    detailOpener = null;
   }
 
   function detailHtml(entry) {
@@ -854,7 +870,10 @@
     if ($changesView) $changesView.hidden = name !== "changes";
     if ($trendView) $trendView.hidden = name !== "trend";
     $viewButtons.forEach(function (b) {
-      b.classList.toggle("is-active", b.getAttribute("data-view") === name);
+      var isCurrent = b.getAttribute("data-view") === name;
+      b.classList.toggle("is-active", isCurrent);
+      if (isCurrent) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
     });
     if (name === "graph" && !graphState.initialized) {
       maybeInitGraph();

@@ -1768,3 +1768,55 @@ def test_trend_keyboard_paging_retains_interval_state(browser_page, tmp_path, ki
     browser_page.click('.view-button[data-view="catalog"]')
     browser_page.click('.view-button[data-view="trend"]')
     assert interval.locator(".trend-id").count() == 450
+
+
+def test_catalog_keyboard_sort_open_and_close(browser_page, tmp_path):
+    """Sorting, opening a row, and closing the panel all work from the keyboard."""
+    out = _render_to(tmp_path, "cja_snapshot_messy.json", "keyboard.html")
+    browser_page.goto(out.as_uri())
+    browser_page.wait_for_selector("#catalog-body tr", state="attached", timeout=10_000)
+
+    current = browser_page.locator('.view-button[aria-current="page"]')
+    assert current.get_attribute("data-view") == "catalog"
+    assert browser_page.locator("#detail-panel").evaluate("el => el.inert") is True
+
+    used_by = browser_page.locator('th[data-sort="in_degree"]')
+    assert used_by.get_attribute("aria-sort") is None
+    used_by.locator(".sort-button").press("Enter")
+    assert used_by.get_attribute("aria-sort") == "descending"
+    used_by.locator(".sort-button").press("Space")
+    assert used_by.get_attribute("aria-sort") == "ascending"
+    assert browser_page.locator("th[aria-sort]").count() == 1
+
+    first_open = browser_page.locator("#catalog-body tr[data-id] .row-open").first
+    row_id = first_open.evaluate("el => el.closest('tr').getAttribute('data-id')")
+    first_open.press("Enter")
+    browser_page.wait_for_selector("#detail-panel.is-open", timeout=5_000)
+    assert browser_page.evaluate("document.activeElement.id") == "detail-close"
+    assert "detail=" in browser_page.evaluate("location.hash")
+
+    browser_page.keyboard.press("Escape")
+    browser_page.wait_for_selector("#detail-panel:not(.is-open)", state="attached")
+    assert (
+        browser_page.evaluate(
+            "document.activeElement.classList.contains('row-open') && "
+            "document.activeElement.closest('tr').getAttribute('data-id')"
+        )
+        == row_id
+    )
+
+    browser_page.locator('.view-button[data-view="graph"]').press("Enter")
+    assert current.get_attribute("data-view") == "graph"
+    assert browser_page.locator(".view-button[aria-current]").count() == 1
+
+
+def test_type_filter_chip_toggles_from_keyboard(browser_page, tmp_path):
+    out = _render_to(tmp_path, "cja_snapshot_messy.json", "chips.html")
+    browser_page.goto(out.as_uri())
+    browser_page.wait_for_selector("#catalog-body tr", state="attached", timeout=10_000)
+    metric = browser_page.locator('#type-filter input[value="metric"]')
+    metric.focus()
+    assert browser_page.evaluate("document.activeElement.value") == "metric"
+    browser_page.keyboard.press("Space")
+    assert metric.is_checked() is False
+    assert browser_page.locator("#catalog-body tr[data-id] .dot-metric").count() == 0

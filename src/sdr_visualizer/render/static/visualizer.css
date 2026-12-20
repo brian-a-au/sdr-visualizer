@@ -254,7 +254,16 @@ h1 {
   color: var(--sdr-text-muted);
   transition: border-color 0.12s, color 0.12s, background 0.12s;
 }
-.chip input { display: none; }
+/* Visually hidden but still focusable, so the chips work from the keyboard. */
+.chip { position: relative; }
+.chip input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
 .chip:has(input:checked) {
   border-color: var(--sdr-text-primary);
   color: var(--sdr-text-primary);
@@ -294,14 +303,40 @@ h1 {
 }
 .catalog-table thead th.num { text-align: right; }
 .catalog-table thead th.sortable { cursor: pointer; user-select: none; }
-.catalog-table thead th.sortable:hover { color: var(--sdr-text-primary); }
-.catalog-table thead th.is-sorted::after {
-  content: "↑";
+.catalog-table .sort-button {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  padding: 0;
+  white-space: nowrap;
+}
+.catalog-table thead th.sortable:hover,
+.catalog-table thead th.is-sorted { color: var(--sdr-text-primary); }
+/* Every sortable header shows an indicator; the sorted one shows direction. */
+.catalog-table .sort-button::after {
+  content: "↕";
   display: inline-block;
   margin-left: 6px;
   font-size: 10px;
+  color: var(--sdr-fixed-neutral-faint);
 }
-.catalog-table thead th.is-sorted.is-desc::after { content: "↓"; }
+.catalog-table th.is-sorted .sort-button::after { content: "↑"; color: inherit; }
+.catalog-table th.is-sorted.is-desc .sort-button::after { content: "↓"; }
+.catalog-table .row-open {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  padding: 0;
+}
+.sort-button:focus-visible,
+.row-open:focus-visible,
+.view-button:focus-visible,
+.detail-close:focus-visible,
+.chip:has(input:focus-visible) {
+  outline: 2px solid var(--sdr-focus-ring);
+  outline-offset: 2px;
+}
 
 .catalog-table tbody tr {
   border-bottom: 1px solid var(--sdr-surface-emphasis);
