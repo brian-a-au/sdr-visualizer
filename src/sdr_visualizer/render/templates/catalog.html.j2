@@ -51,23 +51,25 @@
     </div>
   </div>
 
+  <div class="reference-notes">
   <p class="reference-help">References reflect dependencies discovered in this snapshot. Workspace project usage and indirect dependencies are not included.</p>
   <details class="reference-help">
     <summary>About reference counts</summary>
     <p id="catalog-used-by-help">Used by: Number of components in this snapshot that directly reference this component.</p>
     <p>Uses: Number of components in this snapshot directly referenced by this component.</p>
   </details>
+  </div>
   <div class="catalog-table-wrap">
     <table class="catalog-table">
       <thead>
         <tr>
-          <th class="col-name sortable" data-sort="name">Name</th>
-          <th class="col-type sortable" data-sort="type">Type</th>
-          <th class="col-description">Description</th>
-          <th class="col-tags">Tags</th>
-          <th class="col-refs sortable num" data-sort="in_degree" aria-describedby="catalog-used-by-help">Used by</th>
-          <th class="col-modified sortable" data-sort="modified_at">Modified</th>
-          <th class="col-owner">Owner</th>
+          <th scope="col" class="col-name sortable" data-sort="name"><button type="button" class="sort-button">Name</button></th>
+          <th scope="col" class="col-type sortable" data-sort="type"><button type="button" class="sort-button">Type</button></th>
+          <th scope="col" class="col-description">Description</th>
+          <th scope="col" class="col-tags">Tags</th>
+          <th scope="col" class="col-refs sortable num" data-sort="in_degree"><button type="button" class="sort-button" aria-describedby="catalog-used-by-help">Used by</button></th>
+          <th scope="col" class="col-modified sortable" data-sort="modified_at"><button type="button" class="sort-button">Modified</button></th>
+          <th scope="col" class="col-owner">Owner</th>
         </tr>
       </thead>
       <tbody id="catalog-body">

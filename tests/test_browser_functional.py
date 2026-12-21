@@ -1768,3 +1768,238 @@ def test_trend_keyboard_paging_retains_interval_state(browser_page, tmp_path, ki
     browser_page.click('.view-button[data-view="catalog"]')
     browser_page.click('.view-button[data-view="trend"]')
     assert interval.locator(".trend-id").count() == 450
+
+
+def test_catalog_keyboard_sort_open_and_close(browser_page, tmp_path):
+    """Sorting, opening a row, and closing the panel all work from the keyboard."""
+    out = _render_to(tmp_path, "cja_snapshot_messy.json", "keyboard.html")
+    browser_page.goto(out.as_uri())
+    browser_page.wait_for_selector("#catalog-body tr", state="attached", timeout=10_000)
+
+    current = browser_page.locator('.view-button[aria-current="page"]')
+    assert current.get_attribute("data-view") == "catalog"
+    assert browser_page.locator("#detail-panel").evaluate("el => el.inert") is True
+
+    used_by = browser_page.locator('th[data-sort="in_degree"]')
+    assert used_by.get_attribute("aria-sort") is None
+    used_by.locator(".sort-button").press("Enter")
+    assert used_by.get_attribute("aria-sort") == "descending"
+    used_by.locator(".sort-button").press("Space")
+    assert used_by.get_attribute("aria-sort") == "ascending"
+    assert browser_page.locator("th[aria-sort]").count() == 1
+    # Sort glyphs are visual only; aria-sort carries the state.
+    assert browser_page.get_by_role("button", name="Used by", exact=True).count() == 1
+
+    # Open a component that uses others, so the panel has references to follow.
+    source_id = browser_page.evaluate(
+        "JSON.parse(document.getElementById('sdr-data').textContent).graph.edges[0].source"
+    )
+    first_open = browser_page.locator(f'#catalog-body tr[data-id="{source_id}"] .row-open')
+    row_id = source_id
+    first_open.press("Enter")
+    browser_page.wait_for_selector("#detail-panel.is-open", timeout=5_000)
+    assert browser_page.evaluate("document.activeElement.id") == "detail-close"
+    assert "detail=" in browser_page.evaluate("location.hash")
+    assert browser_page.locator("#detail-panel").evaluate("el => el.inert") is False
+    assert browser_page.locator("#catalog-view").evaluate("el => el.inert") is True
+    assert browser_page.locator(".view-nav").evaluate("el => el.inert") is True
+
+    # Following a reference inside the panel keeps focus in the panel.
+    ref_link = browser_page.locator("#detail-body button.ref-link").first
+    ref_link.press("Enter")
+    assert browser_page.locator("#detail-panel.is-open").count() == 1
+    assert browser_page.evaluate("document.activeElement.id") == "detail-close"
+
+    # Focus leaves the panel before the panel is hidden from assistive tech.
+    browser_page.evaluate(
+        """() => {
+          const panel = document.getElementById('detail-panel');
+          const set = panel.setAttribute.bind(panel);
+          window.__hiddenWithFocus = null;
+          panel.setAttribute = (name, value) => {
+            if (name === 'aria-hidden' && value === 'true' && window.__hiddenWithFocus === null) {
+              window.__hiddenWithFocus = panel.contains(document.activeElement);
+            }
+            set(name, value);
+          };
+        }"""
+    )
+    browser_page.keyboard.press("Escape")
+    browser_page.wait_for_selector("#detail-panel:not(.is-open)", state="attached")
+    assert browser_page.evaluate("window.__hiddenWithFocus") is False
+    assert browser_page.locator("#detail-panel").evaluate("el => el.inert") is True
+    assert browser_page.locator("#catalog-view").evaluate("el => el.inert") is False
+    assert (
+        browser_page.evaluate(
+            "document.activeElement.classList.contains('row-open') && "
+            "document.activeElement.closest('tr').getAttribute('data-id')"
+        )
+        == row_id
+    )
+    # Escape with the panel already closed leaves focus and the URL alone.
+    hash_before = browser_page.evaluate("location.hash")
+    browser_page.keyboard.press("Escape")
+    assert browser_page.evaluate("location.hash") == hash_before
+    assert browser_page.evaluate("document.activeElement.classList.contains('row-open')")
+
+    browser_page.locator('.view-button[data-view="graph"]').press("Enter")
+    assert current.get_attribute("data-view") == "graph"
+    assert browser_page.locator(".view-button[aria-current]").count() == 1
+
+
+def test_type_filter_chip_toggles_from_keyboard(browser_page, tmp_path):
+    out = _render_to(tmp_path, "cja_snapshot_messy.json", "chips.html")
+    browser_page.goto(out.as_uri())
+    browser_page.wait_for_selector("#catalog-body tr", state="attached", timeout=10_000)
+    metric = browser_page.locator('#type-filter input[value="metric"]')
+    metric.focus()
+    assert browser_page.evaluate("document.activeElement.value") == "metric"
+    browser_page.keyboard.press("Space")
+    assert metric.is_checked() is False
+    assert browser_page.locator("#catalog-body tr[data-id] .dot-metric").count() == 0
+
+    # A mouse click on the chip label toggles exactly once.
+    browser_page.locator('#type-filter label.chip:has(input[value="metric"])').click()
+    assert metric.is_checked() is True
+
+    browser_page.locator('.view-button[data-view="graph"]').click()
+    graph_metric = browser_page.locator('#graph-type-filter input[value="metric"]')
+    graph_metric.focus()
+    assert browser_page.evaluate("document.activeElement.value") == "metric"
+    browser_page.keyboard.press("Space")
+    assert graph_metric.is_checked() is False
+
+
+LONG_UNBROKEN = "VeryLongUnbrokenComponentNameForOverflowTestingPurposesOnlyXYZ"
+
+
+def test_narrow_catalog_renders_rows_as_cards(browser_page, tmp_path):
+    """At phone width the catalog stacks each row and never scrolls sideways."""
+    snap = json.loads((FIXTURES / "cja_snapshot_messy.json").read_text(encoding="utf-8"))
+    snap["metrics"][0]["name"] = LONG_UNBROKEN
+    snap["metrics"][0]["id"] = "metrics/" + LONG_UNBROKEN.lower()
+    out = tmp_path / "narrow.html"
+    out.write_text(render(cja_adapt(snap)), encoding="utf-8")
+    original = browser_page.viewport_size
+    browser_page.set_viewport_size({"width": 390, "height": 844})
+    try:
+        browser_page.goto(out.as_uri())
+        browser_page.wait_for_selector("#catalog-body tr", state="attached", timeout=10_000)
+        row = browser_page.locator("#catalog-body tr[data-id]").first
+        assert row.locator("td.col-modified").is_visible()
+        assert not row.locator("td.col-owner").is_visible()
+        assert not row.locator("td.col-tags").is_visible()
+        name_box = row.locator("td.col-name").bounding_box()
+        type_box = row.locator("td.col-type").bounding_box()
+        assert type_box["y"] >= name_box["y"] + name_box["height"] - 1
+        assert browser_page.locator('th[data-sort="modified_at"] .sort-button').is_visible()
+
+        # Headers stay paired with the visible cells: the description header is
+        # visually hidden but still in the table, and the card labels are not read.
+        description_th = browser_page.locator("th.col-description")
+        assert description_th.evaluate("el => getComputedStyle(el).display") != "none"
+        assert description_th.bounding_box()["width"] <= 1
+        assert "Used by" not in row.locator("td.col-refs").aria_snapshot()
+
+        # A long unbroken name wraps inside its card instead of scrolling.
+        browser_page.fill("#search-input", LONG_UNBROKEN[:20])
+        browser_page.wait_for_function(
+            "document.querySelectorAll('#catalog-body tr[data-id]').length === 1"
+        )
+        assert browser_page.evaluate("document.documentElement.scrollWidth") <= 390
+        assert browser_page.evaluate(
+            "(w => w.scrollWidth <= w.clientWidth)(document.querySelector('.catalog-table-wrap'))"
+        )
+
+        # Printing keeps the full table even when the page is narrow, prints only
+        # the active sort arrow, and gives the reference notes the print border.
+        browser_page.emulate_media(media="print")
+        printed = browser_page.evaluate(
+            """() => ({
+              table: getComputedStyle(document.querySelector('.catalog-table')).display,
+              unsorted: getComputedStyle(
+                document.querySelector('th.sortable:not(.is-sorted) .sort-button'), '::after'
+              ).content,
+              notes: getComputedStyle(document.querySelector('.reference-notes')).borderTopColor,
+              rule: getComputedStyle(document.querySelector('.catalog-table thead th')).borderBottomColor,
+            })"""
+        )
+        assert printed["table"] == "table"
+        assert printed["unsorted"] == "none"
+        assert printed["notes"] == printed["rule"]
+    finally:
+        browser_page.emulate_media(media="screen")
+        browser_page.set_viewport_size(original)
+
+
+def test_narrow_truncated_catalog_and_graph_search(browser_page, tmp_path):
+    """On phones the truncation row stays centered and the graph search gets a full row."""
+    snap = {
+        "metadata": {"Data View ID": "dv-many", "Generated At": "2026-04-01T00:00:00Z"},
+        "metrics": [{"id": f"metrics/m{i}", "name": f"Metric {i}"} for i in range(1005)],
+        "dimensions": [],
+    }
+    out = tmp_path / "narrow-many.html"
+    out.write_text(render(cja_adapt(snap)), encoding="utf-8")
+    original = browser_page.viewport_size
+    browser_page.set_viewport_size({"width": 390, "height": 844})
+    try:
+        browser_page.goto(out.as_uri())
+        cell = browser_page.locator("#catalog-body tr.catalog-truncated td")
+        cell.wait_for(state="attached", timeout=10_000)
+        style = cell.evaluate(
+            "el => { const s = getComputedStyle(el); return [s.textAlign, s.paddingTop]; }"
+        )
+        assert style == ["center", "14px"]
+
+        browser_page.locator('.view-button[data-view="graph"]').click()
+        field = browser_page.locator("#graph-search")
+        field.wait_for(state="visible", timeout=10_000)
+        row_box = browser_page.locator(".graph-search-row").bounding_box()
+        assert field.bounding_box()["width"] >= row_box["width"] - 1
+        assert browser_page.evaluate("document.documentElement.scrollWidth") <= 390
+    finally:
+        browser_page.set_viewport_size(original)
+
+
+def test_narrow_changes_view_wraps_long_names(browser_page, tmp_path):
+    def snap(metrics):
+        return {
+            "metadata": {"Data View ID": "dv-narrow", "Generated At": "2026-04-01T00:00:00Z"},
+            "metrics": metrics,
+            "dimensions": [],
+        }
+
+    long_id = "metrics/" + LONG_UNBROKEN.lower()
+    old = snap([{"id": long_id, "name": LONG_UNBROKEN + "Old", "description": "short"}])
+    new = snap(
+        [
+            {"id": long_id, "name": LONG_UNBROKEN + "Old", "description": LONG_UNBROKEN * 2},
+            {"id": "metrics/m2", "name": LONG_UNBROKEN, "description": "d"},
+        ]
+    )
+    out = _render_compare(tmp_path, "narrow-changes.html", old, new)
+    original = browser_page.viewport_size
+    browser_page.set_viewport_size({"width": 390, "height": 844})
+    try:
+        browser_page.goto(out.as_uri() + "#view=changes")
+        browser_page.wait_for_selector("#changes-body .change-row", timeout=10_000)
+        assert browser_page.evaluate("document.documentElement.scrollWidth") <= 390
+        summary = browser_page.locator("details.change-modified summary").first
+        # A long modified name wraps beside the field count, not over it.
+        link_box = summary.locator(".change-link, .change-static").first.bounding_box()
+        count_box = summary.locator(".change-field-count").bounding_box()
+        assert count_box["y"] < link_box["y"] + 24
+        assert count_box["x"] >= link_box["x"] + link_box["width"]
+        assert count_box["x"] + count_box["width"] <= 390
+        summary.click()
+        assert browser_page.evaluate("document.documentElement.scrollWidth") <= 390
+        baseline = browser_page.locator(".changes-baseline").bounding_box()
+        added = browser_page.locator(".change-count-added").bounding_box()
+        assert baseline["y"] > added["y"]
+        row = browser_page.locator(".change-added").first
+        name_box = row.locator(".change-name").bounding_box()
+        id_box = row.locator(".row-id").bounding_box()
+        assert id_box["y"] >= name_box["y"] + name_box["height"] - 1
+    finally:
+        browser_page.set_viewport_size(original)
