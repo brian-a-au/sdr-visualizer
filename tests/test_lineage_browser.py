@@ -1107,7 +1107,23 @@ def test_high_fanout_local_svg_is_capped_and_full_graph_is_lazy(lineage_page, tm
     assert lineage_page.locator("#lineage-siblings li").count() == 1
     assert "dv-178" in lineage_page.locator("#lineage-siblings li").first.inner_text()
     lineage_page.set_viewport_size({"width": 390, "height": 844})
-    lineage_page.locator("#lineage-datasets button").last.click()
+    # Temporary diagnostics for the Linux WebKit failure in PR 185.
+    target = lineage_page.locator("#lineage-datasets button").last
+    before = target.evaluate("""b => { const r = b.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return {id: b.dataset.datasetId, rect: [r.left, r.top, r.width, r.height], scrollY, vw: innerWidth,
+              hit: hit && (hit.closest('[data-dataset-id]')?.dataset.datasetId || hit.id
+                || String(hit.className) || hit.tagName)}; }""")
+    target.click()
+    after = lineage_page.evaluate("""() => ({active: window.__cjaLineagePoc.getState().activeDatasetId,
+      focus: document.activeElement && (document.activeElement.id
+        || document.activeElement.dataset.datasetId || document.activeElement.tagName), scrollY})""")
+    engine = lineage_page.context.browser.browser_type.name
+    shots = Path("test-results")
+    shots.mkdir(exist_ok=True)
+    lineage_page.screenshot(path=str(shots / f"fanout-{engine}-{width}.png"), full_page=True)
+    print(f"DIAG {engine}-{width} before={before} after={after}")
+    assert after["active"] == "ds-119", (before, after)
     state = lineage_page.evaluate("window.__cjaLineagePoc.getState()")
     assert state["svgNodeCount"] <= 100
     assert state["svgEdgeCount"] <= 100
