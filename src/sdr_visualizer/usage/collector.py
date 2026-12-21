@@ -15,8 +15,7 @@ from copy import deepcopy
 from datetime import UTC, datetime
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
-from sdr_visualizer.core.interrupts import interrupt as _interrupt  # noqa: F401
-from sdr_visualizer.core.interrupts import interrupt_on_termination as _interrupt_on_termination
+from sdr_visualizer.core.interrupts import interrupt_on_termination
 from sdr_visualizer.core.workspace_usage import (
     CLOCK_REVERSAL_LIMITATION,
     NO_RESULTS_LIMITATION,
@@ -772,7 +771,7 @@ def collect_workspace_usage(
                 report("info", failed.describe())
         raise
     announce(source)
-    with _interrupt_on_termination():
+    with interrupt_on_termination():
         try:
             acquired = (
                 _acquire(request)

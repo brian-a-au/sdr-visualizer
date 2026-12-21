@@ -13,6 +13,7 @@ import pytest
 from test_workspace_usage_cli import acquisition, command
 
 from sdr_visualizer.cli.main import main
+from sdr_visualizer.core import interrupts
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.usage import collector, normalize, sdk_worker
 
@@ -217,9 +218,9 @@ def test_termination_routing_keeps_inherited_ignore(monkeypatch):
         pytest.skip("SIGHUP unavailable")
     previous = signal.signal(number, signal.SIG_IGN)
     try:
-        with collector._interrupt_on_termination():
+        with interrupts.interrupt_on_termination():
             assert signal.getsignal(number) is signal.SIG_IGN
-            assert signal.getsignal(signal.SIGTERM) is collector._interrupt
+            assert signal.getsignal(signal.SIGTERM) is interrupts.interrupt
         assert signal.getsignal(number) is signal.SIG_IGN
     finally:
         signal.signal(number, previous)
@@ -230,12 +231,12 @@ def test_termination_routing_restores_when_install_is_interrupted(monkeypatch):
     before = signal.getsignal(signal.SIGTERM)
 
     def install(number, handler):
-        if number != signal.SIGTERM and handler is collector._interrupt:
+        if number != signal.SIGTERM and handler is interrupts.interrupt:
             raise KeyboardInterrupt
         return real_signal(number, handler)
 
     monkeypatch.setattr(collector.signal, "signal", install)
-    with pytest.raises(KeyboardInterrupt), collector._interrupt_on_termination():
+    with pytest.raises(KeyboardInterrupt), interrupts.interrupt_on_termination():
         pass
     assert signal.getsignal(signal.SIGTERM) == before
 
@@ -246,7 +247,7 @@ def test_termination_signal_becomes_interrupt_then_restores(name):
     if number is None:
         pytest.skip(f"{name} unavailable")
     before = signal.getsignal(number)
-    with pytest.raises(KeyboardInterrupt), collector._interrupt_on_termination():
+    with pytest.raises(KeyboardInterrupt), interrupts.interrupt_on_termination():
         os.kill(os.getpid(), number)
         threading.Event().wait(5)  # The handler raises before this times out.
     assert signal.getsignal(number) == before
@@ -258,8 +259,8 @@ def test_termination_routing_restores_default_for_foreign_handler(monkeypatch):
     monkeypatch.setattr(
         collector.signal, "signal", lambda number, handler: installed.__setitem__(number, handler)
     )
-    with collector._interrupt_on_termination():
-        assert set(installed.values()) == {collector._interrupt}
+    with interrupts.interrupt_on_termination():
+        assert set(installed.values()) == {interrupts.interrupt}
     assert set(installed.values()) == {signal.SIG_DFL}
 
 
@@ -269,7 +270,7 @@ def test_termination_routing_is_inert_off_main_thread(monkeypatch):
     entered = []
 
     def run():
-        with collector._interrupt_on_termination():
+        with interrupts.interrupt_on_termination():
             entered.append(True)
 
     thread = threading.Thread(target=run)
@@ -285,7 +286,7 @@ def test_termination_routing_skips_signals_platform_lacks(monkeypatch):
     monkeypatch.setattr(
         collector.signal, "signal", lambda number, handler: installed.append(number)
     )
-    with collector._interrupt_on_termination():
+    with interrupts.interrupt_on_termination():
         pass
     assert installed == [signal.SIGTERM, signal.SIGTERM]
 
