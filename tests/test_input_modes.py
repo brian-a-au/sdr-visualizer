@@ -835,3 +835,22 @@ def test_shell_out_duplicate_keys_is_domain_error(monkeypatch):
     ) as raised:
         shell_cja("dv_xyz")
     assert "secret_name" not in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    ("names", "at", "expected"),
+    [
+        (["2026-04-25T091400", "2026-04-25T181500"], None, "2026-04-25T181500"),
+        (["2026-04-25T0914", "2026-04-25T1815"], None, "2026-04-25T1815"),
+        (["2026-04-25_091400", "2026-04-25_181500"], "2026-04-25T10:00", "2026-04-25_091400"),
+        (["prod_2026-04-25_v1", "prod_2026-04-25_v2"], None, "prod_2026-04-25_v2"),
+        # Digits that are not a time stay a label.
+        (["2026-04-25_9999", "2026-04-24T23-00"], None, "2026-04-25_9999"),
+        (["2026-04-25_12345678", "2026-04-25T00-01"], None, "2026-04-25T00-01"),
+    ],
+)
+def test_directory_picks_the_newest_same_day_snapshot(names, at, expected, tmp_path):
+    for name in names:
+        (tmp_path / f"{name}.json").write_text("{}", encoding="utf-8")
+    _, source = load_snapshot(str(tmp_path), at=at)
+    assert Path(source).stem == expected

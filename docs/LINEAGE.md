@@ -118,7 +118,7 @@ Keep live reports private to their authorized audience. The repository
 
 | Result | Next step |
 |---|---|
-| `invalid-structure` | Supply CJA `--list-datasets` discovery JSON; AA and CJA component snapshots are unsupported. |
+| `invalid-structure` | Supply CJA `--list-datasets` discovery JSON; AA and CJA component snapshots are unsupported. A file with more than 250,000 JSON values is also rejected with this code; reduce the discovery scope. |
 | `invalid-json` / `invalid-utf8` | Save complete UTF-8 JSON output, without terminal messages mixed into it. |
 | `saved-read-failed` | Check that the saved file exists and is readable. |
 | `executable-invalid` | Use an absolute, current-user-owned executable that is not group/world writable. |

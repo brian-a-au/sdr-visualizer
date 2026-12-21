@@ -19,6 +19,12 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   it started and removes the temporary snapshot, for `sdr-visualizer` and
   `cja-lineage --live`. The exit code is 1 and nothing is written.
 - An exporter log line that is not valid UTF-8 no longer rejects a good snapshot.
+- `cja-lineage` accepts a Connection named "NA". Before, that name was read as a
+  missing value and the whole file was rejected.
+- Directory mode and `--at` read filename times without separators, such as
+  `T091400`. Between files with the same time, the last name wins, as in
+  `--trend`.
+- Empty owner, data type and data view name cells no longer show as "nan".
 
 ## [1.4.2] - 2026-12-21
 

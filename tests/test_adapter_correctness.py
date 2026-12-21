@@ -465,3 +465,23 @@ def test_inventory_resolution_change_does_not_modify_consumer():
     interval = build_trend([old, new], capped=False)["intervals"][0]
     assert interval["modified"] == []
     assert interval["added"] == ["variables/channel"]
+
+
+def test_empty_cja_cells_are_missing_not_nan():
+    nan = float("nan")
+    snapshot = json.loads(
+        (Path("tests/fixtures") / "cja_snapshot_minimal.json").read_text(encoding="utf-8")
+    )
+    snapshot["metadata"]["Data View Name"] = nan
+    snapshot["metrics"][0]["owner"] = nan
+    impl = cja_adapt(snapshot)
+    assert impl.metrics[0].owner is None
+    assert impl.instance_name != "nan"
+
+
+def test_empty_aa_owner_is_missing_not_nan():
+    snapshot = json.loads(
+        (Path("tests/fixtures") / "aa_snapshot_clean.json").read_text(encoding="utf-8")
+    )
+    snapshot["metrics"][0]["owner_id"] = float("nan")
+    assert aa_adapt(snapshot).metrics[0].owner is None
