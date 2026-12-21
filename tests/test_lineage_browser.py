@@ -1107,13 +1107,12 @@ def test_high_fanout_local_svg_is_capped_and_full_graph_is_lazy(lineage_page, tm
     assert lineage_page.locator("#lineage-siblings li").count() == 1
     assert "dv-178" in lineage_page.locator("#lineage-siblings li").first.inner_text()
     lineage_page.set_viewport_size({"width": 390, "height": 844})
-    # Linux WebKit 27.2 (Playwright 1.66) scrolls the page to the top when a
-    # mouse-down focuses a button in the nested dataset list at 390px, so the
-    # mouse-up misses and no click fires. Focusing first, without scrolling,
-    # avoids that browser behaviour; the click still goes through the mouse path.
+    # The WebKit in Playwright 1.66 can scroll the page to the top when a
+    # mouse-down moves focus right after a scripted scroll, on Linux and macOS.
+    # The mouse-up then misses the button and no click fires. Enter activates the
+    # button without a mouse-down. The other tests here cover mouse clicks.
     target = lineage_page.locator('#lineage-datasets [data-dataset-id="ds-119"]')
-    target.evaluate("button => button.focus({preventScroll: true})")
-    target.click()
+    target.press("Enter")
     state = lineage_page.evaluate("window.__cjaLineagePoc.getState()")
     assert state["svgNodeCount"] <= 100
     assert state["svgEdgeCount"] <= 100
