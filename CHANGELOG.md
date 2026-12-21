@@ -4,6 +4,10 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-20
+
+No exit code, payload, color pack or credential changes in this release.
+
 ### Changed
 
 - The HTML report works better from the keyboard. Sortable catalog headers
@@ -1361,7 +1365,8 @@ The following are explicitly internal and may change without notice:
 - Workspace project visualization (v0.4)
 - Schema map view (v0.5)
 
-[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.4.1
 [1.4.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.4.0
 [1.3.4]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.4
 [1.3.3]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.3.3
