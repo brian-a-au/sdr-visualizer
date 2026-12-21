@@ -33,8 +33,14 @@
   // name/description/formula text in the payload) and far cheaper than
   // recomputing per keystroke.
   var byId = Object.create(null);
+  // cja_auto_sdr writes a derived field twice with one ID: as a metric or
+  // dimension row, and as a derived field. Reference links and the URL use the
+  // ID alone. A catalog or change row also gives its type, so it opens itself.
+  var byTypeAndId = new Map();
+  function typedKey(type, id) { return JSON.stringify([type, id]); }
   catalog.forEach(function (entry) {
     byId[entry.id] = entry;
+    byTypeAndId.set(typedKey(entry.type, entry.id), entry);
     entry._search = [
       entry.id || "",
       entry.name || "",
@@ -104,6 +110,7 @@
 
   var activeView = "catalog";
   var openDetailId = null;
+  var openDetailEntry = null;
   var detailOpener = null;
 
   function updateHash() {
@@ -363,7 +370,7 @@
     var descClass = desc || entry.formula_text ? "col-description" : "col-description is-missing";
     var refs = entry.in_degree || 0;
     return (
-      '<tr data-id="' + escapeHtml(entry.id) + '">' +
+      '<tr data-id="' + escapeHtml(entry.id) + '" data-type="' + escapeHtml(entry.type) + '">' +
         '<td class="col-name">' +
           '<div class="row-name-cell">' +
             '<button type="button" class="row-open">' + escapeHtml(entry.name) + "</button>" +
@@ -394,14 +401,15 @@
 
   /* ----- Detail panel ----- */
 
-  function openDetail(id) {
-    var entry = byId[id];
+  function openDetail(id, type) {
+    var entry = (type && byTypeAndId.get(typedKey(type, id))) || byId[id];
     if (!entry) return;
     // Remember where keyboard focus was so closing the panel can return it.
     if (!openDetailId && document.activeElement && !$detailPanel.contains(document.activeElement)) {
       detailOpener = document.activeElement;
     }
     openDetailId = id;
+    openDetailEntry = entry;
     updateHash();
     workspacePage = 0;
     $detailBody.innerHTML = detailHtml(entry);
@@ -412,6 +420,8 @@
     $detailOverlay.classList.add("is-open");
     $detailOverlay.setAttribute("aria-hidden", "false");
     document.body.style.overflow = "hidden";
+    // The panel keeps its scroll position, so start each component at its name.
+    $detailPanel.scrollTop = 0;
     // Also covers following a reference inside the panel, whose button is replaced.
     $detailClose.focus({ preventScroll: true });
   }
@@ -419,6 +429,7 @@
   function closeDetail() {
     if (!openDetailId) return;
     openDetailId = null;
+    openDetailEntry = null;
     updateHash();
     // Wake the page and move focus out of the panel before hiding it, so the
     // panel is never aria-hidden while it still holds focus.
@@ -783,10 +794,13 @@
   $body.addEventListener("click", function (event) {
     if (event.target.closest("#show-all-rows")) {
       renderRows(lastFiltered, true);
+      // The pressed button is gone. Continue from the first row it added.
+      var firstNew = $body.querySelectorAll(".row-open")[ROW_RENDER_CAP];
+      if (firstNew) firstNew.focus({ preventScroll: true });
       return;
     }
     var row = event.target.closest("tr[data-id]");
-    if (row) openDetail(row.getAttribute("data-id"));
+    if (row) openDetail(row.getAttribute("data-id"), row.getAttribute("data-type"));
   });
 
   $detailClose.addEventListener("click", closeDetail);
@@ -801,7 +815,7 @@
       var direction = pageButton.getAttribute("data-workspace-page");
       workspacePage += direction === "next" ? 1 : -1;
       var pageContainer = $detailBody.querySelector(".workspace-project-page");
-      pageContainer.innerHTML = workspaceProjectPage(workspaceRow(byId[openDetailId]));
+      pageContainer.innerHTML = workspaceProjectPage(workspaceRow(openDetailEntry));
       // Replacing a page removes the old focused button. Keep keyboard users
       // on the same control, or the available opposite control on the last page.
       var focusButton = pageContainer.querySelector('[data-workspace-page="' + direction + '"]:not(:disabled)') || pageContainer.querySelector('button:not(:disabled)');
@@ -900,7 +914,17 @@
   }
 
   $viewButtons.forEach(function (b) {
-    b.addEventListener("click", function () { showView(b.getAttribute("data-view")); });
+    b.addEventListener("click", function () {
+      var name = b.getAttribute("data-view");
+      if (name === activeView) return;
+      showView(name);
+      // The tabs stay on screen while a long view scrolls. Start the next view
+      // at its top, not at the scroll position of the view before it.
+      var nav = b.closest(".view-nav");
+      var section = document.getElementById(name + "-view");
+      var top = section.getBoundingClientRect().top + window.scrollY - nav.offsetHeight;
+      if (window.scrollY > top) window.scrollTo(0, top);
+    });
   });
 
   function maybeInitGraph() {
@@ -1343,7 +1367,7 @@
     if (linkable && byId[entry.id]) {
       return (
         '<button type="button" class="ref-link change-link" data-id="' +
-        escapeHtml(entry.id) + '">' + label + "</button>"
+        escapeHtml(entry.id) + '" data-type="' + escapeHtml(entry.type) + '">' + label + "</button>"
       );
     }
     return '<span class="change-static">' + label + "</span>";
@@ -1388,7 +1412,7 @@
   function renderChangeRow(item) {
     var entry = item.entry;
     if (item.kind === "added") {
-      var catalogEntry = byId[entry.id];
+      var catalogEntry = byTypeAndId.get(typedKey(entry.type, entry.id));
       var noDesc = catalogEntry && !catalogEntry.description
         ? '<span class="change-no-desc ui">no description</span>'
         : "";
@@ -1440,8 +1464,10 @@
     ].forEach(function (group) {
       var rows = visible.filter(function (item) { return item.kind === group[0]; });
       if (!rows.length) return;
+      var matching = changesState.filtered.filter(function (item) { return item.kind === group[0]; }).length;
+      var count = rows.length < matching ? rows.length + " of " + matching : matching;
       parts.push(
-        '<h2 class="change-group-title ui">' + group[1] + " (" + rows.length + ")</h2>"
+        '<h2 class="change-group-title ui">' + group[1] + " (" + count + ")</h2>"
       );
       rows.forEach(function (item) { parts.push(renderChangeRow(item)); });
     });
@@ -1530,7 +1556,7 @@
       // A link inside <summary> must open the detail panel, not toggle the
       // <details> element — preventDefault cancels the toggle.
       event.preventDefault();
-      openDetail(btn.getAttribute("data-id"));
+      openDetail(btn.getAttribute("data-id"), btn.getAttribute("data-type"));
     });
 
     var changesSearchDebounceTimer = null;

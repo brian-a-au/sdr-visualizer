@@ -2003,3 +2003,123 @@ def test_narrow_changes_view_wraps_long_names(browser_page, tmp_path):
         assert id_box["y"] >= name_box["y"] + name_box["height"] - 1
     finally:
         browser_page.set_viewport_size(original)
+
+
+def _many_metrics(count: int) -> dict:
+    snap = json.loads((FIXTURES / "cja_snapshot_minimal.json").read_text(encoding="utf-8"))
+    snap = {key: snap[key] for key in ("metadata", "data_view")}
+    snap["metrics"] = [
+        {
+            "id": f"metrics/m{index:04d}",
+            "name": f"Metric {index:04d}",
+            "description": "Long text. " * 200,
+        }
+        for index in range(count)
+    ]
+    snap["dimensions"] = []
+    return snap
+
+
+def _render_many_metrics(tmp_path: Path, count: int, name: str) -> Path:
+    out = tmp_path / name
+    out.write_text(render(cja_adapt(_many_metrics(count))), encoding="utf-8")
+    return out
+
+
+def test_detail_panel_starts_each_component_at_its_name(browser_page, tmp_path):
+    browser_page.set_viewport_size({"width": 1280, "height": 500})
+    browser_page.goto(_render_many_metrics(tmp_path, 3, "panel-top.html").as_uri())
+    panel = browser_page.locator("#detail-panel")
+    browser_page.locator(".row-open").nth(0).click()
+    panel.evaluate("node => { node.scrollTop = node.scrollHeight; }")
+    assert panel.evaluate("node => node.scrollTop") > 100
+    browser_page.keyboard.press("Escape")
+    browser_page.locator(".row-open").nth(1).click()
+    assert browser_page.locator(".detail-name").inner_text() == "Metric 0001"
+    assert panel.evaluate("node => node.scrollTop") == 0
+
+
+def test_show_all_moves_focus_to_the_first_added_row(browser_page, tmp_path):
+    browser_page.goto(_render_many_metrics(tmp_path, 1005, "show-all.html").as_uri())
+    browser_page.locator("#show-all-rows").press("Enter")
+    assert browser_page.locator(".row-open").count() == 1005
+    assert browser_page.evaluate("document.activeElement.textContent") == "Metric 1000"
+
+
+def test_switching_views_starts_at_the_top(browser_page, tmp_path):
+    browser_page.set_viewport_size({"width": 1280, "height": 500})
+    old, new = _compare_pair()
+    out = _render_compare(tmp_path, "view-top.html", old, new)
+    browser_page.goto(out.as_uri())
+    browser_page.evaluate("document.body.style.minHeight = '5000px'; window.scrollTo(0, 3000)")
+    browser_page.locator('.view-button[data-view="changes"]').click()
+    nav_bottom = browser_page.locator(".view-nav").evaluate(
+        "node => node.getBoundingClientRect().bottom"
+    )
+    top = browser_page.locator("#changes-view").evaluate("node => node.getBoundingClientRect().top")
+    assert abs(top - nav_bottom) <= 1
+
+
+def test_each_row_of_a_derived_field_opens_itself(browser_page, tmp_path):
+    out = _render_to(tmp_path, "cja_snapshot_derived_shared_ids.json", "derived-rows.html")
+    browser_page.goto(out.as_uri())
+    rows = browser_page.locator('tr[data-id="metrics/example_derived_flag"]')
+    assert rows.count() == 2
+    seen = set()
+    for index in range(2):
+        row_type = rows.nth(index).locator(".col-type").inner_text()
+        rows.nth(index).locator(".row-open").click()
+        panel_type = browser_page.locator(".detail-eyebrow").inner_text()
+        assert panel_type.lower() == row_type.lower()
+        seen.add(panel_type.lower())
+        browser_page.keyboard.press("Escape")
+    assert len(seen) == 2
+
+
+def test_long_ids_wrap_in_the_detail_panel(browser_page, tmp_path):
+    browser_page.set_viewport_size({"width": 390, "height": 844})
+    snap = _many_metrics(1)
+    long_id = "variables/_experience.analytics.customDimensions.eVars.eVar1"
+    snap["dimensions"] = [{"id": long_id, "name": long_id}]
+    snap["segments"] = {
+        "segments": [
+            {
+                "segment_id": "s_long",
+                "segment_name": "Long",
+                "definition_json": json.dumps(
+                    {
+                        "func": "segment",
+                        "container": {
+                            "func": "container",
+                            "context": "hits",
+                            "pred": {
+                                "func": "streq",
+                                "str": "x",
+                                "val": {"func": "attr", "name": long_id},
+                            },
+                        },
+                    }
+                ),
+            }
+        ]
+    }
+    out = tmp_path / "long-ids.html"
+    out.write_text(render(cja_adapt(snap)), encoding="utf-8")
+    browser_page.goto(out.as_uri())
+    for component in ["s_long", long_id]:
+        browser_page.locator(f'tr[data-id="{component}"] .row-open').click()
+        assert long_id in browser_page.locator("#detail-body").inner_text()
+        assert browser_page.locator("#detail-panel").evaluate(
+            "node => node.scrollWidth <= node.clientWidth"
+        )
+        browser_page.keyboard.press("Escape")
+
+
+def test_change_headings_count_every_match(browser_page, tmp_path):
+    out = _render_many_changes(tmp_path, "heading-counts.html")
+    browser_page.goto(out.as_uri())
+    browser_page.locator('.view-button[data-view="changes"]').click()
+    heading = browser_page.locator(".change-group-title").first.text_content()
+    added = browser_page.locator(".change-count-added").text_content()
+    total = added.split(" ")[0].lstrip("+")
+    assert heading == f"Added (250 of {total})"

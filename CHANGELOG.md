@@ -17,6 +17,14 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   such as Cmd or Ctrl with `+`, `-` or `0`, and Alt with the left arrow key.
 - Long names without spaces no longer make the lineage report scroll sideways on
   narrow screens.
+- The catalog's detail panel now starts each component at its name, instead of
+  at the scroll position of the component before it.
+- The Metric or Dimension row of a CJA derived field now opens its own details,
+  instead of the derived-field entry that has the same ID.
+- "Show all" in the catalog moves keyboard focus to the first added row, and
+  switching between views starts the new view at its top.
+- Changes headings count every matching change, not only the rows on screen.
+- Long IDs wrap in the detail panel.
 
 ## [1.4.1] - 2026-12-20
 
