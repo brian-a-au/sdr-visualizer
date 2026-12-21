@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
+import pytest
 from conftest import extract_payload as _embedded_payload
 
 from sdr_visualizer.cli.main import main
@@ -222,3 +224,79 @@ def test_json_flag_write_failure_preserves_html_and_exits_1(tmp_path, capsys):
     err = capsys.readouterr().err
     assert f"sdr-visualizer: could not write {json_out}" in err
     assert "Traceback" not in err
+
+
+CLEAN = str(FIXTURES / "cja_snapshot_clean.json")
+
+
+def test_title_that_cannot_be_encoded_keeps_the_old_report(tmp_path, capsys):
+    output = tmp_path / "out.html"
+    output.write_text("old report", encoding="utf-8")
+    with pytest.raises(SystemExit) as exc_info:
+        main([CLEAN, "--output", str(output), "--title", "Caf\udce9"])
+    assert exc_info.value.code == 3
+    assert "--title" in capsys.readouterr().err
+    assert output.read_text(encoding="utf-8") == "old report"
+
+
+def test_failed_write_keeps_the_old_report(tmp_path, monkeypatch, capsys):
+    output = tmp_path / "out.html"
+    output.write_text("old report", encoding="utf-8")
+
+    def disk_full(_source, _target):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("sdr_visualizer.cli.workspace_usage.os.replace", disk_full)
+    assert main([CLEAN, "--output", str(output)]) == 1
+    err = capsys.readouterr().err
+    assert err.count("could not write") == 1
+    assert output.read_text(encoding="utf-8") == "old report"
+    assert [path.name for path in tmp_path.iterdir()] == ["out.html"]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX links and permissions")
+def test_report_write_keeps_a_symlink_and_the_file_mode(tmp_path):
+    target = tmp_path / "real.html"
+    target.write_text("old report", encoding="utf-8")
+    target.chmod(0o640)
+    link = tmp_path / "latest.html"
+    link.symlink_to(target)
+    assert main([CLEAN, "--output", str(link), "--quiet"]) == 0
+    assert link.is_symlink()
+    assert "old report" not in target.read_text(encoding="utf-8")
+    assert target.stat().st_mode & 0o777 == 0o640
+
+
+@pytest.mark.skipif(not Path("/dev/null").exists(), reason="needs a device file")
+def test_report_can_be_written_to_a_device():
+    assert main([CLEAN, "--output", "/dev/null", "--quiet"]) == 0
+    assert not Path("/dev/null").is_file()
+
+
+@pytest.mark.parametrize("option", ["--compare-to", "--json", "--output"])
+def test_empty_option_values_are_rejected(option, capsys):
+    with pytest.raises(SystemExit) as exc_info:
+        main([CLEAN, option, ""])
+    assert exc_info.value.code == 3
+    assert option in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("options", "code", "message"),
+    [
+        (["--compare-to", "-"], 3, "does not accept stdin"),
+        (["--compare-to", "missing.json"], 3, "snapshot path not found"),
+        (["--output", "missing/out.html"], 1, "its folder does not exist"),
+        (["--output", "same.html", "--json", "same.html"], 3, "aliases"),
+    ],
+)
+def test_option_errors_are_reported_before_a_live_export(
+    options, code, message, tmp_path, monkeypatch, capsys
+):
+    def export(*_args, **_kwargs):
+        raise AssertionError("the live export was started")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sdr_visualizer.cli.main.shell_cja", export)
+    assert main(["--dataview", "dv_example", *options]) == code
+    assert message in capsys.readouterr().err

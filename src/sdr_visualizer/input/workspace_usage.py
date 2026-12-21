@@ -27,7 +27,7 @@ def _constant(value):
 def load_workspace_usage(path: str | Path) -> dict:
     """Read at most the cap plus one byte, rejecting special files and JSON ambiguity."""
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
         with os.fdopen(fd, "rb") as stream:
             if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
                 raise InvalidSnapshotError("Workspace usage must be a regular JSON file")

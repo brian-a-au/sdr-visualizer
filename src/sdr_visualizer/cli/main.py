@@ -73,6 +73,9 @@ _WINDOWS_RESERVED_NAMES = {
 _UNSAFE_FILENAME_RUN = re.compile(r"[^A-Za-z0-9._-]+")
 
 
+_STDIN_BASELINE_ERROR = "--compare-to does not accept stdin ('-'); pass a file or directory"
+
+
 class _ArgumentParser(argparse.ArgumentParser):
     """Remap argparse's exit 2 to the public 0/1/3 CLI contract."""
 
@@ -90,6 +93,12 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(
             "provide exactly one of: snapshot path/directory/'-', --dataview ID, or --rsid ID"
         )
+    for option in ("compare_to", "json", "output"):
+        # An unset shell variable arrives as an empty value.
+        if getattr(args, option) == "":
+            parser.error(f"--{option.replace('_', '-')} needs a value; it is empty")
+    if args.title is not None and not _encodable(args.title):
+        parser.error("--title contains characters that are not valid Unicode text")
     if args.trend and args.compare_to:
         parser.error("--trend and --compare-to are mutually exclusive")
     if args.trend and (args.dataview or args.rsid):
@@ -118,6 +127,15 @@ def main(argv: list[str] | None = None) -> int:
     usage_enabled = args.collect_workspace_usage or args.workspace_usage is not None
     usage = None
     usage_output_path = None
+    if (args.dataview or args.rsid) and not usage_enabled:
+        for value in (args.output, args.json):
+            if value and not Path(value).parent.is_dir():
+                # The same exit code as a failed write, but before the export.
+                print(
+                    f"sdr-visualizer: could not write {value}: its folder does not exist",
+                    file=sys.stderr,
+                )
+                return RUNTIME_ERROR
     try:
         if usage_enabled or any(
             getattr(args, name) is not None
@@ -154,6 +172,8 @@ def main(argv: list[str] | None = None) -> int:
             from sdr_visualizer.input.workspace_usage import load_workspace_usage
 
             usage = load_workspace_usage(args.workspace_usage)
+        if args.dataview or args.rsid:
+            _check_before_live_export(args)
         trend = None
         if args.trend:
             impl, trend, contributing_impls = _load_trend(args)
@@ -290,8 +310,10 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"sdr-visualizer: wrote {path}", file=sys.stderr)
         return SUCCESS
 
+    from sdr_visualizer.cli.workspace_usage import write_report
+
     try:
-        output_path.write_text(html, encoding="utf-8")
+        write_report(output_path, html)
     except OSError as exc:
         print(f"sdr-visualizer: could not write {output_path}: {exc}", file=sys.stderr)
         return RUNTIME_ERROR
@@ -309,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 return INPUT_VALIDATION_ERROR
         try:
-            json_output_path.write_text(json_text, encoding="utf-8")
+            write_report(json_output_path, json_text)
         except OSError as exc:
             print(f"sdr-visualizer: could not write {args.json}: {exc}", file=sys.stderr)
             return RUNTIME_ERROR
@@ -468,11 +490,33 @@ def _emit_compatibility_warnings(implementations: list[Implementation]) -> None:
             )
 
 
+def _encodable(text: str) -> bool:
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def _check_before_live_export(args: argparse.Namespace) -> None:
+    """Report option errors before a live export, which can take minutes."""
+    if args.compare_to is not None:
+        if args.compare_to == STDIN_TOKEN:
+            raise InvalidSnapshotError(_STDIN_BASELINE_ERROR)
+        if not Path(args.compare_to).exists():
+            raise InvalidSnapshotError(f"snapshot path not found: {args.compare_to}")
+    json_output = Path(args.json) if args.json else None
+    if args.output:
+        _validate_output_destinations(Path(args.output), json_output, _protected_input_paths(args))
+
+
 def _load(args: argparse.Namespace) -> tuple[dict, str]:
     if args.dataview or args.rsid:
         if args.at:
+            baseline_directory = args.compare_to and Path(args.compare_to).is_dir()
             print(
-                "sdr-visualizer: --at applies only to snapshot directories; ignoring",
+                "sdr-visualizer: --at applies only to snapshot directories; "
+                + ("using it only for --compare-to" if baseline_directory else "ignoring"),
                 file=sys.stderr,
             )
         shell, identifier, tool = (
@@ -497,9 +541,7 @@ def _load_baseline(args: argparse.Namespace, impl: Implementation) -> Implementa
 
     Raised InvalidSnapshotError maps to exit 3 in main()'s except clause."""
     if args.compare_to == STDIN_TOKEN:
-        raise InvalidSnapshotError(
-            "--compare-to does not accept stdin ('-'); pass a file or directory"
-        )
+        raise InvalidSnapshotError(_STDIN_BASELINE_ERROR)
     # --at resolves a baseline *directory* the same way it resolves the primary
     # directory (to the snapshot at or before the target); a file baseline
     # ignores it without a spurious "ignoring" warning.

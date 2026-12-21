@@ -4,6 +4,18 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- A failed write no longer damages an existing report. The HTML and `--json`
+  files are now replaced only when the new content is complete, and a `--title`
+  that is not valid Unicode text is rejected with exit code 3.
+- An empty value for `--output`, `--json` or `--compare-to`, such as an unset
+  shell variable, is now an error instead of being ignored.
+- With `--dataview` or `--rsid`, a missing baseline, a missing output folder or
+  clashing output paths are reported before the live export starts.
+- Runs with Workspace usage keep a symlinked output and update the file it
+  names. Workspace usage replay no longer needs a flag that Windows lacks.
+
 ## [1.4.2] - 2026-12-21
 
 No exit code, payload shape, color pack or credential changes in this release.
