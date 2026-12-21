@@ -70,14 +70,17 @@ def _walk(node: Any) -> dict[str, Any]:
         return _metric_ref(name, name)
 
     if func == "segment":
-        inner = node.get("col")
-        # Falsy constants are operands; only empty non-scalars use the fallback.
-        if not isinstance(inner, (str, int, float)) and not inner:
-            inner = node.get("formula")
         return {
             "kind": "segment_scope",
-            "segment_id": text_or_none(node.get("name")) or "",
-            "child": _walk(inner),
+            "segment_id": next(
+                (
+                    value
+                    for key in ("name", "segment_id", "id")
+                    if (value := text_or_none(node.get(key)))
+                ),
+                "",
+            ),
+            "child": _walk(_single_operand(node, ("col", "metric", "formula"))),
         }
 
     if func in BINARY_OPS:
@@ -92,12 +95,27 @@ def _walk(node: Any) -> dict[str, Any]:
         return _operation(func, node.get("args") or [])
 
     if func in NARY_OPS:
+        if not node.get("args"):
+            # cja_auto_sdr reads a single operand from `col`, or else `metric`.
+            operand = _single_operand(node, ("col", "metric"))
+            if operand is not None:
+                return _operation(func, [operand])
         return _operation(func, node.get("args") or [])
 
     if "formula" in node and isinstance(node["formula"], dict):
         return _walk(node["formula"])
 
     return _unknown(node)
+
+
+def _single_operand(node: dict[str, Any], keys: tuple[str, ...]) -> Any:
+    """Return the first operand present under ``keys``, or None."""
+    for key in keys:
+        value = node.get(key)
+        # Falsy constants are operands; an empty object or list is not.
+        if isinstance(value, (str, int, float)) or value:
+            return value
+    return None
 
 
 def _operation(op: str, args: Any) -> dict[str, Any]:

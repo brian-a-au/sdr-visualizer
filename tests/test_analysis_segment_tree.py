@@ -291,3 +291,28 @@ def test_non_string_wrapper_context_keeps_inner_tree():
     inner = {"func": "segment-ref", "id": "segments/s"}
     tree = parse_segment_tree(_make_segment({"context": ["hits"], "definition": inner}))
     assert tree == {"kind": "segment_ref", "segment_id": "segments/s"}
+
+
+_PAGE_IS_HOME = {
+    "func": "container",
+    "context": "visits",
+    "pred": {"func": "streq", "str": "home", "val": {"func": "attr", "name": "variables/page"}},
+}
+
+
+def test_exclude_is_shown_as_an_exclusion():
+    tree = parse_segment_tree(_make_segment({"func": "exclude", "container": _PAGE_IS_HOME}))
+    without = parse_segment_tree(_make_segment({"func": "without", "pred": _PAGE_IS_HOME}))
+    assert tree == without
+    assert tree["op"] == "without"
+    assert tree["children"][0]["child"]["value"] == "home"
+
+
+def test_not_reads_a_container_operand():
+    tree = parse_segment_tree(_make_segment({"func": "not", "container": _PAGE_IS_HOME}))
+    assert [child["kind"] for child in tree["children"]] == ["container"]
+
+
+def test_segment_reference_reads_segment_id():
+    tree = parse_segment_tree(_make_segment({"func": "segment", "segment_id": "s_1"}))
+    assert tree == {"kind": "segment_ref", "segment_id": "s_1"}

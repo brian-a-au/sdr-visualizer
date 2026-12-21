@@ -343,3 +343,32 @@ def test_non_string_ids_and_labels_never_reach_tree(bad):
     assert ref == {"kind": "segment_ref", "segment_id": ""}
     assert scope["segment_id"] == ""
     assert scope["child"]["metric_id"] == "metrics/b"
+
+
+_ORDERS = {"func": "metric", "name": "metrics/orders"}
+
+
+@pytest.mark.parametrize("key", ["col", "metric"])
+def test_single_operand_functions_keep_their_metric(key):
+    tree = parse_formula_tree(_make_metric({"func": "median", key: _ORDERS}))
+    assert tree["op"] == "median"
+    assert [arg["metric_id"] for arg in tree["args"]] == ["metrics/orders"]
+
+
+def test_function_without_an_operand_has_no_arguments():
+    assert parse_formula_tree(_make_metric({"func": "median", "col": {}}))["args"] == []
+
+
+@pytest.mark.parametrize(
+    "formula",
+    [
+        {"func": "segment", "name": "s_1", "col": _ORDERS},
+        {"func": "segment", "id": "s_1", "col": _ORDERS},
+        {"func": "segment", "segment_id": "s_1", "metric": _ORDERS},
+        {"func": "segment", "name": "s_1", "id": "other", "formula": _ORDERS},
+    ],
+)
+def test_segment_scope_reads_every_known_shape(formula):
+    tree = parse_formula_tree(_make_metric(formula))
+    assert tree["segment_id"] == "s_1"
+    assert tree["child"]["metric_id"] == "metrics/orders"
