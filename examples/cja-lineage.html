@@ -1107,29 +1107,32 @@ h1 {
 
 body { min-width: 20rem; }
 
-html[data-theme="dark"] {
-  color-scheme: dark;
-  --sdr-surface-page: #0B1013;
-  --sdr-surface-panel: #151C20;
-  --sdr-surface-subtle: #10171B;
-  --sdr-surface-emphasis: #243038;
-  --sdr-text-primary: #F2F6F7;
-  --sdr-text-muted: #ABB7BC;
-  --sdr-text-inverse: #071013;
-  --sdr-border-default: #34434A;
-  --sdr-border-strong: #7A8A91;
-  --sdr-focus-ring: #F2F6F7;
-  --lineage-dataset-color: color-mix(in srgb, var(--sdr-component-dimension) 58%, #FFFFFF);
-  --lineage-connection-color: color-mix(in srgb, var(--sdr-component-segment) 58%, #FFFFFF);
-  --lineage-data-view-color: color-mix(in srgb, var(--sdr-component-derived-field) 58%, #FFFFFF);
-  --lineage-journey-0: color-mix(in srgb, var(--sdr-accent-secondary) 62%, #FFFFFF);
-  --lineage-journey-1: color-mix(in srgb, var(--sdr-chart-primary) 52%, #FFFFFF);
-  --lineage-journey-2: color-mix(in srgb, var(--sdr-chart-secondary) 58%, #FFFFFF);
-  --lineage-role-event: color-mix(in srgb, var(--sdr-component-segment) 58%, #FFFFFF);
-  --lineage-role-profile: color-mix(in srgb, var(--sdr-component-metric) 58%, #FFFFFF);
-  --lineage-role-lookup: color-mix(in srgb, var(--sdr-component-calculated-metric) 62%, #FFFFFF);
-  --lineage-role-summary: color-mix(in srgb, var(--sdr-component-derived-field) 58%, #FFFFFF);
-  --lineage-role-other: color-mix(in srgb, var(--sdr-accent-primary) 58%, #FFFFFF);
+/* Screen only, so a report in dark mode still prints with the light values. */
+@media screen {
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --sdr-surface-page: #0B1013;
+    --sdr-surface-panel: #151C20;
+    --sdr-surface-subtle: #10171B;
+    --sdr-surface-emphasis: #243038;
+    --sdr-text-primary: #F2F6F7;
+    --sdr-text-muted: #ABB7BC;
+    --sdr-text-inverse: #071013;
+    --sdr-border-default: #34434A;
+    --sdr-border-strong: #7A8A91;
+    --sdr-focus-ring: #F2F6F7;
+    --lineage-dataset-color: color-mix(in srgb, var(--sdr-component-dimension) 58%, #FFFFFF);
+    --lineage-connection-color: color-mix(in srgb, var(--sdr-component-segment) 58%, #FFFFFF);
+    --lineage-data-view-color: color-mix(in srgb, var(--sdr-component-derived-field) 58%, #FFFFFF);
+    --lineage-journey-0: color-mix(in srgb, var(--sdr-accent-secondary) 62%, #FFFFFF);
+    --lineage-journey-1: color-mix(in srgb, var(--sdr-chart-primary) 52%, #FFFFFF);
+    --lineage-journey-2: color-mix(in srgb, var(--sdr-chart-secondary) 58%, #FFFFFF);
+    --lineage-role-event: color-mix(in srgb, var(--sdr-component-segment) 58%, #FFFFFF);
+    --lineage-role-profile: color-mix(in srgb, var(--sdr-component-metric) 58%, #FFFFFF);
+    --lineage-role-lookup: color-mix(in srgb, var(--sdr-component-calculated-metric) 62%, #FFFFFF);
+    --lineage-role-summary: color-mix(in srgb, var(--sdr-component-derived-field) 58%, #FFFFFF);
+    --lineage-role-other: color-mix(in srgb, var(--sdr-accent-primary) 58%, #FFFFFF);
+  }
 }
 
 html.is-theme-switching *,
@@ -1169,6 +1172,7 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
 .result-list button, .dataset-list button { display: grid; width: 100%; text-align: left; }
 .result-list button[aria-pressed="true"], .dataset-list button[aria-pressed="true"] { border-width: 2px; border-color: var(--sdr-accent-primary); background: var(--sdr-surface-emphasis); }
 .result-name, .entity-name { font-weight: 600; }
+.status, .entity-name, .detail-heading h3, .relationship-heading h4, .route-controls p { min-width: 0; overflow-wrap: anywhere; }
 .relationship-role { justify-self: start; padding: .12rem .45rem; border: 1px solid var(--relationship-role-color, var(--lineage-connection-color)); border-radius: 999px; color: var(--relationship-role-color, var(--lineage-connection-color)); font-size: .68rem; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; }
 .relationship-role--event { --relationship-role-color: var(--lineage-role-event); }
 .relationship-role--profile { --relationship-role-color: var(--lineage-role-profile); }
@@ -1381,6 +1385,8 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
 }
 
 @media print {
+  /* Without this, a dark report prints part-way through its colour change. */
+  *, *::before, *::after { transition: none !important; }
   :root, body { color: var(--sdr-print-foreground); background: var(--sdr-print-background); }
   .header, .search-panel, .topology-panel { border-color: var(--sdr-print-border); }
   .search-panel { display: none; }
@@ -1389,6 +1395,14 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
   .lineage-edge.is-route { stroke: var(--sdr-print-foreground); stroke-width: 4; }
   .lineage-node-shape { fill: var(--sdr-print-background); stroke: var(--sdr-print-foreground); }
   .lineage-node text { fill: var(--sdr-print-foreground); }
+  /* Paper cannot scroll, so show every row that is on the page. */
+  .stage[data-state="overview"] { height: auto; overflow: visible; }
+  .connection-inspector { position: static; max-height: none; overflow: visible; }
+  /* Chromium miscounts the height of nested grids that split across pages. */
+  .stage-shell, .stage[data-state="overview"], .connection-overview, .connection-overview-body, .connection-overview-body.has-selection { display: block; }
+  .connection-overview-grid { margin-top: 1rem; }
+  .connection-overview-card { break-inside: avoid; }
+  .entity-list { max-height: none; overflow: visible; }
 }
 
 .search-kind { grid-column: 2; display: grid; gap: .35rem; }
@@ -3612,7 +3626,9 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
   stage.addEventListener("pointerup", endPan);
   stage.addEventListener("pointercancel", endPan);
   document.addEventListener("keydown", (event) => {
-    if (document.activeElement === stage && state.camera) {
+    // With a modifier these keys belong to the browser: page zoom, Back, scroll.
+    const modified = event.ctrlKey || event.metaKey || event.altKey;
+    if (document.activeElement === stage && state.camera && !modified) {
       const cameraKeys = {
         ArrowLeft: [-0.12, 0],
         ArrowRight: [0.12, 0],

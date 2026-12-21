@@ -1248,7 +1248,9 @@
   stage.addEventListener("pointerup", endPan);
   stage.addEventListener("pointercancel", endPan);
   document.addEventListener("keydown", (event) => {
-    if (document.activeElement === stage && state.camera) {
+    // With a modifier these keys belong to the browser: page zoom, Back, scroll.
+    const modified = event.ctrlKey || event.metaKey || event.altKey;
+    if (document.activeElement === stage && state.camera && !modified) {
       const cameraKeys = {
         ArrowLeft: [-0.12, 0],
         ArrowRight: [0.12, 0],
