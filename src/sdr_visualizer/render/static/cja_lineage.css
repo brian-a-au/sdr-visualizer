@@ -186,9 +186,9 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
 .lineage-edge-role--summary { stroke: var(--lineage-role-summary); }
 .lineage-edge-role--other { stroke: var(--lineage-role-other); }
 .lineage-svg.has-global-role-filter .lineage-edge.is-global-role-muted { opacity: .07; }
-.lineage-svg.has-global-role-filter .lineage-edge.is-global-role-match { stroke-width: 3.4; opacity: 1; filter: url(#lineage-node-glow); }
+.lineage-svg.has-global-role-filter .lineage-edge.is-global-role-match { stroke-width: 3.4; opacity: 1; }
 .lineage-svg.has-global-role-filter .lineage-node.is-global-role-muted { opacity: .2; }
-.lineage-svg.has-global-role-filter .lineage-node.is-global-role-match .lineage-node-shape { stroke-width: 3.5; filter: url(#lineage-node-glow); }
+.lineage-svg.has-global-role-filter .lineage-node.is-global-role-match .lineage-node-shape { stroke-width: 3.5; }
 .lineage-arrow--dataset { fill: var(--lineage-dataset-color); }
 .lineage-arrow--data-view { fill: var(--lineage-data-view-color); }
 .lineage-edge.is-route { stroke: var(--sdr-accent-secondary); stroke-width: 4; stroke-dasharray: 9 6; opacity: 1; }

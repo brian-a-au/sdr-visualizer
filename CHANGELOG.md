@@ -4,6 +4,13 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- In the CJA lineage report, choosing a Connection role no longer hides the
+  matching relationships that are drawn as straight lines. The highlight now
+  uses line weight and opacity instead of a glow, which also made zoom and pan
+  in the full topology take seconds in WebKit.
+
 ## [1.4.1] - 2026-12-20
 
 No exit code, payload, color pack or credential changes in this release.
