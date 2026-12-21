@@ -36,7 +36,9 @@ MAX_NAME_LENGTH = 2_048
 MAX_SCOPE_LABEL_LENGTH = 512
 MAX_WARNING_LENGTH = 4_096
 
-_SENTINELS = {"", "n/a", "na", "null", "none"}
+# cja_auto_sdr writes "N/A" for a missing value. "NA" can be a real name, such as
+# a North America connection.
+_SENTINELS = {"", "n/a", "null", "none"}
 BIDI_CONTROLS = frozenset(
     {
         "\u061c",  # Arabic letter mark

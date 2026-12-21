@@ -27,7 +27,10 @@ STDIN_TOKEN = "-"
 # Filename timestamp pattern: snapshot_2026-04-25T09-14-00.json or similar.
 _TIMESTAMP_RE = re.compile(
     r"(?P<year>\d{4})[-_](?P<month>\d{2})[-_](?P<day>\d{2})"
-    r"(?:[T_-](?P<hour>\d{2})[-_:](?P<minute>\d{2})(?:[-_:](?P<second>\d{2}))?)?"
+    r"(?:[T_-](?:(?P<hour>\d{2})[-_:](?P<minute>\d{2})(?:[-_:](?P<second>\d{2}))?"
+    # A time without separators, such as T091400. Digits that cannot be a time
+    # stay a label, so the file keeps its date.
+    r"|(?P<compact>(?:[01]\d|2[0-3])[0-5]\d(?:[0-5]\d)?)(?!\d)))?"
 )
 
 
@@ -148,7 +151,7 @@ def _pick_snapshot(candidates: list[Path], *, at: str | None) -> Path:
             )
 
     if at is None:
-        return max(has_timestamp, key=lambda pair: pair[1])[0]
+        return _newest(has_timestamp)
 
     target = _parse_iso_timestamp(at)
     if target is None:
@@ -158,8 +161,13 @@ def _pick_snapshot(candidates: list[Path], *, at: str | None) -> Path:
         )
     not_after = [(p, ts) for p, ts in has_timestamp if ts <= target]
     if not_after:
-        return max(not_after, key=lambda pair: pair[1])[0]
+        return _newest(not_after)
     raise InvalidSnapshotError(f"no snapshot in directory is at or before {at!r}")
+
+
+def _newest(stamped: list[tuple[Path, datetime]]) -> Path:
+    # Equal timestamps go to the last name, as in --trend.
+    return max(stamped, key=lambda pair: (pair[1], pair[0].name))[0]
 
 
 def _extract_timestamp(path: Path) -> datetime | None:
@@ -171,9 +179,10 @@ def _extract_timestamp(path: Path) -> datetime | None:
         year = int(parts["year"])
         month = int(parts["month"])
         day = int(parts["day"])
-        hour = int(parts["hour"] or 0)
-        minute = int(parts["minute"] or 0)
-        second = int(parts["second"] or 0)
+        compact = parts["compact"] or ""
+        hour = int(parts["hour"] or compact[:2] or 0)
+        minute = int(parts["minute"] or compact[2:4] or 0)
+        second = int(parts["second"] or compact[4:] or 0)
         return datetime(year, month, day, hour, minute, second)
     except (TypeError, ValueError):
         return None

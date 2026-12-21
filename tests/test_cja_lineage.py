@@ -687,3 +687,15 @@ def test_conflicting_schema_null_and_object_become_unknown():
     second["datasets"][0]["connectionMetadata"]["schema"] = {"id": "s"}
     topology = adapt(_snapshot(first, second), scope_label="Scope")
     assert topology.dataset_connections[0].connection_metadata.schema is None
+
+
+@pytest.mark.parametrize("name", ["NA", "na"])
+def test_connection_named_na_is_a_real_name(name: str) -> None:
+    topology = adapt(
+        _snapshot(
+            _record(connection_name=name, datasets=[{"id": "ds-1", "name": "Dataset one"}]),
+        ),
+        scope_label="Scope",
+    )
+    assert [connection.name for connection in topology.connections] == [name]
+    assert [dataset.id for dataset in topology.datasets] == ["ds-1"]
