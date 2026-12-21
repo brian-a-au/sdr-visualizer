@@ -25,6 +25,13 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   `T091400`. Between files with the same time, the last name wins, as in
   `--trend`.
 - Empty owner, data type and data view name cells no longer show as "nan".
+- Workspace usage collection no longer discards everything when about 200
+  ordinary projects together hold more than 250,000 JSON values. That limit
+  holds for each API response, as documented.
+- Collection stops asking for projects when Adobe keeps limiting the rate, and
+  waits before its one retry. Before, it could send up to 226 more requests.
+- Component IDs with characters such as `(` or `.` are matched as plain text.
+- One project with an unusable name no longer stops the project index.
 
 ## [1.4.2] - 2026-12-21
 

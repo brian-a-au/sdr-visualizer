@@ -287,11 +287,12 @@ def collect_api(
                         index.pop(bad_id, None)
                     retrieval["projects_discovered"] = len(set(index) | invalid_ids)
                     progress(receipt.received_at)
-                    if (
-                        conflicts
-                        or malformed
-                        or (last and len(index) != totals[1])
-                        or (number and rows and all(row["id"] in previous_ids for row in rows))
+                    if conflicts or malformed:
+                        # Leave out the bad entry and read the other pages.
+                        failure = "collection_error"
+                        _limit(retrieval, LIMITATIONS["index"])
+                    if (last and len(index) != totals[1]) or (
+                        number and rows and all(row["id"] in previous_ids for row in rows)
                     ):
                         raise TransportError("Workspace project index identities conflict")
                     previous_ids = set(index)
@@ -350,6 +351,8 @@ def collect_api(
                 progress()
                 if (
                     transport.request_attempts == attempts_before
+                    # More requests would only prolong the rate limit.
+                    or getattr(exc, "status", None) == 429
                     or transport.request_attempts >= 256
                 ):
                     break

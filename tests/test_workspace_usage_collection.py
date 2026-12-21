@@ -284,6 +284,40 @@ def test_malformed_or_conflicting_index_quarantines_only_bad_project():
     assert [p["id"] for p in result["projects"]] == ["p"]
 
 
+def test_malformed_index_entry_does_not_stop_later_pages():
+    projects = [synthetic_project(f"p{index:03d}") for index in range(70)]
+    pages = [page(projects[:50], 0, 70), page(projects[50:], 1, 70)]
+    pages[0]["content"][0]["name"] = ""
+    result = run(Scripted(pages, {p["id"]: p for p in projects}))
+    assert result["retrieval"]["pages_fetched"] == 2
+    assert result["retrieval"]["projects_fetched"] == 69
+    assert result["retrieval"]["status"] == "partial"
+
+
+def test_rate_limit_stops_further_project_requests():
+    projects = [synthetic_project(f"p{index}") for index in range(5)]
+    details = {p["id"]: p for p in projects}
+    details["p2"] = TransportError(status=429)
+    result = run(Scripted([page(projects)], details))
+    assert [p["id"] for p in result["projects"]] == ["p0", "p1"]
+    assert result["retrieval"]["projects_failed"] == 1
+    assert result["retrieval"]["status"] == "partial"
+
+
+def test_many_large_projects_share_only_the_byte_limit():
+    from sdr_visualizer.usage.normalize import MAX_STRUCTURE_NODES, sanitize_projects
+
+    projects = [synthetic_project(f"p{index}") for index in range(3)]
+    for project in projects:
+        project["definition"]["rows"] = [0] * 100_000
+    clean, limitations = sanitize_projects("cja", projects)
+    assert len(clean) == 3
+    assert limitations == []
+    projects[0]["definition"]["rows"] = [0] * (MAX_STRUCTURE_NODES + 1)
+    with pytest.raises(InvalidSnapshotError):
+        sanitize_projects("cja", projects)
+
+
 @pytest.mark.parametrize("platform", ["aa", "cja"])
 def test_identity_access_failure_records_failure(platform):
     result = run(

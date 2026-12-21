@@ -19,6 +19,7 @@ from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.usage.normalize import (
     EXCLUDED_PROJECTS_LIMITATION,
     MAX_IPC_BYTES,
+    MAX_PROJECT_SET_NODES,
     MatchResult,
     bounded_json,
     bounded_lifetime,
@@ -270,7 +271,8 @@ def match_projects(
             "projects": projects,
             "components": components,
             "checked_at": checked_at,
-        }
+        },
+        max_nodes=MAX_PROJECT_SET_NODES,
     )
     # A new interpreter receives neither arbitrary parent environment nor auth config.
     environment = {

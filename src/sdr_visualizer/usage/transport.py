@@ -8,9 +8,12 @@ import re
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from urllib.parse import quote, unquote, urlsplit
 
 TOKEN_URL = "https://ims-na1.adobelogin.com/ims/token/v3"
+# Wait before the one retry when Adobe limits the rate without saying how long.
+RATE_LIMIT_DELAY_SECONDS = 2.0
 
 
 class TransportError(Exception):
@@ -55,6 +58,19 @@ def decode_json(raw, *, max_depth=100, max_nodes=250000):
         return value
     except (ValueError, UnicodeError, RecursionError, OverflowError):
         raise TransportError("Response is not bounded valid JSON") from None
+
+
+def _retry_delay(retry_after, status):
+    """Seconds to wait: a number or an HTTP date, or a short default for a 429."""
+    if retry_after is None:
+        return RATE_LIMIT_DELAY_SECONDS if status == 429 else 0.0
+    try:
+        return float(retry_after)
+    except ValueError:
+        when = parsedate_to_datetime(retry_after)
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return max(0.0, (when - datetime.now(UTC)).total_seconds())
 
 
 @dataclass(frozen=True)
@@ -188,8 +204,7 @@ class BoundedTransport:
                 if 300 <= status < 400:
                     raise TransportError("Workspace redirects are forbidden", status=status)
                 if status == 429 or 500 <= status <= 599:
-                    retry_after = response.headers.get("Retry-After")
-                    delay = float(retry_after) if retry_after is not None else 0.0
+                    delay = _retry_delay(response.headers.get("Retry-After"), status)
                     if (
                         method == "GET"
                         and attempt == 0

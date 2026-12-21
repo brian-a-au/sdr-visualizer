@@ -389,10 +389,11 @@ def bind_workspace_usage(
     inventory = [(c["type"], c["id"]) for c in component_inventory(implementation)]
     pairs, conflicts = shared_component_ids(inventory)
     conflicted = {identity for identity, _ in conflicts}
-    requested = [(c["type"], c["id"]) for c in data["requested_components"]]
+    known = set(inventory)
+    requested = {(c["type"], c["id"]) for c in data["requested_components"]}
     for kind, identity in requested:
         if (
-            (kind, identity) not in inventory
+            (kind, identity) not in known
             or identity in conflicted
             or (platform == "aa" and kind == "derived_field")
             or ((kind, identity) in pairs and pairs[(kind, identity)] not in requested)
@@ -404,6 +405,7 @@ def bind_workspace_usage(
     if source and source["sdk"] != ("cjapy" if platform == "cja" else "aanalytics2"):
         _reject("collection.source", "SDK platform mismatch")
     seen, names, occurrences = {}, {}, 0
+    allowed_projects = set(collection["project_scope"].get("project_ids", ()))
     for record in data["results"]:
         key = (record["component"]["type"], record["component"]["id"])
         if key not in requested or key in seen:
@@ -432,13 +434,16 @@ def bind_workspace_usage(
             names[identity] = name
             if (
                 collection["project_scope"]["kind"] == "explicit_projects"
-                and identity not in collection["project_scope"]["project_ids"]
+                and identity not in allowed_projects
             ):
                 _reject("results.projects", "project outside declared scope")
             unique[identity] = project
         record["projects"] = [unique[k] for k in sorted(unique)]
     if occurrences > 10_000 or len(names) > 10_000:
-        _reject("results.projects", "project occurrence limit exceeded")
+        _reject(
+            "results.projects",
+            "project occurrence limit exceeded; choose fewer components or projects",
+        )
     # Both entries of a derived-field pair are one component, so they show one usage.
     for key, partner in pairs.items():
         mine, theirs = seen.get(key), seen.get(partner)
@@ -446,7 +451,7 @@ def bind_workspace_usage(
             mine is not None and {**mine, "component": None} != {**theirs, "component": None}
         ):
             _reject("results", "one shared component has different results")
-    if collection["status"] == "complete" and len(seen) != len(requested):
+    if collection["status"] == "complete" and len(seen) != len(data["requested_components"]):
         _reject("collection", "complete collection requires every result")
     if (
         collection["status"] == "partial"

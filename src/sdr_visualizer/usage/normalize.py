@@ -13,11 +13,15 @@ from typing import Any
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.structure_limits import (
-    validate_snapshot_structure,
+    MAX_STRUCTURE_NODES,
+    validate_structure,
     validate_unicode_scalars,
 )
 
 MAX_IPC_BYTES = 16 * 1024 * 1024
+# The node limit holds for one API response. A set of up to 200 projects is
+# bounded by MAX_IPC_BYTES instead, because every JSON value takes a byte.
+MAX_PROJECT_SET_NODES = MAX_IPC_BYTES
 SDK_VERSIONS = {"cja": ("cjapy", "0.3.2"), "aa": ("aanalytics2", "0.5.6")}
 EXCLUDED_PROJECTS_LIMITATION = "Malformed or unsupported projects were excluded from SDK matching"
 CANDIDATE_LIMITATION = (
@@ -78,9 +82,11 @@ class MatchResult:
     limitations: list[str] = field(default_factory=list)
 
 
-def bounded_json(value: Any, maximum: int = MAX_IPC_BYTES) -> bytes:
+def bounded_json(
+    value: Any, maximum: int = MAX_IPC_BYTES, *, max_nodes: int = MAX_STRUCTURE_NODES
+) -> bytes:
     """Check structure/scalars before allocating a bounded encoded representation."""
-    validate_snapshot_structure(value, label="Workspace SDK input")
+    validate_structure(value, label="Workspace SDK input", max_nodes=max_nodes)
     validate_unicode_scalars(value, label="Workspace SDK input")
     stack = [value]
     while stack:
@@ -124,7 +130,8 @@ def sanitize_projects(platform: str, projects: list[dict]) -> tuple[list[dict], 
     if platform not in SDK_VERSIONS or not isinstance(projects, list) or len(projects) > 200:
         raise InvalidSnapshotError("Workspace SDK platform or project count is invalid")
     # Bound even ignored fields before sanitization, without serializing owner metadata.
-    validate_snapshot_structure(projects, label="Workspace SDK projects")
+    for project in projects:
+        validate_structure(project, label="Workspace SDK project")
     validate_unicode_scalars(projects, label="Workspace SDK projects")
     accepted = {}
     excluded = False
@@ -164,7 +171,7 @@ def sanitize_projects(platform: str, projects: list[dict]) -> tuple[list[dict], 
             raise InvalidSnapshotError("Workspace SDK project identities conflict")
         accepted[clean["id"]] = clean
     result = [accepted[key] for key in sorted(accepted)]
-    bounded_json(result)
+    bounded_json(result, max_nodes=MAX_PROJECT_SET_NODES)
     return result, [EXCLUDED_PROJECTS_LIMITATION] if excluded else []
 
 

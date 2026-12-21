@@ -135,6 +135,28 @@ def test_retry_limits(monkeypatch, status, delay):
         assert transport.request_attempts == 1
 
 
+@pytest.mark.parametrize("kind", ["none", "date"])
+def test_rate_limit_waits_before_the_one_retry(monkeypatch, kind):
+    from datetime import UTC, datetime, timedelta
+    from email.utils import format_datetime
+
+    import requests
+
+    from sdr_visualizer.usage import transport as module
+
+    when = format_datetime(datetime.now(UTC) + timedelta(seconds=4), usegmt=True)
+    headers = {} if kind == "none" else {"Retry-After": when}
+    replies = [FakeResponse(status=429, headers=headers), FakeResponse()]
+    waits = []
+    monkeypatch.setattr(requests.Session, "request", lambda *a, **kw: replies.pop(0))
+    monkeypatch.setattr(module.time, "sleep", waits.append)
+    with BoundedTransport("cja") as transport:
+        assert transport.get_json(transport.route_url("projects")).status == 200
+        assert transport.request_attempts == 2
+    assert len(waits) == 1
+    assert 1 < waits[0] <= 5
+
+
 def test_json_structure_bounds():
     from sdr_visualizer.usage.transport import decode_json
 
