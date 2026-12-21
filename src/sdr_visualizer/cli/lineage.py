@@ -9,6 +9,7 @@ from pathlib import Path
 from sdr_visualizer import __version__
 from sdr_visualizer.adapters.cja_lineage import BIDI_CONTROLS, MAX_SCOPE_LABEL_LENGTH
 from sdr_visualizer.cli.lineage_output import validate_lineage_destination, write_lineage_output
+from sdr_visualizer.core.interrupts import interrupt_on_termination
 from sdr_visualizer.input.lineage_discovery import (
     LineageDiscoveryFailure,
     acquire_live,
@@ -79,17 +80,23 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 3
-    topology = (
-        acquire_live(
-            args.binary,
-            scope_label=label,
-            profile=args.profile,
-            config_file=args.config_file,
-            on_warning=lambda message: print(f"cja-lineage: warning: {message}", file=sys.stderr),
-        )
-        if args.live
-        else acquire_saved(args.saved, scope_label=label)
-    )
+    if args.live:
+        try:
+            with interrupt_on_termination():
+                topology = acquire_live(
+                    args.binary,
+                    scope_label=label,
+                    profile=args.profile,
+                    config_file=args.config_file,
+                    on_warning=lambda message: print(
+                        f"cja-lineage: warning: {message}", file=sys.stderr
+                    ),
+                )
+        except KeyboardInterrupt:
+            print("cja-lineage: live discovery interrupted; no report written", file=sys.stderr)
+            return 1
+    else:
+        topology = acquire_saved(args.saved, scope_label=label)
     if isinstance(topology, LineageDiscoveryFailure):
         print(
             f"cja-lineage: {topology.code.value}; use CJA --list-datasets discovery JSON (not AA or component snapshots); see https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/LINEAGE.md for compatibility and recovery.",
