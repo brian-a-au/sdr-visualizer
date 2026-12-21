@@ -163,6 +163,9 @@ def write_artifacts(artifacts):
     current = None
     try:
         for current, text, private in artifacts:
+            if current.is_symlink():
+                # Update the file that the link names, and keep the link.
+                current = current.resolve()
             with tempfile.NamedTemporaryFile(
                 mode="w",
                 encoding="utf-8",
@@ -188,3 +191,22 @@ def write_artifacts(artifacts):
     finally:
         for temporary, _ in staged:
             temporary.unlink(missing_ok=True)
+
+
+def write_report(path, text):
+    """Replace ``path`` with the complete text, or leave the old file unchanged.
+
+    A device or pipe such as /dev/stdout cannot be replaced, and a file can be
+    writable in a directory that is not. Those are written directly.
+    """
+    data = text.encode("utf-8")
+    target = path.resolve() if path.is_symlink() else path
+    replaceable = not target.exists() or (target.is_file() and os.access(target, os.W_OK))
+    if not replaceable or not os.access(target.parent, os.W_OK):
+        path.write_bytes(data)
+        return
+    try:
+        write_artifacts([(path, text, False)])
+    except OSError as exc:
+        # The caller names the path itself.
+        raise (exc.__cause__ or exc) from None
