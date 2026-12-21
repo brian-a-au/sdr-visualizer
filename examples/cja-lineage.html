@@ -492,6 +492,8 @@ h1 {
   align-items: center;
   gap: 8px;
 }
+.detail-name, .detail-grid dd, .detail-description, .detail-references button,
+.anatomy-criterion { overflow-wrap: anywhere; }
 .detail-name {
   font-size: 26px;
   font-weight: 500;
@@ -521,7 +523,7 @@ h1 {
 }
 .detail-grid {
   display: grid;
-  grid-template-columns: 120px 1fr;
+  grid-template-columns: 120px minmax(0, 1fr);
   gap: 6px 16px;
   font-family: "Söhne", "Inter", system-ui, sans-serif;
   font-size: 13px;
