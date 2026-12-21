@@ -222,6 +222,12 @@ and `meta.compared_to.taken_at`:
 `added` and `removed` entries contain `id`, `type`, and `name`. A `modified`
 entry also contains `fields`. Scalar changes use `{field, old, new}` records;
 list-valued changes use `{field, added, removed}` records.
+
+A CJA derived field that also has a metric or dimension row with the same ID is
+one component here. It is added or removed once, as a `derived_field`. A
+derived-field inventory that only one snapshot includes is not a change. An edit
+that both entries share is listed once; other edits are listed under the type of
+the entry that changed.
 For segments and calculated metrics, changes in declared reference scope use
 fields such as `reference_types.dimension` and `reference_types.metric`:
 

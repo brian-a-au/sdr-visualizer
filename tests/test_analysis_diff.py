@@ -203,6 +203,62 @@ def test_duplicate_ids_are_last_writer_wins():
     assert changes["added"] == [] and changes["removed"] == [] and changes["modified"] == []
 
 
+def _derived(cid, **overrides):
+    return _component(cid, component_type="derived_field", **overrides)
+
+
+def _derived_pair(cid="metrics/d1", **overrides):
+    return _impl(metrics=[_component(cid, **overrides)], derived=[_derived(cid, **overrides)])
+
+
+def test_derived_inventory_in_one_snapshot_is_not_a_change():
+    plain = _impl(metrics=[_component("metrics/d1")])
+    for old, new in [(plain, _derived_pair()), (_derived_pair(), plain)]:
+        changes = diff_implementations(old, new)
+        assert changes["added"] == changes["removed"] == changes["modified"] == []
+
+
+def test_derived_pair_is_added_and_removed_once():
+    expected = [{"id": "metrics/d1", "type": "derived_field", "name": "Metric"}]
+    assert diff_implementations(_impl(), _derived_pair())["added"] == expected
+    assert diff_implementations(_derived_pair(), _impl())["removed"] == expected
+
+
+def test_same_edit_to_a_derived_pair_is_reported_once():
+    changes = diff_implementations(_derived_pair(), _derived_pair(name="Renamed"))
+    assert [(e["type"], e["fields"]) for e in changes["modified"]] == [
+        ("derived_field", [{"field": "name", "old": "Metric", "new": "Renamed"}])
+    ]
+
+
+def test_edit_to_the_row_of_a_derived_pair_is_reported():
+    new = _impl(
+        metrics=[_component("metrics/d1", polarity="negative")],
+        derived=[_derived("metrics/d1")],
+    )
+    changes = diff_implementations(_derived_pair(), new)
+    assert [(e["type"], [f["field"] for f in e["fields"]]) for e in changes["modified"]] == [
+        ("metric", ["polarity"])
+    ]
+
+
+def test_row_type_change_of_a_derived_pair_is_reported():
+    new = _impl(
+        dimensions=[_component("metrics/d1", component_type="dimension")],
+        derived=[_derived("metrics/d1")],
+    )
+    changes = diff_implementations(_derived_pair(), new)
+    assert [e["type"] for e in changes["removed"]] == ["metric"]
+    assert [e["type"] for e in changes["added"]] == ["dimension"]
+
+
+def test_metric_replaced_by_a_derived_field_is_removed_plus_added():
+    old = _impl(metrics=[_component("metrics/d1")])
+    changes = diff_implementations(old, _impl(derived=[_derived("metrics/d1")]))
+    assert [e["type"] for e in changes["removed"]] == ["metric"]
+    assert [e["type"] for e in changes["added"]] == ["derived_field"]
+
+
 def test_output_sorted_by_type_then_id():
     old = _impl()
     new = _impl(

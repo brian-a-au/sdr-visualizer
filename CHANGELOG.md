@@ -25,6 +25,9 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   switching between views starts the new view at its top.
 - Changes headings count every matching change, not only the rows on screen.
 - Long IDs wrap in the detail panel.
+- Changes and Trend no longer report CJA derived fields as removed when only one
+  of the snapshots includes the derived-field inventory. An edit to the Metric or
+  Dimension row of a derived field is now reported.
 
 ## [1.4.1] - 2026-12-20
 
