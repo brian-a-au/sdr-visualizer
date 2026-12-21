@@ -97,12 +97,18 @@ def _walk(node: Any) -> dict[str, Any]:
         return _container(node)
     if func in LOGICAL_OPS:
         return _logical(node, func)
+    if func == "exclude":
+        # The older name for `without`, with its operand under `container`.
+        return _logical(node, "without")
     if func == "segment" and not any(
         isinstance(node.get(k), dict) for k in ("container", "pred", "definition")
     ):
         return {
             "kind": "segment_ref",
-            "segment_id": text_or_none(node.get("name")) or text_or_none(node.get("id")) or "",
+            "segment_id": text_or_none(node.get("name"))
+            or text_or_none(node.get("segment_id"))
+            or text_or_none(node.get("id"))
+            or "",
         }
     if func in COMPARISON_OPS:
         return _criterion(node, func)
@@ -142,9 +148,9 @@ def _logical(node: dict[str, Any], op: str) -> dict[str, Any]:
     raw_children = node.get("args") or node.get("preds") or []
     if not isinstance(raw_children, list):
         raw_children = [raw_children]
-    # CJA's `not` shape often nests a single `pred` rather than `args`.
-    if not raw_children and "pred" in node:
-        raw_children = [node["pred"]]
+    # CJA's `not` shape often nests a single `pred` or `container` rather than `args`.
+    if not raw_children:
+        raw_children = [node[key] for key in ("pred", "container") if key in node][:1]
     children = [_walk(c) for c in raw_children]
     return {
         "kind": "logical",

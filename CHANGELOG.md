@@ -28,6 +28,9 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 - Changes and Trend no longer report CJA derived fields as removed when only one
   of the snapshots includes the derived-field inventory. An edit to the Metric or
   Dimension row of a derived field is now reported.
+- Anatomy shows an `exclude` segment container as an exclusion, where it was
+  shown as an include. It also keeps the metric of functions such as `median`,
+  and names every segment inside a formula.
 
 ## [1.4.1] - 2026-12-20
 
