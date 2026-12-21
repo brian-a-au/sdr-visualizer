@@ -7,17 +7,21 @@ from test_workspace_usage_sdk import project
 from sdr_visualizer.usage.sdk_worker import match_projects
 
 
-def test_cja_regex_prefix_and_first_workspace():
+def test_cja_substring_match_and_first_workspace():
     first = project("fooXbar-extra")
     second = project("hidden")["definition"]["workspaces"][0]
     first["definition"]["workspaces"].append(second)
     records = match_projects(
         "cja",
         [first],
-        [{"type": "dimension", "id": value} for value in ["foo.bar", "fooX", "hidden"]],
+        [
+            {"type": "dimension", "id": value}
+            for value in ["foo.bar", "fooX", "fooXbar-extra", "hidden"]
+        ],
         None,
     ).results
-    assert [bool(r["projects"]) for r in records] == [True, True, False]
+    # IDs are literal text, and the SDK still accepts a part of an ID.
+    assert [bool(r["projects"]) for r in records] == [False, True, True, False]
     assert all(r["match_basis"] == "unverified_lookup" for r in records)
 
 
@@ -55,16 +59,19 @@ def test_cja_mobile_guided_missing_type_and_parser_error_keep_other_positive():
     assert result.limitations
 
 
-def test_cja_regex_error_retains_completed_and_leaves_later_absent():
+def test_cja_pattern_characters_match_literally():
     result = match_projects(
         "cja",
-        [project("0good")],
-        [{"type": "dimension", "id": value} for value in ["0good", "[", "zlater"]],
+        [project("metrics/net (total")],
+        [
+            {"type": "dimension", "id": value}
+            for value in ["[", "metrics/net (total", "metrics/net", "zlater"]
+        ],
         None,
     )
-    assert len(result.results) == 2
-    assert result.results[0]["projects"]
-    assert result.results[1]["failure"] == "collection_error"
+    found = {r["component"]["id"]: bool(r["projects"]) for r in result.results}
+    assert found == {"[": False, "metrics/net (total": True, "metrics/net": True, "zlater": False}
+    assert not any("failure" in r for r in result.results)
 
 
 def test_cja_prepare_denies_segment_and_filter_lookups():

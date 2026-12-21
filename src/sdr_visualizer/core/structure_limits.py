@@ -49,6 +49,11 @@ def validate_snapshot_structure(value: Any, *, label: str) -> None:
     )
 
 
+def validate_structure(value: Any, *, label: str, max_nodes: int = MAX_STRUCTURE_NODES) -> None:
+    """Reject a value over the public depth budget or ``max_nodes``."""
+    _validate_structure(value, label=label, max_depth=MAX_STRUCTURE_DEPTH, max_nodes=max_nodes)
+
+
 def validate_decoded_structure(value: Any, *, label: str) -> None:
     """Reject decoded embedded JSON outside the tighter structure budget."""
     _validate_structure(

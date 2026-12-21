@@ -388,6 +388,9 @@ and over-limit inputs reject. IDs cannot contain control characters. Project
 names/IDs and limitation text are escaped; supplied navigation URLs are not accepted.
 Collection uses fixed Adobe HTTPS routes, encoded IDs, TLS verification, no
 redirects, 5/15-second connect/read timeouts, and bounded explicit GET retries.
+A rate-limited request is retried once, after `Retry-After` when that is at most
+five seconds, or after two seconds when Adobe names no time. If the project
+request is still limited, collection stops there and keeps earlier projects.
 Authentication attempts count toward the limits. Pagination is not an atomic
 point-in-time project snapshot. Partial traversal retains usable earlier projects.
 
