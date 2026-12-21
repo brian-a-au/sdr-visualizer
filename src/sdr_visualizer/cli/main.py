@@ -10,6 +10,7 @@ Wires all four input modes:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import re
@@ -32,6 +33,7 @@ from sdr_visualizer.core.exceptions import (
     InvalidSnapshotError,
     UnknownPlatformError,
 )
+from sdr_visualizer.core.interrupts import interrupt_on_termination
 from sdr_visualizer.core.models import Implementation
 from sdr_visualizer.core.visualizer import build_implementation
 from sdr_visualizer.input.loader import STDIN_TOKEN, list_snapshot_candidates, load_snapshot
@@ -127,7 +129,8 @@ def main(argv: list[str] | None = None) -> int:
     usage_enabled = args.collect_workspace_usage or args.workspace_usage is not None
     usage = None
     usage_output_path = None
-    if (args.dataview or args.rsid) and not usage_enabled:
+    live = bool(args.dataview or args.rsid)
+    if live and not usage_enabled:
         for value in (args.output, args.json):
             if value and not Path(value).parent.is_dir():
                 # The same exit code as a failed write, but before the export.
@@ -172,14 +175,15 @@ def main(argv: list[str] | None = None) -> int:
             from sdr_visualizer.input.workspace_usage import load_workspace_usage
 
             usage = load_workspace_usage(args.workspace_usage)
-        if args.dataview or args.rsid:
+        if live:
             _check_before_live_export(args)
         trend = None
         if args.trend:
             impl, trend, contributing_impls = _load_trend(args)
             baseline = None
         else:
-            snapshot, source = _load(args)
+            with interrupt_on_termination() if live else contextlib.nullcontext():
+                snapshot, source = _load(args)
             impl = build_implementation(
                 snapshot,
                 source=source,
@@ -280,12 +284,10 @@ def main(argv: list[str] | None = None) -> int:
             return _keep_evidence_after_size_refusal(exc, usage, usage_output_path)
         return INPUT_VALIDATION_ERROR
     except KeyboardInterrupt:
-        if not usage_enabled:
+        if not usage_enabled and not live:
             raise
-        print(
-            "sdr-visualizer: Workspace generation interrupted; no artifacts written",
-            file=sys.stderr,
-        )
+        what = "Workspace generation" if usage_enabled else "live export"
+        print(f"sdr-visualizer: {what} interrupted; no artifacts written", file=sys.stderr)
         return RUNTIME_ERROR
     except Exception as exc:
         print(f"sdr-visualizer: unexpected error: {exc}", file=sys.stderr)

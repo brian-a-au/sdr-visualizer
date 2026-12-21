@@ -15,6 +15,10 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   clashing output paths are reported before the live export starts.
 - Runs with Workspace usage keep a symlinked output and update the file it
   names. Workspace usage replay no longer needs a flag that Windows lacks.
+- Stopping a live run with SIGTERM, SIGHUP or Ctrl-C now also stops the exporter
+  it started and removes the temporary snapshot, for `sdr-visualizer` and
+  `cja-lineage --live`. The exit code is 1 and nothing is written.
+- An exporter log line that is not valid UTF-8 no longer rejects a good snapshot.
 
 ## [1.4.2] - 2026-12-21
 

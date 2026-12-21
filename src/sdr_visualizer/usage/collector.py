@@ -10,12 +10,12 @@ import signal
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 from copy import deepcopy
 from datetime import UTC, datetime
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
+from sdr_visualizer.core.interrupts import interrupt_on_termination
 from sdr_visualizer.core.workspace_usage import (
     CLOCK_REVERSAL_LIMITATION,
     NO_RESULTS_LIMITATION,
@@ -708,34 +708,6 @@ def _acquire(request, credentials=None):
                 _stop(process)
 
 
-def _interrupt(signum, frame):
-    raise KeyboardInterrupt
-
-
-@contextlib.contextmanager
-def _interrupt_on_termination():
-    """Route SIGTERM/SIGHUP to KeyboardInterrupt so worker cleanup always runs."""
-    if threading.current_thread() is not threading.main_thread():
-        yield
-        return
-    previous = {}
-    try:
-        for name in ("SIGTERM", "SIGHUP"):
-            number = getattr(signal, name, None)
-            if number is None:
-                continue
-            handler = signal.getsignal(number)
-            if handler is signal.SIG_IGN:
-                # Respect an inherited ignore, such as SIGHUP under nohup.
-                continue
-            previous[number] = signal.SIG_DFL if handler is None else handler
-            signal.signal(number, _interrupt)
-        yield
-    finally:
-        for number, handler in previous.items():
-            signal.signal(number, handler)
-
-
 def collect_workspace_usage(
     implementation,
     *,
@@ -799,7 +771,7 @@ def collect_workspace_usage(
                 report("info", failed.describe())
         raise
     announce(source)
-    with _interrupt_on_termination():
+    with interrupt_on_termination():
         try:
             acquired = (
                 _acquire(request)

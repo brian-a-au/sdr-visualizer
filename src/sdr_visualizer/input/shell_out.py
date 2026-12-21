@@ -121,8 +121,9 @@ def _pass_child_lines(
     """
     if not stderr:
         return
-    if isinstance(stderr, bytes):
-        stderr = stderr.decode("utf-8", errors="replace")
+    if isinstance(stderr, str):
+        stderr = stderr.encode("utf-8", errors="surrogateescape")
+    stderr = stderr.decode("utf-8", errors="replace")
     if whole_lines_only:
         stderr = stderr[: stderr.rfind("\n") + 1]
     lines = _child_lines(stderr)
@@ -222,6 +223,9 @@ def _shell_out(
             capture_output=True,
             text=True,
             encoding="utf-8",
+            # A stray byte in a hidden log line must not reject a good snapshot.
+            # The snapshot text itself is checked below.
+            errors="surrogateescape",
             timeout=SHELL_OUT_TIMEOUT_SECONDS,
         )
     except subprocess.TimeoutExpired as exc:
@@ -242,7 +246,11 @@ def _shell_out(
     _pass_child_lines(tool, result.stderr)
 
     if json_output_dir is None:
-        snapshot_text = result.stdout
+        try:
+            snapshot_text = result.stdout
+            snapshot_text.encode("utf-8")
+        except UnicodeError as exc:
+            raise InvalidSnapshotError(f"{tool} output is not valid UTF-8: {exc}") from exc
     else:
         try:
             json_outputs = [path for path in json_output_dir.glob("*.json") if path.is_file()]
