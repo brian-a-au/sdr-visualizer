@@ -1334,3 +1334,39 @@ def test_initial_dark_theme_and_reported_empty_connection(lineage_page, tmp_path
         )
     finally:
         lineage_page.emulate_media(color_scheme="light")
+
+
+def test_role_highlight_keeps_straight_edges_visible(lineage_page, tmp_path):
+    lineage_page.set_viewport_size({"width": 1280, "height": 1500})
+    path = _render_to(tmp_path, "cja_lineage_enriched.json", "role-highlight.html")
+    lineage_page.goto(path.as_uri())
+    lineage_page.locator('[data-connection-id="conn-event"]').click()
+    lineage_page.locator("#lineage-connection-inspector [data-data-view-id]").first.click()
+    lineage_page.locator('[data-global-role-key="event"]').click()
+    lineage_page.mouse.move(5, 5)
+
+    edges = lineage_page.locator(".lineage-edge.is-global-role-match")
+    assert edges.count() == 2
+    for index in range(2):
+        edge = edges.nth(index)
+        midpoint = edge.evaluate("""node => {
+          const point = node.getPointAtLength(node.getTotalLength() / 2)
+            .matrixTransform(node.getScreenCTM());
+          return {x: point.x, y: point.y, height: node.getBBox().height};
+        }""")
+        # A bounding-box filter does not draw on a straight edge, which has no height.
+        assert midpoint["height"] == 0
+        clip = {"x": midpoint["x"] - 4, "y": midpoint["y"] - 6, "width": 8, "height": 12}
+        drawn = lineage_page.screenshot(clip=clip)
+        edge.evaluate("node => { node.style.visibility = 'hidden'; }")
+        assert lineage_page.screenshot(clip=clip) != drawn
+        edge.evaluate("node => { node.style.visibility = ''; }")
+
+    # One blur filter per match made WebKit take seconds to redraw a large topology.
+    lineage_page.locator("#lineage-full-graph").click()
+    assert lineage_page.locator(
+        ".lineage-edge.is-global-role-match,"
+        " .lineage-node.is-global-role-match:not(.is-journey-node) .lineage-node-shape"
+    ).evaluate_all(
+        "nodes => nodes.length > 0 && nodes.every(n => getComputedStyle(n).filter === 'none')"
+    )
