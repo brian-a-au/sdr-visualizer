@@ -10,6 +10,13 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   matching relationships that are drawn as straight lines. The highlight now
   uses line weight and opacity instead of a glow, which also made zoom and pan
   in the full topology take seconds in WebKit.
+- A CJA lineage report in dark mode now prints dark text on a light page, and
+  the printed page includes every Connection card and list row that the report
+  shows, instead of cutting them off at the scroll area.
+- While the lineage diagram has focus, the browser's own shortcuts work again,
+  such as Cmd or Ctrl with `+`, `-` or `0`, and Alt with the left arrow key.
+- Long names without spaces no longer make the lineage report scroll sideways on
+  narrow screens.
 
 ## [1.4.1] - 2026-12-20
 

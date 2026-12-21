@@ -1370,3 +1370,91 @@ def test_role_highlight_keeps_straight_edges_visible(lineage_page, tmp_path):
     ).evaluate_all(
         "nodes => nodes.length > 0 && nodes.every(n => getComputedStyle(n).filter === 'none')"
     )
+
+
+def _many_connections(count: int, datasets: int = 1) -> dict:
+    return {
+        "dataViews": [
+            {
+                "id": f"dv-{index:02d}",
+                "name": f"View {index:02d}",
+                "connection": {"id": f"conn-{index:02d}", "name": f"Connection {index:02d}"},
+                "datasets": [
+                    {"id": f"ds-{index:02d}-{item:02d}", "name": f"Dataset {item:02d}"}
+                    for item in range(datasets)
+                ],
+            }
+            for index in range(count)
+        ],
+        "count": count,
+    }
+
+
+def test_dark_report_prints_dark_text(lineage_page, tmp_path):
+    path = _render_source(tmp_path, _many_connections(2), "dark-print.html")
+    lineage_page.goto(path.as_uri())
+    if lineage_page.evaluate("document.documentElement.dataset.theme") != "dark":
+        lineage_page.locator("#lineage-theme-toggle").click()
+    color = "node => getComputedStyle(node).color"
+    names = lineage_page.locator(".connection-overview-name").first
+    on_screen = names.evaluate(color)
+    lineage_page.emulate_media(media="print")
+    printed = names.evaluate(color)
+    assert printed != on_screen
+    channels = [int(part) for part in printed.removeprefix("rgb(").removesuffix(")").split(",")]
+    assert max(channels) < 100
+    transition = lineage_page.locator(".connection-overview-card").first.evaluate(
+        "node => getComputedStyle(node).transitionDuration"
+    )
+    assert transition == "0s"
+
+
+def test_print_shows_every_listed_row(lineage_page, tmp_path):
+    lineage_page.set_viewport_size({"width": 1280, "height": 900})
+    path = _render_source(tmp_path, _many_connections(30, datasets=30), "print-rows.html")
+    lineage_page.goto(path.as_uri())
+    fits = "node => node.scrollHeight <= node.clientHeight + 1"
+    stage = lineage_page.locator("#lineage-stage")
+    assert not stage.evaluate(fits)
+    lineage_page.emulate_media(media="print")
+    assert stage.evaluate(fits)
+    lineage_page.emulate_media(media="screen")
+    lineage_page.locator('[data-connection-id="conn-00"]').click()
+    lineage_page.locator("#lineage-connection-inspector [data-data-view-id]").first.click()
+    datasets = lineage_page.locator("#lineage-datasets .entity-list")
+    assert not datasets.evaluate(fits)
+    lineage_page.emulate_media(media="print")
+    assert datasets.evaluate(fits)
+
+
+def test_diagram_keys_leave_browser_shortcuts_alone(lineage_page, tmp_path):
+    path = _render_to(tmp_path, "cja_lineage_enriched.json", "shortcuts.html")
+    lineage_page.goto(path.as_uri())
+    lineage_page.locator("#lineage-full-graph").click()
+    press = """([key, modifier]) => {
+      const stage = document.getElementById('lineage-stage');
+      stage.focus();
+      const event = new KeyboardEvent('keydown', {
+        key, bubbles: true, cancelable: true, ...(modifier ? {[modifier]: true} : {}),
+      });
+      stage.dispatchEvent(event);
+      return event.defaultPrevented;
+    }"""
+    for key in ["+", "=", "-", "0", "ArrowLeft"]:
+        assert lineage_page.evaluate(press, [key, None])
+        for modifier in ["ctrlKey", "metaKey", "altKey"]:
+            assert not lineage_page.evaluate(press, [key, modifier])
+
+
+def test_long_names_do_not_widen_the_page(lineage_page, tmp_path):
+    lineage_page.set_viewport_size({"width": 390, "height": 844})
+    source = _many_connections(1)
+    long_name = "prod_web_sdk_experience_event_dataset_v2_north_america_region"
+    source["dataViews"][0]["name"] = long_name
+    source["dataViews"][0]["datasets"][0]["name"] = long_name
+    path = _render_source(tmp_path, source, "long-names.html")
+    lineage_page.goto(path.as_uri())
+    lineage_page.locator('[data-connection-id="conn-00"]').click()
+    lineage_page.locator("#lineage-connection-inspector [data-data-view-id]").first.click()
+    lineage_page.locator("#lineage-datasets [data-dataset-id]").press("Enter")
+    assert lineage_page.evaluate("document.documentElement.scrollWidth") <= 390
