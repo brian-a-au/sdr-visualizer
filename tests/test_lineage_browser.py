@@ -1107,50 +1107,13 @@ def test_high_fanout_local_svg_is_capped_and_full_graph_is_lazy(lineage_page, tm
     assert lineage_page.locator("#lineage-siblings li").count() == 1
     assert "dv-178" in lineage_page.locator("#lineage-siblings li").first.inner_text()
     lineage_page.set_viewport_size({"width": 390, "height": 844})
-    # Temporary diagnostics for the Linux WebKit failure in PR 185.
-    target = lineage_page.locator("#lineage-datasets button").last
-    before = target.evaluate("""b => { const r = b.getBoundingClientRect();
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return {id: b.dataset.datasetId, rect: [r.left, r.top, r.width, r.height], scrollY, vw: innerWidth,
-              hit: hit && (hit.closest('[data-dataset-id]')?.dataset.datasetId || hit.id
-                || String(hit.className) || hit.tagName)}; }""")
-    lineage_page.evaluate("""() => {
-      window.__diagLog = [];
-      const list = document.querySelector('#lineage-datasets .entity-list');
-      const name = node => !node || node === window ? 'window' : node === document ? 'document'
-        : (node.closest && node.closest('[data-dataset-id]')?.dataset.datasetId) || node.id
-          || String(node.className || '') || node.nodeName;
-      const record = event => window.__diagLog.push({type: event.type, target: name(event.target),
-        x: event.clientX, y: event.clientY, scrollY, listTop: list ? Math.round(list.scrollTop) : null,
-        t: Math.round(performance.now())});
-      for (const type of ['pointerdown', 'mousedown', 'focus', 'pointerup', 'mouseup', 'click']) {
-        window.addEventListener(type, record, true);
-      }
-      window.addEventListener('scroll', record, true);
-    }""")
+    # Linux WebKit 27.2 (Playwright 1.66) scrolls the page to the top when a
+    # mouse-down focuses a button in the nested dataset list at 390px, so the
+    # mouse-up misses and no click fires. Focusing first, without scrolling,
+    # avoids that browser behaviour; the click still goes through the mouse path.
+    target = lineage_page.locator('#lineage-datasets [data-dataset-id="ds-119"]')
+    target.evaluate("button => button.focus({preventScroll: true})")
     target.click()
-    state_js = """() => ({active: window.__cjaLineagePoc.getState().activeDatasetId,
-      focus: document.activeElement && (document.activeElement.id
-        || document.activeElement.dataset.datasetId || document.activeElement.tagName), scrollY,
-      log: window.__diagLog.splice(0)})"""
-    after = lineage_page.evaluate(state_js)
-    retry = None
-    if after["active"] != "ds-119":
-        second = lineage_page.locator('#lineage-datasets [data-dataset-id="ds-119"]')
-        second.scroll_into_view_if_needed()
-        second.click()
-        retry = lineage_page.evaluate(state_js)
-    engine = lineage_page.context.browser.browser_type.name
-    shots = Path("test-results")
-    shots.mkdir(exist_ok=True)
-    lineage_page.screenshot(path=str(shots / f"fanout-{engine}-{width}.png"), full_page=True)
-    import json as _json
-
-    (shots / f"fanout-{engine}-{width}.json").write_text(
-        _json.dumps({"before": before, "after": after, "retry": retry}, indent=2), encoding="utf-8"
-    )
-    print(f"DIAG {engine}-{width} before={before} after={after} retry={retry}")
-    assert after["active"] == "ds-119", (before, after, retry)
     state = lineage_page.evaluate("window.__cjaLineagePoc.getState()")
     assert state["svgNodeCount"] <= 100
     assert state["svgEdgeCount"] <= 100

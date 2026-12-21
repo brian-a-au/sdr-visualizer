@@ -125,11 +125,3 @@ jobs:
 
       - name: Browser performance gate
         run: uv run --locked python scripts/perf_browser_check.py
-
-      - name: Upload browser diagnostics
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: browser-diagnostics
-          path: test-results/
-          retention-days: 3
