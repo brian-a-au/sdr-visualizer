@@ -35,6 +35,7 @@ Reads the JSON output of [`cja_auto_sdr`](https://github.com/brian-a-au/cja_auto
 - Calc metric `definition_json` is a JSON-encoded string in the upstream output; the adapter parses it into a dict so `analysis/formula_tree.py` can walk it.
 - Segment `container_types` is computed by walking the definition tree and collecting distinct `func: "container"` `context` values (in CJA: `event` / `session` / `person`).
 - Calc metrics ship `metric_references` and `segment_references` arrays; the adapter merges these and de-dupes.
+- Attribution comes from the `allocation-model` on each metric of the formula. The model name drops its `allocation-` prefix, and `allocation` holds the container and the lookback window. Distinct values are joined with `; `. Mirrored in the grader's `_extract_attribution`.
 - Derived fields appear only in CJA — there's no AA equivalent.
 
 ### CJA generator version provenance

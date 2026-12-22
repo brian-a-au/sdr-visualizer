@@ -15,6 +15,7 @@ import math
 from typing import Any
 
 from sdr_visualizer.adapters.owners import owner_text
+from sdr_visualizer.core.attribution import allocation_models
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.models import (
     CalculatedMetric,
@@ -285,10 +286,9 @@ def _calc_metric_from_record(
 def _extract_attribution(formula: dict[str, Any]) -> tuple[str | None, str | None]:
     """Extract attribution model and allocation from a parsed CJA formula.
 
-    cja_auto_sdr nests these inside `definition_json` in two shapes we've
-    seen — a flat top level (`{attribution, allocation, func: 'divide', ...}`)
-    or under a func dict. Try both. Consumers that need richer attribution
-    analysis can re-parse the raw formula via Implementation.raw.
+    CJA stores the setting on each metric of the formula, as `allocation-model`.
+    Two older shapes come first: a flat top level (`{attribution, allocation,
+    func: 'divide', ...}`) and the same keys under a func dict.
     """
     if not isinstance(formula, dict):
         return None, None
@@ -304,7 +304,9 @@ def _extract_attribution(formula: dict[str, Any]) -> tuple[str | None, str | Non
             attribution_model or _text(func.get("attribution")) or _text(func.get("model"))
         )
         allocation = allocation or _text(func.get("allocation"))
-    return attribution_model, allocation
+    if attribution_model or allocation:
+        return attribution_model, allocation
+    return allocation_models(formula)
 
 
 # ---------------------------------------------------------------------------

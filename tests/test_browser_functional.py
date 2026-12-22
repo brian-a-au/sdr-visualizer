@@ -1462,7 +1462,11 @@ def test_anatomy_shows_sequences_and_every_function(browser_page, tmp_path):
                     "metric_name": "If",
                     "definition_json": {
                         "func": "if",
-                        "cond": {"func": "metric", "name": "metrics/orders"},
+                        "cond": {
+                            "func": "metric",
+                            "name": "metrics/orders",
+                            "allocation-model": {"func": "allocation-<i>touch</i>"},
+                        },
                         "then": 1,
                         "<img src=x onerror=alert(1)>": "<b>x</b>",
                     },
@@ -1480,8 +1484,10 @@ def test_anatomy_shows_sequences_and_every_function(browser_page, tmp_path):
     browser_page.goto(out.as_uri() + "#detail=cm_if")
     tree = browser_page.locator(".formula-tree")
     assert tree.locator(".formula-arg-name").all_inner_texts() == ["cond", "then"]
-    assert "<b>x</b>" in tree.locator(".formula-options").inner_text()
-    assert tree.locator("img, b").count() == 0
+    assert "<b>x</b>" in tree.locator(".formula-options").first.inner_text()
+    assert "attribution: <i>touch</i>" in tree.inner_text()
+    assert "<i>touch</i>" in browser_page.locator(".detail-grid").first.inner_text()
+    assert browser_page.locator("#detail-panel").locator("img, b, i").count() == 0
     tree.locator(".ref-link").click()
     assert browser_page.locator(".detail-id").inner_text() == "metrics/orders"
 

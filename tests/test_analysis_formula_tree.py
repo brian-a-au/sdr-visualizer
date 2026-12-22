@@ -436,3 +436,15 @@ def test_function_without_operands_and_plain_formula():
     assert tree == {"kind": "operation", "op": "count-rows", "args": []}
     tree = parse_formula_tree(_make_metric({"func": "calc-metric", "formula": 100}))
     assert tree == {"kind": "constant", "value": 100}
+
+
+def test_metric_keeps_its_attribution_model():
+    model = {"func": "allocation-lastTouch", "expiration": {"context": "sessions"}}
+    tree = parse_formula_tree(
+        _make_metric(
+            {"func": "add", "col1": {**_ORDERS, "allocation-model": model}, "col2": _VISITS}
+        )
+    )
+    assert [arg.get("attribution") for arg in tree["args"]] == ["lastTouch (sessions)", None]
+    plain = {**_ORDERS, "allocation-model": {"func": "allocation-instance"}}
+    assert parse_formula_tree(_make_metric(plain))["attribution"] == "instance"

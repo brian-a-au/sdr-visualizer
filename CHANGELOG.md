@@ -12,6 +12,10 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Fixed
 
+- A CJA calculated metric now shows its attribution model, container and lookback
+  window, in its details and next to each metric in Anatomy. Before, Attribution
+  and Allocation were always empty for a snapshot from `cja_auto_sdr`. Changes
+  and Trend now report an edit to these settings.
 - Anatomy now shows sequential segments step by step, and every function of a
   calculated metric with its metrics and settings, e.g., `if` or a running total.
   Before, these parts showed only "Unrecognized", and their components were
