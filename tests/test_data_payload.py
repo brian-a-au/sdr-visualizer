@@ -165,3 +165,41 @@ def test_duplicate_component_ids_warn_on_stderr(capsys):
     err = capsys.readouterr().err
     assert "duplicate component ids" in err
     assert "segments/s1" in err
+
+
+@pytest.mark.parametrize("platform", ["cja", "aa"])
+@pytest.mark.parametrize("tags", [["checkout", "owned"], '["checkout", "owned"]'])
+def test_segment_and_calculated_metric_tags_reach_the_payload(platform, tags):
+    import jsonschema
+
+    from sdr_visualizer.analysis.diff import diff_implementations
+    from sdr_visualizer.core.visualizer import build_implementation
+
+    def implementation(value):
+        segment = {"id": "s", "name": "Segment", "tags": value}
+        metric = {"id": "cm", "name": "Metric", "tags": value}
+        if platform == "aa":
+            source = {"report_suite": {"rsid": "rs"}, "segments": [segment]}
+            return build_implementation({**source, "calculated_metrics": [metric]})
+        return build_implementation(
+            {
+                "metadata": {"Data View ID": "dv"},
+                "metrics": [],
+                "dimensions": [],
+                "segments": {"segments": [segment]},
+                "calculated_metrics": {"metrics": [metric]},
+            }
+        )
+
+    payload = build_payload(implementation(tags))
+    assert payload["segments"][0]["tags"] == ["checkout", "owned"]
+    assert payload["calculated_metrics"][0]["tags"] == ["checkout", "owned"]
+    schema = Path(__file__).parents[1] / "docs" / "payload-schema.json"
+    payload["meta"]["exclude_orphans_default"] = False
+    jsonschema.validate(payload, json.loads(schema.read_text(encoding="utf-8")))
+    untagged = implementation([])
+    assert "tags" not in build_payload(untagged)["segments"][0]
+    changes = diff_implementations(untagged, implementation(tags))["modified"]
+    assert [change["fields"] for change in changes] == [
+        [{"field": "tags", "added": ["checkout", "owned"], "removed": []}]
+    ] * 2

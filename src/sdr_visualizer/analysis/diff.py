@@ -40,8 +40,8 @@ _SCALAR_FIELDS = {
 }
 _LIST_FIELDS = {
     "component": ("tags",),
-    "segment": ("references", "container_types"),
-    "calculated_metric": ("references",),
+    "segment": ("references", "container_types", "tags"),
+    "calculated_metric": ("references", "tags"),
 }
 _KIND_BY_TYPE = {
     "metric": "component",

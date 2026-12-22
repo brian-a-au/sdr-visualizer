@@ -122,6 +122,7 @@ the field is absent.
   "nesting_depth":    8,
   "container_types":  ["event", "session", "person"],   // CJA; ["hits","visits","visitors"] for AA
   "references":       ["variables/evar1", "metrics/cm_metric_001"],
+  "tags":             ["checkout"],                              // omitted when absent
   "owner":            "a.user@example.com",                      // omitted when absent
   "created_at":       "...",
   "modified_at":      "...",
@@ -144,6 +145,7 @@ the field is absent.
   "allocation":         "linear",                                // omitted when absent
   "complexity_score":   42.0,
   "references":         ["metrics/revenue", "metrics/visits"],
+  "tags":               ["finance"],                             // omitted when absent
   "owner":              "...",
   "created_at":         "...",
   "modified_at":        "...",

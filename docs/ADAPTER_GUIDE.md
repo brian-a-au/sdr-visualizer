@@ -304,6 +304,11 @@ existing-file identity catch lexical aliases, symlinks, symlinked parents, and
 hard links. The grader does not produce these report artifacts, so only the
 shared candidate-listing primitive belongs in its parity surface.
 
+**Visualizer-only tags on segments and calculated metrics:** the model field
+`tags` on these two types holds the exported tags, read with the shared
+`_parse_tag_list`, so the catalog can show and search them. The grader keeps
+tags only on components, because its tag rules grade only those.
+
 **Visualizer-only reference type metadata — intentional divergence:** CJA and AA
 segments and calculated metrics retain typed references in the optional internal
 `reference_types` model field, in addition to the flattened `references` list.
