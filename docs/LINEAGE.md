@@ -104,7 +104,13 @@ in an organization. Unavailable, not reported, reported empty, and explicit
 null values remain distinguishable. Identical dataset IDs can have different
 metadata in different Connections. A dataset that discovery reports without an
 ID, e.g., as `N/A`, cannot be drawn. The report leaves it out and shows that
-some dataset details are unavailable.
+some dataset details are unavailable. A Connection without a name keeps its
+datasets, and the report says that its name is unavailable.
+
+Some names hold characters that nobody can see, e.g., a tab or a text direction
+mark that came with a copied name. The report shows a tab or a line break as a
+space and leaves direction marks out. Such a character in an ID is still an
+error, because the ID identifies the object.
 
 Event, Profile, Lookup, Summary, and custom roles are **Connection
 configuration**. They are not XDM behavior or AEP Profile enablement. Role counts

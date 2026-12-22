@@ -60,6 +60,11 @@ BIDI_CONTROLS = frozenset(
     }
 )
 
+_NAME_CLEANUP = {
+    **{ord(character): None for character in BIDI_CONTROLS},
+    **dict.fromkeys((*range(32), *range(127, 160)), " "),
+}
+
 
 def adapt(snapshot: Mapping[str, Any], *, scope_label: str) -> LineageTopology:
     """Return a deterministic topology from verified CJA discovery data.
@@ -108,10 +113,8 @@ def adapt(snapshot: Mapping[str, Any], *, scope_label: str) -> LineageTopology:
             raise InvalidSnapshotError(f"CJA lineage record {index} must be an object")
 
         data_view_id = _required_id(raw_record.get("id"), label=f"record {index} dataView.id")
-        data_view_name = _required_text(
-            raw_record.get("name"),
-            label=f"record {index} dataView.name",
-            maximum=MAX_NAME_LENGTH,
+        data_view_name = _required_name(
+            raw_record.get("name"), data_view_id, label=f"record {index} dataView.name"
         )
         _merge_name(
             data_view_names,
@@ -154,14 +157,7 @@ def adapt(snapshot: Mapping[str, Any], *, scope_label: str) -> LineageTopology:
                 has_unavailable_real_connection = True
                 if raw_datasets is None:
                     raw_datasets = []
-                if not isinstance(raw_datasets, list):
-                    raise InvalidSnapshotError(
-                        f"CJA lineage record {index} datasets must be a list"
-                    )
-                if raw_datasets:
-                    raise InvalidSnapshotError(
-                        f"CJA lineage record {index} datasets cannot claim an unavailable connection"
-                    )
+            if connection_name is None and raw_datasets == []:
                 detail_availability = Availability.UNAVAILABLE
                 dataset_availability = Availability.UNAVAILABLE
                 dataset_ids = frozenset()
@@ -170,7 +166,10 @@ def adapt(snapshot: Mapping[str, Any], *, scope_label: str) -> LineageTopology:
                     raise InvalidSnapshotError(
                         f"CJA lineage record {index} datasets must be a list"
                     )
-                detail_availability = Availability.AVAILABLE
+                # A Connection can miss its name and still list its datasets.
+                detail_availability = (
+                    Availability.UNAVAILABLE if connection_name is None else Availability.AVAILABLE
+                )
                 current_dataset_ids: set[str] = set()
                 for dataset_index, raw_dataset in enumerate(raw_datasets):
                     if not isinstance(raw_dataset, dict):
@@ -185,10 +184,8 @@ def adapt(snapshot: Mapping[str, Any], *, scope_label: str) -> LineageTopology:
                         # Nothing identifies this dataset, so it cannot be a node.
                         connections_missing_dataset_ids.add(connection_id)
                         continue
-                    dataset_name = _required_text(
-                        raw_dataset.get("name"),
-                        label=f"record {index} dataset.name",
-                        maximum=MAX_NAME_LENGTH,
+                    dataset_name = _required_name(
+                        raw_dataset.get("name"), dataset_id, label=f"record {index} dataset.name"
                     )
                     _merge_dataset_name(dataset_names, dataset_id, dataset_name)
                     dataset_sources.setdefault(dataset_id, set()).add(index)
@@ -242,6 +239,7 @@ def adapt(snapshot: Mapping[str, Any], *, scope_label: str) -> LineageTopology:
             (
                 Availability.UNAVAILABLE
                 if connection_names[connection_id] is None
+                and not connection_dataset_ids[connection_id]
                 else _dataset_availability(
                     connection_dataset_ids[connection_id],
                     connection_id in connections_missing_dataset_ids,
@@ -530,12 +528,32 @@ def _optional_connection_name(value: Any, *, label: str) -> str | None:
         return None
     if not isinstance(value, str):
         raise InvalidSnapshotError(f"{label} must be a string or null")
-    _validate_text(value, label=label, maximum=MAX_NAME_LENGTH)
-    if value.strip().casefold() in _SENTINELS:
-        return None
-    if value != value.strip():
-        raise InvalidSnapshotError(f"{label} must not contain surrounding whitespace")
-    return value
+    name = _clean_name(value, label=label)
+    return None if name.casefold() in _SENTINELS else name
+
+
+def _required_name(value: Any, entity_id: str, *, label: str) -> str:
+    """Return a cleaned name, or the ID when cleaning leaves nothing to show."""
+    if not isinstance(value, str):
+        raise InvalidSnapshotError(f"{label} must be a string")
+    if not value.strip():
+        raise InvalidSnapshotError(f"{label} must not be empty")
+    return _clean_name(value, label=label) or entity_id
+
+
+def _clean_name(value: str, *, label: str) -> str:
+    """Drop invisible direction marks, and turn tabs and line breaks into spaces.
+
+    People paste such characters into names. One of them must not reject the
+    whole file, and it must not change how the report shows other text. An ID
+    with such a character is still an error, because it identifies the object.
+    """
+    validate_unicode_scalars(value, label=label)
+    if len(value) > MAX_NAME_LENGTH:
+        raise InvalidSnapshotError(f"{label} exceeds the maximum length of {MAX_NAME_LENGTH:,}")
+    name = value.translate(_NAME_CLEANUP)
+    # Only a changed name can hold new double spaces.
+    return name.strip() if name == value else " ".join(name.split())
 
 
 def _required_text(value: Any, *, label: str, maximum: int) -> str:

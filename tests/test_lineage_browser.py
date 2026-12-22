@@ -1490,3 +1490,26 @@ def test_choosing_a_role_keeps_the_view_and_a_pause(lineage_page, tmp_path):
     before = lineage_page.evaluate(camera)
     role.click()
     assert lineage_page.evaluate(camera) == before
+
+
+def test_a_connection_without_a_name_still_shows_its_datasets(lineage_page, tmp_path):
+    source = {
+        "dataViews": [
+            {
+                "id": "dv-1",
+                "name": "Sales\tUS",
+                "connection": {"id": "conn-1", "name": "N/A"},
+                "datasets": [{"id": "ds-1", "name": "Orders\u200e"}],
+            }
+        ],
+        "count": 1,
+    }
+    lineage_page.goto(_render_source(tmp_path, source, "nameless.html").as_uri())
+    card = lineage_page.locator(".connection-overview-card")
+    assert "Connection details unavailable" in card.inner_text()
+    assert "1 backing dataset; 1 data view" in card.inner_text()
+    lineage_page.fill("#lineage-search", "sales us")
+    lineage_page.locator("#lineage-results button").first.click()
+    assert "Connection name unavailable" in lineage_page.locator("#lineage-parent").inner_text()
+    assert "Orders" in lineage_page.locator("#lineage-datasets").inner_text()
+    assert lineage_page.locator(".lineage-edge").count() == 2
