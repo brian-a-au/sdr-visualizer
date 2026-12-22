@@ -372,3 +372,67 @@ def test_segment_scope_reads_every_known_shape(formula):
     tree = parse_formula_tree(_make_metric(formula))
     assert tree["segment_id"] == "s_1"
     assert tree["child"]["metric_id"] == "metrics/orders"
+
+
+_VISITS = {"func": "metric", "name": "metrics/visits"}
+
+
+def test_condition_keeps_every_branch_in_reading_order():
+    tree = parse_formula_tree(
+        _make_metric(
+            {
+                "else": 0,
+                "func": "if",
+                "then": _ORDERS,
+                "cond": {"func": "le", "col2": 5, "col1": _VISITS, "description": "x"},
+            }
+        )
+    )
+    assert (tree["op"], tree["arg_names"]) == ("if", ["cond", "then", "else"])
+    condition, then, other = tree["args"]
+    assert condition["op"] == "le"
+    assert condition["args"][0]["metric_id"] == "metrics/visits"
+    assert condition["args"][1] == {"kind": "constant", "value": 5}
+    assert "arg_names" not in condition
+    assert then["metric_id"] == "metrics/orders"
+    assert other == {"kind": "constant", "value": 0}
+
+
+@pytest.mark.parametrize(
+    ("node", "refs"),
+    [
+        ({"func": "sqrt", "col": _ORDERS}, ["metrics/orders"]),
+        ({"func": "pow", "col1": _ORDERS, "col2": 2}, ["metrics/orders"]),
+        ({"func": "row-sum", "cols": [_ORDERS, _VISITS]}, ["metrics/orders", "metrics/visits"]),
+        ({"func": "dedup-sum", "metric": _ORDERS}, ["metrics/orders"]),
+        (
+            {"func": "count-distinct-metric", "field": {"func": "attr", "name": "variables/page"}},
+            ["variables/page"],
+        ),
+    ],
+)
+def test_every_function_keeps_its_operands(node, refs):
+    tree = parse_formula_tree(_make_metric(node))
+    assert (tree["kind"], tree["op"]) == ("operation", node["func"])
+    assert collect_metric_refs(tree) == refs
+    assert "arg_names" not in tree
+
+
+def test_function_settings_are_kept():
+    tree = parse_formula_tree(
+        _make_metric({"func": "cumul", "n": 7, "col": _ORDERS, "description": "note"})
+    )
+    assert tree["options"] == {"n": 7}
+    tree = parse_formula_tree(
+        _make_metric({"func": "lift", "control": "A", "success-metric": _ORDERS})
+    )
+    assert (tree["options"], tree["arg_names"]) == ({"control": "A"}, ["success metric"])
+    tree = parse_formula_tree(_make_metric({"func": "mean", "col": _ORDERS, "include-zeros": True}))
+    assert tree["options"] == {"include-zeros": True}
+
+
+def test_function_without_operands_and_plain_formula():
+    tree = parse_formula_tree(_make_metric({"func": "count-rows", "description": "x"}))
+    assert tree == {"kind": "operation", "op": "count-rows", "args": []}
+    tree = parse_formula_tree(_make_metric({"func": "calc-metric", "formula": 100}))
+    assert tree == {"kind": "constant", "value": 100}

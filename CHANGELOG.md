@@ -12,6 +12,10 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Fixed
 
+- Anatomy now shows sequential segments step by step, and every function of a
+  calculated metric with its metrics and settings, e.g., `if` or a running total.
+  Before, these parts showed only "Unrecognized", and their components were
+  missing. A distinct count now names its dimension.
 - A Workspace usage collection with more than 10,000 matches, or with more data
   than the usage file can hold, is no longer discarded. The longest project lists
   are shortened to fit, each shortened component states its full count, and the

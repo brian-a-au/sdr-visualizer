@@ -316,3 +316,107 @@ def test_not_reads_a_container_operand():
 def test_segment_reference_reads_segment_id():
     tree = parse_segment_tree(_make_segment({"func": "segment", "segment_id": "s_1"}))
     assert tree == {"kind": "segment_ref", "segment_id": "s_1"}
+
+
+_PAGE = {"func": "attr", "name": "variables/page"}
+
+
+def _hit(value):
+    return {
+        "func": "container",
+        "context": "hits",
+        "pred": {"func": "streq", "val": _PAGE, "str": value},
+    }
+
+
+def test_sequence_keeps_its_steps_in_order():
+    tree = parse_segment_tree(
+        _make_segment(
+            {
+                "func": "sequence",
+                "stream": [
+                    _hit("cart"),
+                    {"func": "time-restriction", "limit": "within", "count": 2, "unit": "day"},
+                    {"func": "exclude-next-checkpoint"},
+                    _hit("checkout"),
+                ],
+            }
+        )
+    )
+    assert (tree["kind"], tree["op"]) == ("logical", "sequence")
+    first, time, excluded, last = tree["children"]
+    assert (first["child"]["value"], last["child"]["value"]) == ("cart", "checkout")
+    assert (time["target_label"], time["op"], time["value"]) == ("days between steps", "within", 2)
+    assert (excluded["target_label"], excluded["op"]) == ("next step", "excluded")
+
+
+def test_sequence_suffix_keeps_its_scope():
+    tree = parse_segment_tree(
+        _make_segment({"func": "sequence-suffix", "context": "visitors", "stream": [_hit("a")]})
+    )
+    assert (tree["kind"], tree["context"]) == ("container", "visitors")
+    assert tree["child"]["op"] == "sequence-suffix"
+
+
+@pytest.mark.parametrize(
+    ("node", "label", "target"),
+    [
+        ({"func": "container-restriction", "container": "visits"}, "visits between steps", None),
+        ({"func": "container-restriction"}, "containers between steps", None),
+        ({"func": "time-restriction"}, "time units between steps", None),
+        (
+            {"func": "dimension-restriction", "attribute": _PAGE},
+            "values of variables/page between steps",
+            "variables/page",
+        ),
+    ],
+)
+def test_restrictions_between_steps(node, label, target):
+    tree = parse_segment_tree(_make_segment({**node, "limit": "after", "count": 3}))
+    assert (tree["target_label"], tree["target_id"]) == (label, target)
+    assert (tree["op"], tree["value"]) == ("after", 3)
+
+
+def test_distinct_count_names_its_dimension():
+    tree = parse_segment_tree(
+        _make_segment(
+            {"func": "gt", "num": 2, "val": {"func": "total-distinct", "field": _PAGE}},
+        )
+    )
+    assert tree["target_id"] == "variables/page"
+    assert tree["target_label"] == "distinct count of variables/page"
+    assert tree["reference_type"] == "dimension"
+
+
+@pytest.mark.parametrize(
+    ("extra", "value"),
+    [
+        ({"func": "contains-any-of", "list": ["a", "b"]}, ["a", "b"]),
+        ({"func": "not-streq", "str": "a"}, "a"),
+        (
+            {
+                "func": "datetime-within",
+                "interval-value": {"func": "datetime-interval-ref", "id": "lastWeek"},
+            },
+            "lastWeek",
+        ),
+        (
+            {
+                "func": "datetime-within",
+                "interval-value": {"func": "datetime-interval", "interval-expr": "2026/2027"},
+            },
+            "2026/2027",
+        ),
+    ],
+)
+def test_any_comparison_keeps_its_dimension_and_value(extra, value):
+    tree = parse_segment_tree(_make_segment({"val": _PAGE, **extra}))
+    assert (tree["kind"], tree["op"]) == ("criterion", extra["func"])
+    assert (tree["target_id"], tree["value"]) == ("variables/page", value)
+
+
+@pytest.mark.parametrize("operand", [{"pred": _hit("a")}, {"preds": [_hit("a")]}])
+def test_unfamiliar_combinator_keeps_its_name_and_content(operand):
+    tree = parse_segment_tree(_make_segment({"func": "at-most-once", **operand}))
+    assert (tree["kind"], tree["op"]) == ("logical", "at-most-once")
+    assert tree["children"][0]["child"]["value"] == "a"
