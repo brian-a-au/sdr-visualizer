@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from sdr_visualizer.adapters.cja_lineage import adapt
+from sdr_visualizer.adapters.cja_lineage import MAX_LINEAGE_NODES, adapt
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.lineage import (
     Availability,
@@ -477,15 +477,34 @@ def test_identical_duplicate_data_view_record_is_deduplicated_with_both_indexes(
             _snapshot(_record(connection_name=None, datasets=[{"id": "ds-1", "name": "Dataset"}])),
             "record 0.*datasets.*unavailable connection",
         ),
-        (
-            _snapshot(_record(datasets=[{"id": "N/A", "name": "Dataset"}])),
-            "dataset.id",
-        ),
+        (_snapshot(_record(datasets=[{"id": None, "name": "Dataset"}])), "dataset.id"),
+        (_snapshot(_record(datasets=[{"name": "Dataset"}])), "dataset.id"),
     ],
 )
 def test_malformed_shapes_and_invalid_relationships_are_rejected(snapshot, match: str) -> None:
     with pytest.raises(InvalidSnapshotError, match=match):
         adapt(snapshot, scope_label="Synthetic sandbox")
+
+
+@pytest.mark.parametrize("missing", ["N/A", "n/a", "null"])
+def test_a_dataset_without_an_id_is_left_out_and_reported_as_a_gap(missing: str) -> None:
+    datasets = [{"id": missing, "name": "N/A"}, {"id": "ds-1", "name": "Dataset"}]
+    topology = adapt(_snapshot(_record(datasets=datasets)), scope_label="Synthetic sandbox")
+
+    assert [dataset.id for dataset in topology.datasets] == ["ds-1"]
+    assert [edge.dataset_id for edge in topology.dataset_connections] == ["ds-1"]
+    assert topology.connections[0].dataset_availability is Availability.AVAILABLE
+    assert topology.coverage is Coverage.PERMISSION_DEGRADED
+
+
+def test_only_datasets_without_an_id_are_unavailable_not_empty() -> None:
+    record = _record(datasets=[{"id": "N/A", "name": "Dataset"}])
+    topology = adapt(_snapshot(record), scope_label="Synthetic sandbox")
+
+    assert topology.datasets == ()
+    assert topology.connections[0].dataset_availability is Availability.UNAVAILABLE
+    assert topology.data_views[0].dataset_availability is Availability.UNAVAILABLE
+    assert topology.coverage is Coverage.PERMISSION_DEGRADED
 
 
 def test_missing_datasets_is_only_allowed_when_connection_details_are_unavailable() -> None:
@@ -598,9 +617,13 @@ def test_existing_structure_depth_and_node_limits_are_applied() -> None:
     with pytest.raises(InvalidSnapshotError, match="maximum structure depth"):
         adapt(too_deep, scope_label="Synthetic sandbox")
 
-    too_many = {"dataViews": [], "count": 0, "ignored": [0] * MAX_STRUCTURE_NODES}
-    with pytest.raises(InvalidSnapshotError, match="250,000 nodes"):
+    too_many = {"dataViews": [], "count": 0, "ignored": [0] * MAX_LINEAGE_NODES}
+    with pytest.raises(InvalidSnapshotError, match="3,000,000 nodes"):
         adapt(too_many, scope_label="Synthetic sandbox")
+
+    above_the_snapshot_limit = _snapshot(_record())
+    above_the_snapshot_limit["ignored"] = [0] * MAX_STRUCTURE_NODES
+    assert adapt(above_the_snapshot_limit, scope_label="Synthetic sandbox").data_views
 
 
 def test_reordered_equivalent_records_keep_entity_and_edge_order_deterministic() -> None:
