@@ -4,12 +4,15 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-22
+
 ### Changed
 
 - A CJA calculated metric that counts the distinct values of a dimension is now
   linked to that dimension in the graph, in "Used by" and in its details. This
-  needs a snapshot from a `cja_auto_sdr` version that writes
-  `dimension_references` for calculated metrics.
+  needs a snapshot from `cja_auto_sdr` 3.16.0 or later.
+- Tested with `cja_auto_sdr` 3.16.0 and `aa_auto_sdr` 1.28.0, so these versions do
+  not print the "newer than tested" warning.
 
 ## [1.6.0] - 2026-12-21
 
@@ -1516,7 +1519,8 @@ The following are explicitly internal and may change without notice:
 - Workspace project visualization (v0.4)
 - Schema map view (v0.5)
 
-[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.7.0
 [1.6.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.6.0
 [1.5.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.5.0
 [1.4.2]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.4.2

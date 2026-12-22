@@ -193,7 +193,8 @@ def test_live_rejects_malformed_or_too_old_versions_before_acquisition(
         ("cja_auto_sdr 3.14.1", False),
         ("cja_auto_sdr 3.15.0", False),
         ("cja_auto_sdr 3.15.1", False),
-        ("cja_auto_sdr 3.15.2", True),
+        ("cja_auto_sdr 3.16.0", False),
+        ("cja_auto_sdr 3.16.1", True),
         ("cja_auto_sdr 4.0.0", True),
     ],
 )
