@@ -80,3 +80,6 @@ coverage.xml
 # Environment
 .env
 .env.local
+
+# Build inputs of the vendored D3 subset
+/scripts/d3_subset/node_modules/

@@ -62,9 +62,9 @@ SMALL_SIZE_BUDGET_BYTES = 500_000
 # 500,000-byte budget above.
 USAGE_SMALL_SIZE_BUDGET_BYTES = 2_000_000
 # Added to each synthetic project name in the small usage case. Each "<" takes
-# six bytes in the HTML, so the written file is about 1,830,000 bytes. The
+# six bytes in the HTML, so the written file is about 1,860,000 bytes. The
 # renderer's size check counts each "<" in the usage data as one byte.
-USAGE_SMALL_NAME_SUFFIX = "<" * 15
+USAGE_SMALL_NAME_SUFFIX = "<" * 19
 CJA_MEDIUM = REPO / "tests" / "fixtures" / "cja_snapshot_medium.json"
 MEDIUM_BUILD_BUDGET_S = 3.0
 MEDIUM_SIZE_BUDGET_BYTES = 2_000_000
@@ -285,7 +285,7 @@ def main() -> int:
     print(xl_report)
 
     # Preserve every original gate, then repeat its tier with bounded evidence.
-    # The small file is written at about 1,830,000 bytes, close to 2,000,000.
+    # The small file is written at about 1,860,000 bytes, close to 2,000,000.
     usage_fixture = _load_usage_fixture()
     usage_failures = []
     for path, adapter, build_b, size_b, suffix in [

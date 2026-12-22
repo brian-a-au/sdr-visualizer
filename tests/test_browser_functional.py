@@ -476,7 +476,13 @@ def test_graph_uses_pack_colors_distinct_shapes_and_accessible_type_labels(
 
     observed = browser_page.evaluate(
         """() => {
-          const root = getComputedStyle(document.documentElement);
+          const rgb = name => {
+            const probe = document.body.appendChild(document.createElement('i'));
+            probe.style.color = 'var(' + name + ')';
+            const color = getComputedStyle(probe).color;
+            probe.remove();
+            return color;
+          };
           const roleByType = {
             metric: 'component-metric',
             dimension: 'component-dimension',
@@ -493,9 +499,7 @@ def test_graph_uses_pack_colors_distinct_shapes_and_accessible_type_labels(
               .slice('graph-node-symbol-'.length);
             byType[type] = {
               fill: getComputedStyle(symbol).fill,
-              expected: window.d3.color(
-                root.getPropertyValue('--sdr-' + roleByType[type]).trim()
-              ).formatRgb(),
+              expected: rgb('--sdr-' + roleByType[type]),
               path: symbol.getAttribute('d'),
               label: node.getAttribute('aria-label'),
             };
@@ -505,9 +509,7 @@ def test_graph_uses_pack_colors_distinct_shapes_and_accessible_type_labels(
             pack: document.documentElement.dataset.colorPack,
             byType,
             edgeStroke: getComputedStyle(edge).stroke,
-            expectedEdge: window.d3.color(
-              root.getPropertyValue('--sdr-visualizer-graph-link').trim()
-            ).formatRgb(),
+            expectedEdge: rgb('--sdr-visualizer-graph-link'),
           };
         }"""
     )

@@ -38,9 +38,9 @@ bytes, applied once.
 A report with optional [Workspace usage](WORKSPACE_USAGE.md) has one different
 size limit. At the 100-component tier, its HTML limit is 2,000,000 bytes
 instead of 500,000, the same as the 500-component tier. Every report holds the
-D3 library and the report JavaScript, and these two files alone use about
-346,000 bytes. A synthetic 100-component report with 1,021,368 bytes of usage is
-1,418,375 bytes, so it fits. The normalized usage may be up to 3,145,728 bytes,
+parts of D3 that the graph uses and the report JavaScript, and these two files
+alone use about 138,000 bytes. A synthetic 100-component report with 1,021,368
+bytes of usage is about 1,208,000 bytes, so it fits. The normalized usage may be up to 3,145,728 bytes,
 which leaves room for a result for each of 2,000 requested components. At the
 two small tiers, a report reaches its HTML limit before that cap.
 The other three tiers are the same with or without usage. The build time and
@@ -54,8 +54,8 @@ its HTML limit. The written file can then be larger than its
 limit. The escape adds five bytes for each `<` in the usage data, which is at
 most 15,728,640 bytes, so the written file is never more than that over its
 limit. In a synthetic 100-component report the escape added 4,921,350 bytes.
-The written file was 6,376,244 bytes, which is 4,376,244 bytes over its
-2,000,000-byte limit, and it was counted as 1,454,894 bytes. That file rendered
+The written file was about 6,165,000 bytes, which is 4,165,000 bytes over its
+2,000,000-byte limit, and it was counted as about 1,244,000 bytes. That file rendered
 in 79 ms in a local Chromium run, against the 200 ms target. This local
 measurement is not a CI gate. A `<` in the snapshot's own text is counted as
 written, as before.
@@ -193,8 +193,8 @@ Two CI gates cover all four budget columns.
 - each of the five tier fixtures runs again with synthetic Workspace usage of
   10,000 projects. The gate compares the written file size with the usage
   HTML limit of its tier, without the `<` count described above. In the
-  100-component case, each project name ends with 15 `<` characters, so the
-  written file is about 1,830,000 bytes, close to 2,000,000 bytes. One more run
+  100-component case, each project name ends with 19 `<` characters, so the
+  written file is about 1,860,000 bytes, close to 2,000,000 bytes. One more run
   requests 2,000 components at once and brings the usage close to its cap.
 
 Build time is the median of three runs.
@@ -237,37 +237,37 @@ fixture is missing and prints a non-failing warning when an HTML size reaches
 One representative Python-side run looks like this:
 
 ```text
-[CJA-100] build time: 0.01s   (budget 1.0s, median of 3)
-[CJA-100] HTML size : 0.43MB  (budget 0.5MB)
-[CJA-500] build time: 0.02s   (budget 3.0s, median of 3)
-[CJA-500] HTML size : 0.57MB  (budget 2MB)
-[CJA] build time: 0.06s   (budget 6.0s, median of 3)
-[CJA] HTML size : 0.81MB  (budget 4MB)
-[AA] build time: 0.04s   (budget 6.0s, median of 3)
-[AA] HTML size : 0.70MB  (budget 4MB)
-[CJA-dense] build time: 0.09s   (budget 6.0s, median of 3)
-[CJA-dense] HTML size : 1.42MB  (budget 4MB)
-[CJA-compare] build time: 0.07s   (budget 9.0s, median of 3)
-[CJA-compare] HTML size : 0.82MB  (budget 4.5MB)
-[CJA-trend] build time: 0.19s   (budget 6.0s, median of 3, 6 snapshots)
-[CJA-trend] HTML size : 0.82MB  (budget 4.5MB)
+[CJA-100] build time: 0.00s   (budget 1.0s, median of 3)
+[CJA-100] HTML size : 0.23MB  (budget 0.5MB)
+[CJA-500] build time: 0.01s   (budget 3.0s, median of 3)
+[CJA-500] HTML size : 0.37MB  (budget 2MB)
+[CJA] build time: 0.04s   (budget 6.0s, median of 3)
+[CJA] HTML size : 0.61MB  (budget 4MB)
+[AA] build time: 0.05s   (budget 6.0s, median of 3)
+[AA] HTML size : 0.50MB  (budget 4MB)
+[CJA-dense] build time: 0.19s   (budget 6.0s, median of 3)
+[CJA-dense] HTML size : 1.22MB  (budget 4MB)
+[CJA-compare] build time: 0.05s   (budget 9.0s, median of 3)
+[CJA-compare] HTML size : 0.62MB  (budget 4.5MB)
+[CJA-trend] build time: 0.18s   (budget 6.0s, median of 3, 6 snapshots)
+[CJA-trend] HTML size : 0.62MB  (budget 4.5MB)
 [CJA-XL] build time: 0.08s   (budget 12.0s, median of 3)
-[CJA-XL] HTML size : 1.09MB  (budget 8MB)
-[cja_snapshot_small-usage] build time: 0.02s   (budget 1.0s, median of 3)
-[cja_snapshot_small-usage] HTML size : 1.83MB  (budget 2MB)
-warning: [cja_snapshot_small-usage] HTML size at 91% of budget
-[cja_snapshot_medium-usage] build time: 0.24s   (budget 3.0s, median of 3)
-[cja_snapshot_medium-usage] HTML size : 1.07MB  (budget 2MB)
-[cja_snapshot_large-usage] build time: 0.30s   (budget 6.0s, median of 3)
-[cja_snapshot_large-usage] HTML size : 1.31MB  (budget 4MB)
-[aa_snapshot_large-usage] build time: 0.29s   (budget 6.0s, median of 3)
-[aa_snapshot_large-usage] HTML size : 1.20MB  (budget 4MB)
-[cja_snapshot_xl-usage] build time: 0.36s   (budget 12.0s, median of 3)
-[cja_snapshot_xl-usage] HTML size : 1.59MB  (budget 8MB)
-[CJA-usage-repeated] build time: 0.35s   (budget 6.0s, median of 3)
-[CJA-usage-repeated] HTML size : 1.62MB  (budget 4MB)
-[CJA-XL-usage-every-component] build time: 0.37s   (budget 12.0s, median of 3)
-[CJA-XL-usage-every-component] HTML size : 3.78MB  (budget 8MB)
+[CJA-XL] HTML size : 0.89MB  (budget 8MB)
+[cja_snapshot_small-usage] build time: 0.44s   (budget 1.0s, median of 3)
+[cja_snapshot_small-usage] HTML size : 1.86MB  (budget 2MB)
+warning: [cja_snapshot_small-usage] HTML size at 92% of budget
+[cja_snapshot_medium-usage] build time: 0.43s   (budget 3.0s, median of 3)
+[cja_snapshot_medium-usage] HTML size : 0.86MB  (budget 2MB)
+[cja_snapshot_large-usage] build time: 0.53s   (budget 6.0s, median of 3)
+[cja_snapshot_large-usage] HTML size : 1.10MB  (budget 4MB)
+[aa_snapshot_large-usage] build time: 0.50s   (budget 6.0s, median of 3)
+[aa_snapshot_large-usage] HTML size : 0.99MB  (budget 4MB)
+[cja_snapshot_xl-usage] build time: 0.37s   (budget 12.0s, median of 3)
+[cja_snapshot_xl-usage] HTML size : 1.38MB  (budget 8MB)
+[CJA-usage-repeated] build time: 0.29s   (budget 6.0s, median of 3)
+[CJA-usage-repeated] HTML size : 1.41MB  (budget 4MB)
+[CJA-XL-usage-every-component] build time: 0.58s   (budget 12.0s, median of 3)
+[CJA-XL-usage-every-component] HTML size : 3.57MB  (budget 8MB)
 OK: all budgets met
 ```
 

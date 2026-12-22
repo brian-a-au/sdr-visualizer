@@ -88,7 +88,7 @@ src/sdr_visualizer/
         ├── visualizer.css
         ├── visualizer.js     # parent controller, other views, and URL state
         ├── visualizer_trend.js # lazy Trend interval controller factory
-        └── d3.min.js         # vendored D3 v7, used only by the graph
+        └── d3.min.js         # the vendored parts of D3 v7 that the graph uses
 ```
 
 ## Design principles
@@ -147,6 +147,12 @@ shared package then; do not introduce one merely to eliminate modest,
 deliberately reviewed duplication.
 
 ## Embedded browser helpers
+
+`d3.min.js` holds only the D3 functions that the graph uses, at the module
+versions of D3 7.9.0. To use another one, add it to `scripts/d3_subset/entry.mjs`
+and run `scripts/d3_subset/build.sh`, which needs Node.js. The lock file there
+pins every module, so the build gives the same file each time. Users and CI do
+not need Node.js, because the built file is committed.
 
 The catalog embeds D3, `visualizer_trend.js`, then `visualizer.js` in deterministic
 script order. Like the lineage graph helper, Trend exposes a factory with explicit
