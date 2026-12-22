@@ -10,8 +10,9 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 - A CJA calculated metric that counts the distinct values of a dimension is now
   linked to that dimension in the graph, in "Used by" and in its details. This
-  needs a snapshot from a `cja_auto_sdr` version that writes
-  `dimension_references` for calculated metrics.
+  needs a snapshot from `cja_auto_sdr` 3.16.0 or later.
+- Tested with `cja_auto_sdr` 3.16.0 and `aa_auto_sdr` 1.28.0, so these versions do
+  not print the "newer than tested" warning.
 
 ## [1.6.0] - 2026-12-21
 
