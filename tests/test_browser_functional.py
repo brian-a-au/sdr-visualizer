@@ -2297,6 +2297,7 @@ def test_long_ids_wrap_in_every_view(browser_page, tmp_path, width):
                         {
                             "segment_id": "s",
                             "segment_name": "S",
+                            "dimension_references": [f"{long_id}Missing"],
                             "definition_json": {"func": "segment-ref", "id": long_id},
                         }
                     ]
