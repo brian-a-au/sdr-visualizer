@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
+from sdr_visualizer.core.interrupts import run_child
 from sdr_visualizer.input.json_io import DuplicateJSONKeyError, unique_object
 
 SHELL_OUT_TIMEOUT_SECONDS = 600
@@ -217,10 +218,8 @@ def _shell_out(
         )
     cmd = [binary, *argv]
     try:
-        result = subprocess.run(
+        result = run_child(
             cmd,
-            check=True,
-            capture_output=True,
             text=True,
             encoding="utf-8",
             # A stray byte in a hidden log line must not reject a good snapshot.

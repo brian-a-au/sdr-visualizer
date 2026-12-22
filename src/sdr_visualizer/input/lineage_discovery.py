@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from sdr_visualizer.adapters.cja_lineage import adapt
+from sdr_visualizer.core.interrupts import hold_interrupts
 from sdr_visualizer.core.lineage import LineageTopology
 
 DEFAULT_STDOUT_LIMIT = 64 * 1024 * 1024
@@ -293,16 +294,17 @@ def _run_bounded(
     stderr = bytearray()
     deadline = time.monotonic() + timeout_seconds
     try:
-        process = subprocess.Popen(
-            argv,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            env=env,
-            shell=False,
-            start_new_session=True,
-            bufsize=0,
-        )
+        with hold_interrupts():
+            process = subprocess.Popen(
+                argv,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                env=env,
+                shell=False,
+                start_new_session=True,
+                bufsize=0,
+            )
         if process.stdout is None or process.stderr is None:
             _terminate_process_tree(process)
             return LineageDiscoveryFailure(LineageDiscoveryFailureCode.PROCESS_FAILED)

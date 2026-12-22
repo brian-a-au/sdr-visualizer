@@ -350,7 +350,7 @@ def test_profile_is_passed_to_the_generator_child(monkeypatch, capsys, mode, too
         raise subprocess.CalledProcessError(1, command)
 
     monkeypatch.setattr("sdr_visualizer.input.shell_out.shutil.which", lambda name: "/bin/" + name)
-    monkeypatch.setattr("sdr_visualizer.input.shell_out.subprocess.run", fake_run)
+    monkeypatch.setattr("sdr_visualizer.input.shell_out.run_child", fake_run)
     assert main([mode, "instance", "--profile", "client-a.eu_west"]) == 3
     assert commands[0][:2] == [f"/bin/{tool}", "instance"]
     assert commands[0][-2:] == ["--profile", "client-a.eu_west"]

@@ -15,7 +15,7 @@ from copy import deepcopy
 from datetime import UTC, datetime
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
-from sdr_visualizer.core.interrupts import interrupt_on_termination
+from sdr_visualizer.core.interrupts import hold_interrupts, interrupt_on_termination
 from sdr_visualizer.core.workspace_usage import (
     CLOCK_REVERSAL_LIMITATION,
     NO_RESULTS_LIMITATION,
@@ -697,15 +697,19 @@ def _acquire(request, credentials=None):
     with tempfile.TemporaryFile() as source:
         source.write(bounded_json(request))
         source.seek(0)
-        with subprocess.Popen(
-            worker_command(__name__),
-            stdin=source,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            env=environment,
-            start_new_session=True,
-        ) as process:
+        with (
+            hold_interrupts() as held,
+            subprocess.Popen(
+                worker_command(__name__),
+                stdin=source,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                env=environment,
+                start_new_session=True,
+            ) as process,
+        ):
             try:
+                held.release()
                 return _receive(process, request)
             finally:
                 _stop(process)
