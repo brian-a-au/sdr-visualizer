@@ -387,8 +387,13 @@ Explicit-scope results must refer only to that scope. Unknown schema keys reject
 A collection can find more matches than these limits hold, e.g., 100 components
 in 200 projects each. It then keeps every component and shortens the longest
 project lists to one common length, in project ID order. Each shortened component
-states how many projects matched, and the run prints a warning. A supplied usage
-file over a limit still rejects.
+states how many projects matched, and the run prints a warning. The same happens
+when the finished HTML or full report JSON is over its own limit. The sidecar
+holds the same shortened lists as the report, so you can replay it. A supplied
+usage file over a limit still rejects.
+
+A component whose ID appears in no fetched project has no match, so the SDK does
+not search for it. This leaves the time limit for the other components.
 
 JSON duplicate keys, nonfinite values, invalid UTF-8/Unicode, BOMs, special files,
 and over-limit inputs reject. IDs cannot contain control characters. Project
@@ -420,16 +425,17 @@ each `<` in the usage data as one byte too, so names or IDs with many `<`
 characters do not put a report over its limit. The escape adds five bytes for
 each such `<`, so the written file can be up to 15,728,640 bytes over the
 limit. Full report JSON has
-the same 16,000,000-byte cap. Oversized evidence rejects without truncation and
-asks for a narrower scope. No-usage acceptance behavior is unchanged.
+the same 16,000,000-byte cap. Oversized supplied evidence rejects without
+truncation and asks for a narrower scope. No-usage acceptance behavior is unchanged.
 
 The HTML limit comes from the number of components and reference edges in the
 snapshot, not from the usage scope. A narrower usage scope makes the evidence
 smaller, but it does not change the limit. A snapshot whose own report is
 large for its tier can still put a report with usage over the limit.
 
-When the HTML or the full report JSON is over its limit, the run stops with
-exit 3 and writes no report. If the run collected usage with
+A collection run first shortens its project lists to fit these limits. When the
+HTML or the full report JSON is still over its limit, or when a replay is over
+it, the run stops with exit 3 and writes no report. If the run collected usage with
 `--collect-workspace-usage`, it still writes the usage sidecar, and it prints
 the path of that file. The collection is then not lost. If that write fails,
 the run stops with exit 1.

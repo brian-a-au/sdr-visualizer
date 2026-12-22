@@ -75,6 +75,48 @@ def test_real_sdk_positive_and_empty(platform):
     assert "PRIVATE OWNER" not in str(result)
 
 
+@pytest.mark.parametrize("platform", ["aa", "cja"])
+def test_the_sdk_searches_only_projects_that_hold_the_id(platform, monkeypatch):
+    """The search for an ID that no project holds would use up the time limit."""
+    import importlib
+    import socket
+
+    import requests
+
+    from sdr_visualizer.usage import sdk_worker
+    from sdr_visualizer.usage.normalize import sanitize_projects
+
+    monkeypatch.setattr(socket, "socket", socket.socket)
+    monkeypatch.setattr(socket, "create_connection", socket.create_connection)
+    monkeypatch.setattr(requests.sessions.Session, "request", requests.sessions.Session.request)
+    adapter = importlib.import_module(f"sdr_visualizer.usage.{platform}_sdk")
+    original, searched = adapter.find, []
+
+    def find(client, projects, component):
+        searched.append((component["id"], [item.id for item in projects]))
+        return original(client, projects, component)
+
+    monkeypatch.setattr(adapter, "find", find)
+    ids = ["variables/evar1", "variables/evar10", "variables/evar2", "variables/evar3"]
+    projects, _ = sanitize_projects(
+        platform,
+        [project(ids[0], project_id="p1"), project(ids[1], project_id="p2")]
+        + [project(ids[2], project_id="p3")],
+    )
+    request = {
+        "platform": platform,
+        "projects": projects,
+        "components": [{"type": "dimension", "id": value} for value in ids],
+        "checked_at": None,
+    }
+    messages = []
+    sdk_worker._run_matching(request, messages.append)
+    assert searched == [(ids[0], ["p1", "p2"]), (ids[1], ["p2"]), (ids[2], ["p3"])]
+    found = [m["projects"] for m in messages if m["kind"] == "result"]
+    # Only the CJA helper also accepts a part of a longer ID.
+    assert found == [["p1", "p2"] if platform == "cja" else ["p1"], ["p2"], ["p3"], []]
+
+
 def test_bad_project_does_not_erase_positive():
     result = match_projects(
         "cja",
@@ -142,7 +184,7 @@ def test_actual_helper_safe_options_and_no_network_or_credentials(monkeypatch, p
     )
     assert calls
     assert messages[-1] == {"kind": "done"}
-    assert messages[-2]["value"]["projects"]
+    assert messages[-2] == {"kind": "result", "projects": ["p1"], "failure": None}
 
 
 @pytest.mark.parametrize(
@@ -269,15 +311,9 @@ def _protocol(messages, monkeypatch, *, cap=None, raw=None):
 
 
 def _completed():
-    from sdr_visualizer.usage.normalize import candidate_record
-
-    component = {"type": "dimension", "id": "a"}
     return [
-        {"kind": "started", "component": component},
-        {
-            "kind": "result",
-            "value": candidate_record(component, None, [{"id": "p1", "name": "Synthetic project"}]),
-        },
+        {"kind": "started", "component": {"type": "dimension", "id": "a"}},
+        {"kind": "result", "projects": ["p1"], "failure": None},
     ]
 
 
@@ -285,7 +321,7 @@ def _completed():
     "tail",
     [
         {"kind": "started", "component": {"type": "dimension", "id": "WRONG"}},
-        {"kind": "result", "value": {}},
+        {"kind": "result", "projects": [], "failure": None},
         {"kind": "done"},
         {"kind": "unknown"},
         {"kind": "limitation", "value": "SECRET"},
@@ -298,27 +334,29 @@ def test_malformed_protocol_retains_prior_positive(monkeypatch, tail):
     assert result.limitations
 
 
-@pytest.mark.parametrize("corruption", ["identity", "failure", "unknown_project", "duplicate"])
-def test_reject_forged_worker_record_retaining_prior(monkeypatch, corruption):
-    from sdr_visualizer.usage.normalize import candidate_record
-
-    component = {"type": "dimension", "id": "b"}
-    value = candidate_record(component, None, [{"id": "p1", "name": "Synthetic project"}])
-    if corruption == "identity":
-        value["component"] = {"type": "metric", "id": "b"}
-    elif corruption == "failure":
-        value["failure"] = "SECRET"
-    elif corruption == "unknown_project":
-        value["projects"] = [{"id": "unknown", "name": "Unknown"}]
-    else:
-        value["projects"] *= 2
+@pytest.mark.parametrize(
+    "forged",
+    [
+        {"component": {"type": "metric", "id": "b"}},
+        {"failure": "SECRET"},
+        {"projects": ["unknown"]},
+        {"projects": ["p1", "p1"]},
+        {"projects": "p1"},
+        {"projects": [{"id": "p1"}]},
+    ],
+)
+def test_reject_forged_worker_record_retaining_prior(monkeypatch, forged):
     result = _protocol(
         _completed()
-        + [{"kind": "started", "component": component}, {"kind": "result", "value": value}],
+        + [
+            {"kind": "started", "component": {"type": "dimension", "id": "b"}},
+            {"kind": "result", "projects": ["p1"], "failure": None, **forged},
+        ],
         monkeypatch,
     )
-    assert result.results[0]["projects"]
+    assert result.results[0]["projects"] == [{"id": "p1", "name": "Synthetic project"}]
     assert result.results[1]["failure"] == "collection_error"
+    assert "SECRET" not in str(result)
 
 
 def test_protocol_invalid_unicode_recursion_and_overrun(monkeypatch):
@@ -355,6 +393,8 @@ def test_child_adapter_exception_is_sanitized_and_stops(monkeypatch, failure):
     monkeypatch.setattr(socket, "create_connection", socket.create_connection)
     monkeypatch.setattr(requests.sessions.Session, "request", requests.sessions.Session.request)
 
+    parsed = SimpleNamespace(to_dict=lambda: {"dimensions": ("a", "b")})
+
     def find(*args):
         if failure == "blocked":
             raise sdk_worker.NetworkDenied("SECRET")
@@ -363,7 +403,9 @@ def test_child_adapter_exception_is_sanitized_and_stops(monkeypatch, failure):
     monkeypatch.setattr(
         sdk_worker.importlib,
         "import_module",
-        lambda name: SimpleNamespace(prepare=lambda projects, deny: (None, [1], False), find=find),
+        lambda name: SimpleNamespace(
+            prepare=lambda projects, deny: (None, [parsed], False), find=find
+        ),
     )
     messages = []
     sdk_worker._run_matching(
@@ -376,7 +418,7 @@ def test_child_adapter_exception_is_sanitized_and_stops(monkeypatch, failure):
         messages.append,
     )
     assert len(messages) == 2
-    assert messages[-1]["value"]["failure"] == (
+    assert messages[-1]["failure"] == (
         "unsupported" if failure == "blocked" else "collection_error"
     )
     assert "SECRET" not in str(messages)
@@ -443,8 +485,7 @@ def test_empty_project_set_still_yields_partial_candidate(monkeypatch):
         },
         messages.append,
     )
-    assert messages[1]["value"]["status"] == "partial"
-    assert not messages[1]["value"]["projects"]
+    assert messages[1] == {"kind": "result", "projects": [], "failure": None}
 
 
 def test_stop_handles_process_exiting_between_poll_and_signal(monkeypatch):
@@ -471,7 +512,7 @@ def test_matching_retains_results_when_signal_denied_but_worker_exits(
     from sdr_visualizer.usage import sdk_worker
     from sdr_visualizer.usage.normalize import MatchResult
 
-    record = _completed()[1]["value"]
+    record = {"component": {"type": "dimension", "id": "a"}, "projects": [{"id": "p1"}]}
     limitations = (
         [] if complete else ["SDK matching did not complete; later components were not checked"]
     )

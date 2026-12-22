@@ -86,11 +86,11 @@ internally complete files installed and returns 1 without success messages.
 Config and usage inputs are protected against output aliasing. Usage outputs
 and config files must stay outside snapshot directories. A recorded lookup
 failure is valid evidence: successful report persistence returns 0 with a warning.
-When a collection run is refused only because the finished HTML or JSON report
-is over its size limit, the run returns 3 and writes no report, but it still
-writes the collected usage sidecar so that the collection is not lost. This
-sidecar is the one artifact that is written after a failed size check. If its
-write fails, the run returns 1.
+A collection run shortens its project lists when the finished HTML or JSON report
+is over its size limit. When shorter lists cannot bring it under the limit, the
+run returns 3 and writes no report, but it still writes the collected usage
+sidecar so that the collection is not lost. This sidecar is the one artifact that
+is written after a failed size check. If its write fails, the run returns 1.
 
 Before the first write, the visualizer verifies that the HTML and optional JSON
 destinations do not alias one another or any filesystem snapshot input. For a

@@ -17,9 +17,13 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   Before, these parts showed only "Unrecognized", and their components were
   missing. A distinct count now names its dimension.
 - A Workspace usage collection with more than 10,000 matches, or with more data
-  than the usage file can hold, is no longer discarded. The longest project lists
-  are shortened to fit, each shortened component states its full count, and the
-  run prints a warning.
+  than the usage file or the report can hold, is no longer discarded. The longest
+  project lists are shortened to fit, each shortened component states its full
+  count, and the run prints a warning.
+- Workspace usage matching checks more components before its time limit. It no
+  longer searches every project for a component that the project does not name.
+  In a test with 2,000 components and 200 projects, it used 1.5 seconds of
+  processor time instead of 10.8.
 - An owner that the export holds as an object now shows as the owner's name. Before,
   the catalog showed the object as Python text.
 - The graph draws a CJA derived field once. Before, the field's Metric or

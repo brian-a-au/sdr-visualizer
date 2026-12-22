@@ -19,6 +19,9 @@ ESCAPE_EXTRA_BYTES = len("\\u003c") - 1
 class ReportSizeError(InvalidSnapshotError):
     """A finished HTML or JSON report is over its limit; the usage evidence is valid."""
 
+    # How many bytes have to go. Set where the size is checked.
+    excess = 0
+
 
 def project_usage(implementation, generated_at):
     bound = implementation.supplementary_data["workspace_usage"]
@@ -73,7 +76,10 @@ def check_artifact_size(payload, text, *, kind):
 
 
 def _oversize(kind, size, limit, error=InvalidSnapshotError):
-    raise error(
+    failure = error(
         f"Workspace usage {kind} is {size:,} bytes; limit {limit:,}. "
         "Choose a narrower component/project scope or omit optional usage."
     )
+    if isinstance(failure, ReportSizeError):
+        failure.excess = size - limit + 1
+    raise failure
