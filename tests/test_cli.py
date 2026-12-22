@@ -1102,8 +1102,8 @@ def test_tested_generator_version_does_not_warn(tmp_path, capsys):
 @pytest.mark.parametrize(
     ("platform", "version", "warns"),
     [
-        ("cja", "3.16.0", False),
-        ("cja", "3.16.1", True),
+        ("cja", "3.17.0", False),
+        ("cja", "3.17.1", True),
         ("aa", "1.28.0", False),
         ("aa", "1.28.1", True),
     ],

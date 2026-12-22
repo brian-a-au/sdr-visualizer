@@ -4,6 +4,14 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-22
+
+### Changed
+
+- Tested with `cja_auto_sdr` 3.17.0. A CJA snapshot now states the version of the
+  exporter that made it, so version 1.7.0 prints a "newer than tested" warning for
+  a snapshot from 3.17.0. This version does not.
+
 ## [1.7.0] - 2026-12-22
 
 ### Changed
@@ -1519,7 +1527,8 @@ The following are explicitly internal and may change without notice:
 - Workspace project visualization (v0.4)
 - Schema map view (v0.5)
 
-[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.7.1...HEAD
+[1.7.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.7.1
 [1.7.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.7.0
 [1.6.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.6.0
 [1.5.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.5.0
