@@ -10,6 +10,7 @@ Wires all four input modes:
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import hashlib
 import json
 import re
@@ -21,7 +22,7 @@ from sdr_visualizer import __version__
 from sdr_visualizer.adapters import aa as aa_adapter
 from sdr_visualizer.adapters import cja as cja_adapter
 from sdr_visualizer.analysis.diff import diff_implementations
-from sdr_visualizer.analysis.trend import build_trend
+from sdr_visualizer.analysis.trend import TrendBuilder
 from sdr_visualizer.cli.exit_codes import (
     INPUT_VALIDATION_ERROR,
     RUNTIME_ERROR,
@@ -640,15 +641,20 @@ def _load_baseline(args: argparse.Namespace, impl: Implementation) -> Implementa
 def _load_trend(args: argparse.Namespace) -> tuple[Implementation, dict, list[Implementation]]:
     """Load, adapt, and validate a single-implementation --trend series.
 
-    Returns the newest implementation, trend payload, and accepted series.
+    Returns the newest implementation, trend payload, and accepted series. The
+    older members of the series keep their identity only, not their components.
     Raised InvalidSnapshotError maps to exit 3 in main()'s except clause."""
+
+    builder = TrendBuilder()
+    newest: Implementation | None = None
 
     def select_implementation(
         snapshot: dict,
         source: str,
     ) -> Implementation | None:
+        nonlocal newest
         try:
-            return build_implementation(snapshot, source=source, platform=args.platform)
+            impl = build_implementation(snapshot, source=source, platform=args.platform)
         except (InvalidSnapshotError, UnknownPlatformError, ValueError, TypeError) as exc:
             # Broad on purpose: any snapshot the adapter cannot turn into a valid
             # Implementation — a bad platform, or a scalar-coercion failure such
@@ -657,6 +663,13 @@ def _load_trend(args: argparse.Namespace) -> tuple[Implementation, dict, list[Im
             # trend. The stderr warning keeps a genuine adapter regression visible.
             print(f"sdr-visualizer: warning: skipping {source}: {exc}", file=sys.stderr)
             return None
+        if newest is None:
+            newest = impl
+        elif impl.platform != newest.platform:
+            # The series is refused below, so there is nothing to compare.
+            return _identity_only(impl)
+        builder.add_older(impl)
+        return impl if impl is newest else _identity_only(impl)
 
     impls, capped = list_snapshot_series(
         args.path,
@@ -690,7 +703,21 @@ def _load_trend(args: argparse.Namespace) -> tuple[Implementation, dict, list[Im
             f"suites ({visible_instances}); --allow-instance-mismatch set",
             file=sys.stderr,
         )
-    return impls[-1], build_trend(impls, capped=capped), impls
+    # A snapshot past the cap was compared before the series ended, so count it out.
+    return impls[-1], builder.build(capped=capped, count=len(impls)), impls
+
+
+def _identity_only(impl: Implementation) -> Implementation:
+    """Drop the components and the source data of an older trend snapshot."""
+    return dataclasses.replace(
+        impl,
+        metrics=[],
+        dimensions=[],
+        derived_fields=[],
+        segments=[],
+        calculated_metrics=[],
+        raw={},
+    )
 
 
 def _build_parser() -> argparse.ArgumentParser:

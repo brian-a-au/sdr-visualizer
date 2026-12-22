@@ -92,7 +92,7 @@ input limits.
 
 There is no fixed component count at which an otherwise valid snapshot is
 rejected. Hard input rejection is instead based on JSON structure: maximum
-depth 100, maximum 250,000 nodes in a snapshot, and maximum 10,000 nodes in each
+depth 100, maximum 1,000,000 nodes in a snapshot, and maximum 10,000 nodes in each
 decoded segment definition, formula, tag value, or reference value. Crossing a
 hard structure limit is invalid input, exits with code 3, and produces no report.
 See [Integrity and resource bounds](PRODUCT_CONTRACT.md#integrity-and-resource-bounds).
@@ -170,7 +170,10 @@ the envelope, the report is best-effort.
 
 Input loading is not streaming: a snapshot is read and parsed in memory before
 adaptation. The structural node limits are therefore not the same thing as a
-file-byte or memory limit.
+file-byte or memory limit. In a local check, a synthetic snapshot with 881,000
+nodes and 29,760 components needed about 250 MB. A trend compares two snapshots
+at a time and does not keep the others in memory. A trend of 60 such snapshots
+needed about 500 MB and one minute.
 
 ## How the budgets are enforced
 

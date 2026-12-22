@@ -8,13 +8,16 @@ from sdr_visualizer.core import structure_limits
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.structure_limits import (
     MAX_DEFINITION_NODES,
+    MAX_SNAPSHOT_NODES,
     MAX_STRUCTURE_DEPTH,
     MAX_STRUCTURE_NODES,
     measure_structure,
     validate_decoded_structure,
     validate_definition_structure,
     validate_snapshot_structure,
+    validate_structure,
 )
+from sdr_visualizer.core.workspace_usage import snapshot_digest
 
 
 def _nested(depth: int):
@@ -31,11 +34,25 @@ def test_snapshot_depth_boundary_accepts_100_and_rejects_101():
         validate_snapshot_structure(_nested(MAX_STRUCTURE_DEPTH + 1), label="test snapshot")
 
 
-def test_snapshot_node_boundary_accepts_250000_and_rejects_next():
-    validate_snapshot_structure([0] * (MAX_STRUCTURE_NODES - 1), label="test snapshot")
+def test_snapshot_node_boundary_accepts_1000000_and_rejects_next():
+    validate_snapshot_structure([0] * (MAX_SNAPSHOT_NODES - 1), label="test snapshot")
 
-    with pytest.raises(InvalidSnapshotError, match=r"test snapshot.*250,000 nodes"):
-        validate_snapshot_structure([0] * MAX_STRUCTURE_NODES, label="test snapshot")
+    with pytest.raises(InvalidSnapshotError, match=r"test snapshot.*1,000,000 nodes"):
+        validate_snapshot_structure([0] * MAX_SNAPSHOT_NODES, label="test snapshot")
+
+
+def test_other_structures_keep_the_250000_node_boundary():
+    validate_structure([0] * (MAX_STRUCTURE_NODES - 1), label="test response")
+
+    with pytest.raises(InvalidSnapshotError, match=r"test response.*250,000 nodes"):
+        validate_structure([0] * MAX_STRUCTURE_NODES, label="test response")
+
+
+def test_a_snapshot_at_the_node_boundary_has_a_usage_fingerprint():
+    # The report and its usage file must accept the same snapshots.
+    snapshot_digest({"rows": [0] * (MAX_SNAPSHOT_NODES - 2)})
+    with pytest.raises(InvalidSnapshotError):
+        snapshot_digest({"rows": [0] * (MAX_SNAPSHOT_NODES - 1)})
 
 
 def test_definition_node_boundary_accepts_10000_and_rejects_next():

@@ -10,6 +10,8 @@ from sdr_visualizer.core.exceptions import InvalidSnapshotError
 
 MAX_STRUCTURE_DEPTH = 100
 MAX_STRUCTURE_NODES = 250_000
+# A whole snapshot may hold more than one API response or project definition.
+MAX_SNAPSHOT_NODES = 1_000_000
 MAX_DEFINITION_NODES = 10_000
 _SURROGATE_RE = re.compile(r"[\ud800-\udfff]")
 
@@ -45,7 +47,7 @@ def validate_snapshot_structure(value: Any, *, label: str) -> None:
         value,
         label=label,
         max_depth=MAX_STRUCTURE_DEPTH,
-        max_nodes=MAX_STRUCTURE_NODES,
+        max_nodes=MAX_SNAPSHOT_NODES,
     )
 
 

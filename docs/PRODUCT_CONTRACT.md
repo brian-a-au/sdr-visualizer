@@ -162,7 +162,7 @@ enforces these implementation limits:
 | Limit | Current bound |
 |---|---:|
 | Native snapshot or decoded embedded value nesting depth | 100 |
-| Native snapshot scalar/container nodes | 250,000 |
+| Native snapshot scalar/container nodes | 1,000,000 |
 | Each segment/formula definition or decoded tag/reference value | 10,000 nodes |
 
 Limit violations are invalid input and produce exit `3` without an output

@@ -243,15 +243,17 @@ def test_compare_and_trend_analysis_receive_no_usage(inputs, tmp_path, monkeypat
     directory.mkdir()
     for date in ("2026-09-11", "2026-09-12"):
         (directory / f"snapshot-{date}T120000Z.json").write_bytes(inputs[2].read_bytes())
-    original_trend = cli.build_trend
+    seen = []
 
-    def trend(impls, **kwargs):
-        assert all(impl.supplementary_data == {} for impl in impls)
-        return original_trend(impls, **kwargs)
+    class Builder(cli.TrendBuilder):
+        def add_older(self, impl):
+            seen.append(dict(impl.supplementary_data))
+            super().add_older(impl)
 
-    monkeypatch.setattr(cli, "build_trend", trend)
+    monkeypatch.setattr(cli, "TrendBuilder", Builder)
     args[0] = str(directory)
     assert cli.main([*args, "--trend"]) == 0
+    assert seen == [{}, {}]
 
 
 def test_usage_identity_resolution_failure(inputs, tmp_path, monkeypatch):
