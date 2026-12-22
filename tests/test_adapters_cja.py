@@ -978,3 +978,25 @@ def test_attribution_is_read_from_each_metric_of_the_formula(models, expected):
 def test_attribution_keys_of_the_formula_come_first():
     formula = {"attribution": "linear", "col1": _with_model("metrics/a", _LAST_TOUCH)}
     assert cja._extract_attribution(formula) == ("linear", None)
+
+
+def test_calculated_metric_dimensions_are_references_when_reported():
+    from sdr_visualizer.render.data_payload import build_payload
+
+    def implementation(extra):
+        metric = {"metric_id": "cm", "metric_name": "Pages", "metric_references": ["visits"]}
+        return adapt(
+            {
+                "metadata": {"Data View ID": "dv"},
+                "metrics": [{"id": "metrics/visits", "name": "Visits"}],
+                "dimensions": [{"id": "variables/pages", "name": "Pages"}],
+                "calculated_metrics": {"metrics": [{**metric, **extra}]},
+            }
+        )
+
+    reported = implementation({"dimension_references": ["pages"]})
+    assert reported.calculated_metrics[0].references == ["visits", "pages"]
+    edges = {(e["source"], e["target"]) for e in build_payload(reported)["graph"]["edges"]}
+    assert edges == {("cm", "metrics/visits"), ("cm", "variables/pages")}
+    # An older export does not have the list.
+    assert implementation({}).calculated_metrics[0].references == ["visits"]

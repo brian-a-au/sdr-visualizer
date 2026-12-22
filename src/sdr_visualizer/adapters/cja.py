@@ -260,6 +260,8 @@ def _calc_metric_from_record(
     reference_types = {
         "metric": _parse_ref_list(record.get("metric_references")),
         "segment": _parse_ref_list(record.get("segment_references")),
+        # Only newer cja_auto_sdr versions list the dimensions of a formula.
+        "dimension": _parse_ref_list(record.get("dimension_references")),
     }
     references = list(dict.fromkeys(ref for refs in reference_types.values() for ref in refs))
     complexity = _as_float(record.get("complexity_score"))
