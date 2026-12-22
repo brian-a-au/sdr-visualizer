@@ -13,6 +13,7 @@ from typing import Any
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.models import Implementation
+from sdr_visualizer.core.structure_limits import MAX_SNAPSHOT_NODES, MAX_STRUCTURE_DEPTH
 
 MAX_INPUT_BYTES = 2_097_152
 # Room for the most components a run may request (2,000) with every result.
@@ -253,7 +254,7 @@ def _validate(value, schema, path="$"):
 
 def snapshot_digest(raw: dict[str, Any]) -> dict[str, str]:
     """Fingerprint the original parsed snapshot using Python JSON normalization."""
-    validate_json_value(raw, max_depth=100, max_nodes=250_000)
+    validate_json_value(raw, max_depth=MAX_STRUCTURE_DEPTH, max_nodes=MAX_SNAPSHOT_NODES)
     try:
         serialized = json.dumps(
             raw, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False

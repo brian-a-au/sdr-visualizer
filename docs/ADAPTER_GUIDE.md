@@ -276,7 +276,8 @@ fix:
   rejects a BOM on file and stdin input alike; accepting it would widen input
   acceptance and is left to a feature release.
 - `2bed8a1` raises the grader's snapshot node budget to 1,000,000. The
-  visualizer's 250,000-node budget is its own published contract limit.
+  visualizer has the same budget since 1.8.0. Each one is a published limit of
+  its own project, so a change in one does not change the other.
 
 **Grader-only (do not port — evaluative, not descriptive):** the grader carries logic that exists only to serve its grading rules — governance signals (`_governance_approved`, `_governance_shared_to_count`, `_normalize_owner`, `_aa_governance_signals`) and inline-echo de-duplication (`_echoes_derived_field`, which drops a metric/dimension that merely re-declares a derived field so rule SCH-001 doesn't false-fire on the duplicate name). The visualizer describes rather than grades: it keeps such echoes, so it never adopts these helpers. It does not warn about an echo, which is one derived field and the one metric or dimension row with the same ID. It warns on every other duplicate component id (last-writer-wins for anatomy).
 

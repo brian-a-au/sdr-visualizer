@@ -1068,6 +1068,31 @@ def test_trend_ambiguous_member_still_obeys_usable_underflow(tmp_path, capsys):
     assert "at least 2 usable snapshots" in err
 
 
+def test_trend_section_covers_the_sixty_newest_and_keeps_one_inventory(tmp_path):
+    from sdr_visualizer.adapters.cja import adapt
+    from sdr_visualizer.analysis.trend import build_trend
+    from sdr_visualizer.cli.main import _build_parser, _load_trend
+
+    base = json.loads((FIXTURES / "cja_snapshot_clean.json").read_text(encoding="utf-8"))
+    members = []
+    for index in range(62):
+        snapshot = json.loads(json.dumps(base))
+        snapshot["metrics"][0]["description"] = f"Version {index}"
+        if index % 2:
+            snapshot["dimensions"] = snapshot["dimensions"][1:]
+        source = tmp_path / f"s_2026-{1 + index // 28:02d}-{1 + index % 28:02d}T00-00-00.json"
+        _write_json(source, snapshot)
+        members.append(adapt(snapshot, source=str(source)))
+
+    newest, trend, series = _load_trend(_build_parser().parse_args([str(tmp_path), "--trend"]))
+
+    assert trend == build_trend(members[-60:], capped=True)
+    assert len(trend["intervals"]) == 59
+    assert newest is series[-1] and newest.metrics and newest.raw
+    # The older snapshots of a long series do not stay in memory.
+    assert all(not member.metrics and not member.raw for member in series[:-1])
+
+
 def test_capped_out_trend_member_does_not_emit_compatibility_warning(tmp_path, capsys):
     directory = tmp_path / "series"
     directory.mkdir()

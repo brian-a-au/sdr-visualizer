@@ -44,28 +44,53 @@ def compute_aggregates(impl: Implementation) -> dict[str, int]:
     }
 
 
-def build_trend(impls: list[Implementation], *, capped: bool) -> dict[str, Any]:
-    """Return the payload `trend` section for an ordered snapshot series."""
-    snapshots = [
-        {
-            "source": impl.snapshot_source,
-            "taken_at": impl.snapshot_taken_at,
-            "aggregates": compute_aggregates(impl),
-        }
-        for impl in impls
-    ]
-    intervals = []
-    for prev, curr in zip(impls, impls[1:], strict=False):
-        diff = diff_implementations(prev, curr)
-        intervals.append(
+def _interval(prev: Implementation, curr: Implementation) -> dict[str, Any]:
+    diff = diff_implementations(prev, curr)
+    return {
+        "from": prev.snapshot_taken_at or prev.snapshot_source,
+        "to": curr.snapshot_taken_at or curr.snapshot_source,
+        "from_source": Path(prev.snapshot_source).name,
+        "to_source": Path(curr.snapshot_source).name,
+        "added": [e["id"] for e in diff["added"]],
+        "removed": [e["id"] for e in diff["removed"]],
+        "modified": [e["id"] for e in diff["modified"]],
+    }
+
+
+class TrendBuilder:
+    """Build the `trend` section from snapshots that arrive newest first.
+
+    An interval needs two neighbors only, so the builder keeps one snapshot. The
+    caller can drop the others, and a long series needs little memory.
+    """
+
+    def __init__(self) -> None:
+        self._newer: Implementation | None = None
+        self._snapshots: list[dict[str, Any]] = []
+        self._intervals: list[dict[str, Any]] = []
+
+    def add_older(self, impl: Implementation) -> None:
+        if self._newer is not None:
+            self._intervals.append(_interval(impl, self._newer))
+        self._snapshots.append(
             {
-                "from": prev.snapshot_taken_at or prev.snapshot_source,
-                "to": curr.snapshot_taken_at or curr.snapshot_source,
-                "from_source": Path(prev.snapshot_source).name,
-                "to_source": Path(curr.snapshot_source).name,
-                "added": [e["id"] for e in diff["added"]],
-                "removed": [e["id"] for e in diff["removed"]],
-                "modified": [e["id"] for e in diff["modified"]],
+                "source": impl.snapshot_source,
+                "taken_at": impl.snapshot_taken_at,
+                "aggregates": compute_aggregates(impl),
             }
         )
-    return {"snapshots": snapshots, "intervals": intervals, "capped": capped}
+        self._newer = impl
+
+    def build(self, *, capped: bool, count: int | None = None) -> dict[str, Any]:
+        """Return the section, oldest first, for the ``count`` newest snapshots."""
+        snapshots = self._snapshots[:count]
+        intervals = self._intervals[: max(0, len(snapshots) - 1)]
+        return {"snapshots": snapshots[::-1], "intervals": intervals[::-1], "capped": capped}
+
+
+def build_trend(impls: list[Implementation], *, capped: bool) -> dict[str, Any]:
+    """Return the payload `trend` section for an ordered snapshot series."""
+    builder = TrendBuilder()
+    for impl in reversed(impls):
+        builder.add_older(impl)
+    return builder.build(capped=capped)

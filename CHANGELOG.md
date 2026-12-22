@@ -13,6 +13,12 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   usage file with more than 200 projects or 256 requests cannot be replayed with
   1.7.1 or earlier.
 - A collection prints a line before it starts, which says how long it can take.
+- A snapshot may hold up to 1,000,000 JSON values. Before, a file with more than
+  250,000 was rejected. sdr-grader has the same limit. The limits on nesting and
+  on each segment and formula are the same as before.
+- `--trend` needs much less memory and is faster, because it no longer keeps every
+  snapshot. A trend of 60 synthetic snapshots with 6,600 components used 132 MB in
+  place of 1,240 MB. The report is the same.
 
 ## [1.7.1] - 2026-12-22
 
