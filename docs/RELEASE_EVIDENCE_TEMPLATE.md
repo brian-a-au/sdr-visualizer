@@ -273,7 +273,7 @@ renumber these requirements.
 | R22 decoder resource containment | focused adapter/CLI regressions | pending |
 | R23 Unicode-scalar input boundary | structure/adapter/render/trend regressions | pending |
 | R24 all shipped languages scanned | two successful CodeQL contexts + required-check inspection | pending |
-| R25 complete browser tier matrix | required 100/500/1,000/2,000 tier gate + missing-fixture tests | pending |
+| R25 complete browser tier matrix | required 100/500/1,000/10,000 tier gate + missing-fixture tests | pending |
 | R26 output/input collision safety | lexical/symlink/hard-link/directory-candidate regressions | pending |
 | R27 unambiguous platform detection | hybrid direct/override/compare/trend tests | pending |
 | R28 bounded live generators | exact 600-second CJA/AA timeout and cleanup tests | pending |

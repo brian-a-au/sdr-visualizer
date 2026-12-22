@@ -156,8 +156,8 @@ def test_fixture_and_corpus_tier_budgets_agree_exactly():
         perf_check.XL_SIZE_BUDGET_BYTES,
     ]
     assert budgets == [500_000, 2_000_000, 4_000_000, 8_000_000]
-    assert [corpus._tier_budget_bytes(count) for count in (100, 500, 1000, 2000)] == budgets
-    assert corpus._tier_budget_bytes(2001) is None
+    assert [corpus._tier_budget_bytes(count) for count in (100, 500, 1000, 10_000)] == budgets
+    assert corpus._tier_budget_bytes(10_001) is None
     assert perf_check.COMPARE_SIZE_BUDGET_BYTES == 4_500_000
     assert perf_check.TREND_SIZE_BUDGET_BYTES == 4_500_000
 

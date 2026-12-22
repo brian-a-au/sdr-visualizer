@@ -609,7 +609,7 @@ checklist remains authoritative.
 | R22 decoder resource containment | focused adapter/CLI regressions | every tier (workflow) | pending |
 | R23 Unicode-scalar input boundary | structure/adapter/render/trend regressions | every tier (workflow) | pending |
 | R24 all shipped languages scanned | two successful CodeQL contexts + required-check inspection | every tier (workflow) for both CodeQL contexts; full for the required-check inspection | pending |
-| R25 complete browser tier matrix | required 100/500/1,000/2,000 tier gate + missing-fixture tests | every tier (workflow) | pending |
+| R25 complete browser tier matrix | required 100/500/1,000/10,000 tier gate + missing-fixture tests | every tier (workflow) | pending |
 | R26 output/input collision safety | lexical/symlink/hard-link/directory-candidate regressions | every tier (workflow) | pending |
 | R27 unambiguous platform detection | hybrid direct/override/compare/trend tests | every tier (workflow) | pending |
 | R28 bounded live generators | exact 600-second CJA/AA timeout and cleanup tests | every tier (workflow) | pending |
