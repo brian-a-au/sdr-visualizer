@@ -45,17 +45,13 @@ def test_raw_omission_and_empty_arrays_have_available_normalized_scopes(
         keys = (
             ("dimension_references", "metric_references", "other_segment_references")
             if kind == "segment"
-            else ("metric_references", "segment_references")
+            else ("metric_references", "segment_references", "dimension_references")
         )
         record.update(dict.fromkeys(keys, []))
     empty = adapt(copy.deepcopy(snapshot))
     entity = empty.segments[0] if kind == "segment" else empty.calculated_metrics[0]
     assert entity.references == []
-    assert entity.reference_types == (
-        {"dimension": [], "metric": [], "segment": []}
-        if kind == "segment"
-        else {"metric": [], "segment": []}
-    )
+    assert entity.reference_types == {"dimension": [], "metric": [], "segment": []}
     record[scope + "_references"] = ["source-id"]
     populated = adapt(snapshot)
     old, new = (populated, empty) if reverse else (empty, populated)

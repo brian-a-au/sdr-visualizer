@@ -4,6 +4,13 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- A CJA calculated metric that counts the distinct values of a dimension is now
+  linked to that dimension in the graph, in "Used by" and in its details. This
+  needs a snapshot from a `cja_auto_sdr` version that writes
+  `dimension_references` for calculated metrics.
+
 ## [1.6.0] - 2026-12-21
 
 This release raises one published limit, for lineage files, and adds one optional
