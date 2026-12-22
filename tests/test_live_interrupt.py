@@ -179,3 +179,55 @@ def test_a_child_can_run_outside_the_main_thread():
     with ThreadPoolExecutor(1) as pool:
         result = pool.submit(run_child, [sys.executable, "-c", "print(1)"], timeout=30).result()
     assert result.stdout.strip() == b"1"
+
+
+# Runs a command and sends itself a signal at one point of the write.
+SIGNAL_WHILE_WRITING = """
+import json, os, sys
+number, command, snapshot, output = int(sys.argv[1]), *sys.argv[2:]
+replace = os.replace
+def stopped(*paths):
+    os.kill(os.getpid(), number)
+    return replace(*paths)
+os.replace = stopped
+if command == "lineage":
+    from sdr_visualizer.adapters.cja_lineage import adapt
+    from sdr_visualizer.cli import lineage
+    topology = adapt(json.load(open(snapshot)), scope_label="S")
+    lineage.acquire_live = lambda *a, **k: topology
+    sys.exit(lineage.main(["--live", "--binary", "/usr/bin/true", "--output", output]))
+from sdr_visualizer.cli import main as catalog
+if command == "live":
+    catalog.shell_cja = lambda *a, **k: (json.load(open(snapshot)), "live")
+source = ["--dataview", "dv_example"] if command == "live" else [snapshot]
+sys.exit(catalog.main([*source, "--output", output]))
+"""
+
+
+@pytest.mark.parametrize("number", [signal.SIGTERM, signal.SIGHUP, signal.SIGINT])
+@pytest.mark.parametrize("command", ["live", "saved", "lineage"])
+def test_signal_while_writing_leaves_only_a_complete_report(command, number, tmp_path):
+    fixture = "cja_lineage_shared.json" if command == "lineage" else "cja_snapshot_clean.json"
+    output = tmp_path / "out.html"
+    output.write_text("old", encoding="utf-8")
+    done = subprocess.run(
+        [sys.executable, "-c", SIGNAL_WHILE_WRITING, str(int(number)), command]
+        + [str(FIXTURES / fixture), str(output)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    # A saved snapshot needs no cleanup, so the signal keeps its normal effect.
+    assert done.returncode == (-number if command == "saved" else 1)
+    if command != "saved":
+        assert "interrupted" in done.stderr and "Traceback" not in done.stderr
+    assert [path.name for path in tmp_path.iterdir()] == ["out.html"]
+    assert output.read_text(encoding="utf-8").rstrip().endswith("</html>")
+
+
+def test_a_write_works_where_signals_cannot_be_held(monkeypatch, tmp_path):
+    from sdr_visualizer.cli.workspace_usage import write_report
+
+    monkeypatch.delattr(signal, "pthread_sigmask")
+    write_report(tmp_path / "out.html", "text")
+    assert (tmp_path / "out.html").read_text(encoding="utf-8") == "text"

@@ -854,3 +854,34 @@ def test_directory_picks_the_newest_same_day_snapshot(names, at, expected, tmp_p
         (tmp_path / f"{name}.json").write_text("{}", encoding="utf-8")
     _, source = load_snapshot(str(tmp_path), at=at)
     assert Path(source).stem == expected
+
+
+def test_at_with_a_file_and_a_baseline_directory_says_where_it_is_used(tmp_path, capsys):
+    snapshot = FIXTURES / "cja_snapshot_clean.json"
+    history = tmp_path / "history"
+    history.mkdir()
+    for day in ("01", "05"):
+        copy = history / f"snapshot_2026-04-{day}.json"
+        copy.write_text(snapshot.read_text(encoding="utf-8"), encoding="utf-8")
+    command = [str(snapshot), "--at", "2026-04-02", "--output", str(tmp_path / "out.html")]
+    assert main([*command, "--compare-to", str(history)]) == 0
+    err = capsys.readouterr().err
+    assert "using it only for --compare-to" in err and "ignoring" not in err
+    assert "snapshot_2026-04-01.json" in (tmp_path / "out.html").read_text(encoding="utf-8")
+    assert main(command) == 0
+    assert "--at applies only to snapshot directories; ignoring" in capsys.readouterr().err
+
+
+def test_duplicate_id_warning_shows_control_characters(tmp_path, capsys):
+    metric = {"id": "metrics/a\x1b[2K\rwrote fake.html", "name": "A"}
+    snapshot = {
+        "metadata": {"Data View ID": "dv", "Data View Name": "D"},
+        "metrics": [metric, metric],
+        "dimensions": [],
+    }
+    path = tmp_path / "snapshot.json"
+    path.write_text(json.dumps(snapshot), encoding="utf-8")
+    assert main([str(path), "--output", str(tmp_path / "out.html")]) == 0
+    err = capsys.readouterr().err
+    assert "metrics/a\\u001B[2K\\u000Dwrote fake.html" in err
+    assert "\x1b" not in err and "\r" not in err

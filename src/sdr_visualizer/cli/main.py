@@ -10,7 +10,6 @@ Wires all four input modes:
 from __future__ import annotations
 
 import argparse
-import contextlib
 import hashlib
 import json
 import re
@@ -35,6 +34,7 @@ from sdr_visualizer.core.exceptions import (
 )
 from sdr_visualizer.core.interrupts import interrupt_on_termination
 from sdr_visualizer.core.models import Implementation
+from sdr_visualizer.core.terminal import visible_text
 from sdr_visualizer.core.visualizer import build_implementation
 from sdr_visualizer.input.loader import STDIN_TOKEN, list_snapshot_candidates, load_snapshot
 from sdr_visualizer.input.series import list_snapshot_series
@@ -127,9 +127,25 @@ def main(argv: list[str] | None = None) -> int:
         args.platform = None
 
     usage_enabled = args.collect_workspace_usage or args.workspace_usage is not None
+    live = bool(args.dataview or args.rsid)
+    if not usage_enabled and not live:
+        return _run(args, usage_enabled=False, live=False)
+    # A signal can arrive at any moment of a long run, also while it writes.
+    with interrupt_on_termination():
+        try:
+            return _run(args, usage_enabled=usage_enabled, live=live)
+        except KeyboardInterrupt:
+            print(
+                "sdr-visualizer: interrupted while writing; a file that was already "
+                "replaced is complete",
+                file=sys.stderr,
+            )
+            return RUNTIME_ERROR
+
+
+def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
     usage = None
     usage_output_path = None
-    live = bool(args.dataview or args.rsid)
     if live and not usage_enabled:
         for value in (args.output, args.json):
             if value and not Path(value).parent.is_dir():
@@ -182,8 +198,7 @@ def main(argv: list[str] | None = None) -> int:
             impl, trend, contributing_impls = _load_trend(args)
             baseline = None
         else:
-            with interrupt_on_termination() if live else contextlib.nullcontext():
-                snapshot, source = _load(args)
+            snapshot, source = _load(args)
             impl = build_implementation(
                 snapshot,
                 source=source,
@@ -212,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
                 if kind == "info" and args.quiet:
                     return
                 prefix = "" if kind == "info" else f"{kind}: "
-                print(f"sdr-visualizer: {prefix}{_visible_terminal_text(text)}", file=sys.stderr)
+                print(f"sdr-visualizer: {prefix}{visible_text(text)}", file=sys.stderr)
 
             bound = collect_workspace_usage(
                 impl,
@@ -530,7 +545,7 @@ def _emit_compatibility_warnings(implementations: list[Implementation]) -> None:
         warning = adapter.generator_version_warning(implementation.adapter_version)
         if warning:
             print(
-                f"sdr-visualizer: warning: {_visible_terminal_text(warning)}",
+                f"sdr-visualizer: warning: {visible_text(warning)}",
                 file=sys.stderr,
             )
 
@@ -558,12 +573,7 @@ def _check_before_live_export(args: argparse.Namespace) -> None:
 def _load(args: argparse.Namespace) -> tuple[dict, str]:
     if args.dataview or args.rsid:
         if args.at:
-            baseline_directory = args.compare_to and Path(args.compare_to).is_dir()
-            print(
-                "sdr-visualizer: --at applies only to snapshot directories; "
-                + ("using it only for --compare-to" if baseline_directory else "ignoring"),
-                file=sys.stderr,
-            )
+            _report_unused_at(args)
         shell, identifier, tool = (
             (shell_cja, args.dataview, "cja_auto_sdr")
             if args.dataview
@@ -578,7 +588,19 @@ def _load(args: argparse.Namespace) -> tuple[dict, str]:
                 file=sys.stderr,
             )
         return shell(identifier, profile=args.profile)
+    if args.at is not None and not Path(args.path).is_dir():
+        _report_unused_at(args)
+        return load_snapshot(args.path)
     return load_snapshot(args.path, at=args.at)
+
+
+def _report_unused_at(args: argparse.Namespace) -> None:
+    baseline_directory = args.compare_to and Path(args.compare_to).is_dir()
+    print(
+        "sdr-visualizer: --at applies only to snapshot directories; "
+        + ("using it only for --compare-to" if baseline_directory else "ignoring"),
+        file=sys.stderr,
+    )
 
 
 def _load_baseline(args: argparse.Namespace, impl: Implementation) -> Implementation:
@@ -602,14 +624,14 @@ def _load_baseline(args: argparse.Namespace, impl: Implementation) -> Implementa
         if not args.allow_instance_mismatch:
             raise InvalidSnapshotError(
                 "--compare-to instance mismatch: baseline is "
-                f"{_visible_terminal_text(baseline.instance_id)}, primary snapshot is "
-                f"{_visible_terminal_text(impl.instance_id)}; compare snapshots of the same "
+                f"{visible_text(baseline.instance_id)}, primary snapshot is "
+                f"{visible_text(impl.instance_id)}; compare snapshots of the same "
                 "data view / report suite (or pass --allow-instance-mismatch)"
             )
         print(
             "sdr-visualizer: warning: comparing different instances "
-            f"({_visible_terminal_text(baseline.instance_id)} vs "
-            f"{_visible_terminal_text(impl.instance_id)}); --allow-instance-mismatch set",
+            f"({visible_text(baseline.instance_id)} vs "
+            f"{visible_text(impl.instance_id)}); --allow-instance-mismatch set",
             file=sys.stderr,
         )
     return baseline
@@ -656,7 +678,7 @@ def _load_trend(args: argparse.Namespace) -> tuple[Implementation, dict, list[Im
         )
     instances = sorted({i.instance_id for i in impls})
     if len(instances) > 1:
-        visible_instances = ", ".join(_visible_terminal_text(value) for value in instances)
+        visible_instances = ", ".join(visible_text(value) for value in instances)
         if not args.allow_instance_mismatch:
             raise InvalidSnapshotError(
                 "--trend directory mixes data views / report suites "
@@ -803,7 +825,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--exclude-orphans",
         action="store_true",
-        help="Default the catalog's references filter to 'Referenced' so orphans are hidden.",
+        help="Default the catalog's References filter to 'Has incoming references', so orphans are hidden.",
     )
     p.add_argument(
         "--max-graph-nodes",
@@ -857,16 +879,6 @@ def _safe_filename_token(value: str) -> str:
         normalized = normalized[:prefix_length].rstrip("._-") or "instance"
         return f"{normalized}-{digest}"
     return normalized
-
-
-def _visible_terminal_text(value: str) -> str:
-    """Render terminal control bytes visibly so identifiers cannot alter the display."""
-    visible = []
-    for character in str(value):
-        codepoint = ord(character)
-        must_escape = codepoint < 32 or 127 <= codepoint <= 159 or 0xD800 <= codepoint <= 0xDFFF
-        visible.append(f"\\u{codepoint:04X}" if must_escape else character)
-    return "".join(visible)
 
 
 __all__ = ["main", "STDIN_TOKEN"]

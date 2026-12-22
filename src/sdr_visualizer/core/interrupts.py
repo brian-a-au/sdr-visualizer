@@ -85,6 +85,25 @@ def hold_interrupts():
         held.release()
 
 
+@contextlib.contextmanager
+def finish_first():
+    """Let a short file write finish before a termination signal takes effect.
+
+    A signal without a Python handler ends the process at once, which would leave
+    a temporary file next to the output. The system holds a blocked signal and
+    delivers it, with its normal effect, at the end of the block.
+    """
+    mask = getattr(signal, "pthread_sigmask", None)
+    if mask is None:
+        yield
+        return
+    previous = mask(signal.SIG_BLOCK, {signal.SIGINT, signal.SIGTERM, signal.SIGHUP})
+    try:
+        yield
+    finally:
+        mask(signal.SIG_SETMASK, previous)
+
+
 def run_child(command, *, timeout, **options):
     """Run a child as ``subprocess.run(check=True, capture_output=True)`` does.
 

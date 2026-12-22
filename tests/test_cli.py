@@ -9,8 +9,9 @@ from pathlib import Path
 import pytest
 from conftest import extract_payload
 
-from sdr_visualizer.cli.main import _safe_filename_token, _visible_terminal_text, main
+from sdr_visualizer.cli.main import _safe_filename_token, main
 from sdr_visualizer.core.structure_limits import MAX_STRUCTURE_DEPTH
+from sdr_visualizer.core.terminal import visible_text
 from sdr_visualizer.core.visualizer import build_implementation
 from sdr_visualizer.render.renderer import build_payload_with_options
 
@@ -99,7 +100,7 @@ def test_hostile_instance_id_default_output_stays_in_working_directory(tmp_path,
 
 def test_visible_terminal_text_escapes_c0_c1_controls():
     raw = "tenant\n\r\x1b]8;;https://example.test\x07link\x1b\\\x9b"
-    visible = _visible_terminal_text(raw)
+    visible = visible_text(raw)
 
     assert not any(ord(char) < 32 or 127 <= ord(char) <= 159 for char in visible)
     assert visible == (
@@ -110,7 +111,7 @@ def test_visible_terminal_text_escapes_c0_c1_controls():
 
 def test_filename_and_terminal_helpers_handle_surrogates_defensively():
     token = _safe_filename_token("tenant\ud800name")
-    visible = _visible_terminal_text("tenant\udfffname")
+    visible = visible_text("tenant\udfffname")
 
     assert token
     assert token.isascii()

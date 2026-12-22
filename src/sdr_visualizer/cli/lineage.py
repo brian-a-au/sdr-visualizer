@@ -80,21 +80,28 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 3
-    if args.live:
+    if not args.live:
+        return _run(args, label, protected)
+    with interrupt_on_termination():
         try:
-            with interrupt_on_termination():
-                topology = acquire_live(
-                    args.binary,
-                    scope_label=label,
-                    profile=args.profile,
-                    config_file=args.config_file,
-                    on_warning=lambda message: print(
-                        f"cja-lineage: warning: {message}", file=sys.stderr
-                    ),
-                )
+            return _run(args, label, protected)
         except KeyboardInterrupt:
-            print("cja-lineage: live discovery interrupted; no report written", file=sys.stderr)
+            print(
+                "cja-lineage: live run interrupted; an existing report is unchanged or complete",
+                file=sys.stderr,
+            )
             return 1
+
+
+def _run(args: argparse.Namespace, label: str, protected: tuple[Path, ...]) -> int:
+    if args.live:
+        topology = acquire_live(
+            args.binary,
+            scope_label=label,
+            profile=args.profile,
+            config_file=args.config_file,
+            on_warning=lambda message: print(f"cja-lineage: warning: {message}", file=sys.stderr),
+        )
     else:
         topology = acquire_saved(args.saved, scope_label=label)
     if isinstance(topology, LineageDiscoveryFailure):

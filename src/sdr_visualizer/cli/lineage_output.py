@@ -12,6 +12,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from sdr_visualizer.cli.output_safety import paths_alias
+from sdr_visualizer.core.interrupts import finish_first
 
 
 class LineageOutputFailureCode(StrEnum):
@@ -84,7 +85,13 @@ def write_lineage_output(
         payload = html.encode("utf-8", errors="strict")
     except (AttributeError, UnicodeError):
         return LineageOutputFailure(LineageOutputFailureCode.WRITE_FAILED)
+    with finish_first():
+        return _replace(destination, payload, protected)
 
+
+def _replace(
+    destination: Path, payload: bytes, protected: tuple[Path, ...]
+) -> LineageOutputFailure | None:
     descriptor: int | None = None
     temporary: Path | None = None
     replaced = False
