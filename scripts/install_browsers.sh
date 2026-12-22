@@ -5,12 +5,34 @@
 # without a limit the job then waits for its own 20-minute timeout. This script
 # stops each attempt after 5 minutes and tries once more before failing.
 #
+# Playwright installs the system packages with apt-get as root. The timeout
+# cannot stop that process, and it keeps the package lock, so a second attempt
+# would always fail. The script stops it first. The downloaded packages stay in
+# the cache. The second attempt also skips the Azure mirror, because a slow
+# mirror is the usual reason for a stall.
+#
 # Usage: scripts/install_browsers.sh [uv run options...]
 # e.g. scripts/install_browsers.sh --locked
 set -euo pipefail
 
 attempts=2
 limit_seconds=300
+mirror_list="${APT_MIRROR_LIST:-/etc/apt/apt-mirrors.txt}"
+
+prepare_retry() {
+  command -v apt-get > /dev/null || return 0
+  sudo pkill -TERM -x 'apt-get|dpkg' || true
+  for _ in $(seq 1 10); do
+    pgrep -x 'apt-get|dpkg' > /dev/null || break
+    sleep 1
+  done
+  sudo pkill -KILL -x 'apt-get|dpkg' || true
+  # Finish a package that was stopped while it was being set up.
+  sudo dpkg --configure -a || true
+  if [[ -f "$mirror_list" ]] && grep -qv azure "$mirror_list"; then
+    sudo sed -i.bak '/azure/d' "$mirror_list"
+  fi
+}
 
 for attempt in $(seq 1 "$attempts"); do
   status=0
@@ -26,6 +48,7 @@ for attempt in $(seq 1 "$attempts"); do
   fi
   echo "::warning::Browser install attempt $attempt of $attempts $reason"
   if [[ "$attempt" -lt "$attempts" ]]; then
+    prepare_retry
     sleep 15
   fi
 done
