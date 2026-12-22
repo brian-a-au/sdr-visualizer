@@ -623,7 +623,7 @@ h1 {
   border-radius: 2px;
   margin-bottom: 4px;
 }
-.anatomy-op-and { background: var(--sdr-fixed-neutral-and-background); color: var(--sdr-fixed-neutral-strong-text); }
+.anatomy-op-and, [class*="anatomy-op-sequence"] { background: var(--sdr-fixed-neutral-and-background); color: var(--sdr-fixed-neutral-strong-text); }
 .anatomy-op-or  { background: var(--sdr-fixed-neutral-warm-background); color: var(--sdr-visualizer-operator-text); }
 .anatomy-op-not, .anatomy-op-without { background: var(--sdr-fixed-neutral-negative-background); color: var(--sdr-fixed-neutral-negative-text); }
 
@@ -684,6 +684,9 @@ h1 {
   padding: 1px 6px;
   border-radius: 2px;
 }
+.formula-options, .formula-arg-name { color: var(--sdr-text-muted); font-size: 12px; }
+.formula-options { overflow-wrap: anywhere; }
+.formula-arg-name { display: block; }
 .formula-args {
   margin-top: 4px;
   padding-left: 14px;
@@ -2197,10 +2200,18 @@ h1 {
     switch (node.kind) {
       case "operation": {
         var op = node.op || "?";
-        var args = (node.args || []).map(renderFormulaTree).join("");
+        var names = node.arg_names || [];
+        var args = (node.args || []).map(function (arg, index) {
+          var name = names[index] ? '<span class="formula-arg-name">' + escapeHtml(names[index]) + "</span>" : "";
+          return name ? '<div class="formula-named-arg">' + name + renderFormulaTree(arg) + "</div>" : renderFormulaTree(arg);
+        }).join("");
+        var options = Object.keys(node.options || {}).map(function (key) {
+          return escapeHtml(key.replace(/-/g, " ") + ": " + node.options[key]);
+        }).join(", ");
         return (
           '<div class="formula-op">' +
             '<span class="formula-op-name">' + escapeHtml(op) + "</span>" +
+            (options ? '<span class="formula-options">' + options + "</span>" : "") +
           "</div>" +
           '<div class="formula-args">' + args + "</div>"
         );

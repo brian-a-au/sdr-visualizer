@@ -23,6 +23,14 @@ from sdr_visualizer.core.structure_limits import validate_definition_structure
 
 BINARY_OPS = {"divide", "multiply", "subtract", "add"}
 NARY_OPS = {"sum", "product", "min", "max", "mean", "median"}
+# Functions that take no operand at all.
+NULLARY_OPS = {"count-rows"}
+# Operand keys that say nothing about the role of the operand.
+_PLAIN_KEYS = {"args", "col", "cols", "col1", "col2", "metric", "field"}
+# Shown in this order, wherever the export puts them in the node.
+_ORDERED_KEYS = ("cond", "then", "else", "col1", "col2")
+# Keys that describe a node instead of changing its result.
+_NOTE_KEYS = {"func", "description", "version"}
 
 
 def parse_formula_tree(metric: CalculatedMetric) -> dict[str, Any]:
@@ -87,11 +95,7 @@ def _walk(node: Any) -> dict[str, Any]:
         col1 = node.get("col1")
         col2 = node.get("col2")
         if col1 is not None or col2 is not None:
-            return {
-                "kind": "operation",
-                "op": func,
-                "args": [_walk(col1), _walk(col2)],
-            }
+            return _with_options(_operation(func, [col1, col2]), node)
         return _operation(func, node.get("args") or [])
 
     if func in NARY_OPS:
@@ -99,13 +103,51 @@ def _walk(node: Any) -> dict[str, Any]:
             # cja_auto_sdr reads a single operand from `col`, or else `metric`.
             operand = _single_operand(node, ("col", "metric"))
             if operand is not None:
-                return _operation(func, [operand])
+                return _with_options(_operation(func, [operand]), node)
         return _operation(func, node.get("args") or [])
 
-    if "formula" in node and isinstance(node["formula"], dict):
+    if isinstance(node.get("formula"), (dict, str, int, float)):
         return _walk(node["formula"])
 
-    return _unknown(node)
+    return _function(node, func)
+
+
+def _function(node: dict[str, Any], func: str | None) -> dict[str, Any]:
+    """Show any other function by its name, its operands and its settings.
+
+    Adobe has many functions and adds more, so this reads every operand that a
+    node holds, whatever its key. Without one there is nothing to show.
+    """
+    args: list[Any] = []
+    names: list[str] = []
+    ordered = [key for key in _ORDERED_KEYS if key in node]
+    for key in [*ordered, *(key for key in node if key not in ordered)]:
+        value = node[key]
+        operands = value if isinstance(value, list) else [value]
+        # `then` and `else` of a condition are often plain numbers.
+        if key not in ordered and (
+            key in _NOTE_KEYS or not any(isinstance(item, dict) and item for item in operands)
+        ):
+            continue
+        args.extend(operands)
+        names.extend([key.replace("-", " ")] * len(operands))
+    if func is None or (not args and func not in NULLARY_OPS):
+        return _unknown(node)
+    tree = _operation(func, args)
+    if any(name not in _PLAIN_KEYS for name in names):
+        tree["arg_names"] = names
+    return _with_options(tree, node)
+
+
+def _with_options(tree: dict[str, Any], node: dict[str, Any]) -> dict[str, Any]:
+    """Add the plain settings of a function, such as the period of a running total."""
+    options = {
+        key: value
+        for key, value in node.items()
+        if key not in _NOTE_KEYS | _PLAIN_KEYS | set(_ORDERED_KEYS)
+        and isinstance(value, (str, int, float))
+    }
+    return {**tree, "options": options} if options else tree
 
 
 def _single_operand(node: dict[str, Any], keys: tuple[str, ...]) -> Any:

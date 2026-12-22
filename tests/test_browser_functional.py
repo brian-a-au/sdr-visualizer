@@ -1434,6 +1434,58 @@ def test_ambiguous_anatomy_reference_has_no_navigation(browser_page, tmp_path):
     assert panel.locator(".detail-references .ref-link").count() == 0
 
 
+def test_anatomy_shows_sequences_and_every_function(browser_page, tmp_path):
+    page_ref = {"func": "attr", "name": "variables/page"}
+    snapshot = {
+        "metadata": {"Data View ID": "dv", "Data View Name": "D"},
+        "metrics": [{"id": "metrics/orders", "name": "Orders"}],
+        "dimensions": [{"id": "variables/page", "name": "Page"}],
+        "segments": {
+            "segments": [
+                {
+                    "segment_id": "s_steps",
+                    "segment_name": "Steps",
+                    "definition_json": {
+                        "func": "sequence",
+                        "stream": [
+                            {"func": "streq", "str": value, "val": page_ref}
+                            for value in ("cart", "checkout")
+                        ],
+                    },
+                }
+            ]
+        },
+        "calculated_metrics": {
+            "metrics": [
+                {
+                    "metric_id": "cm_if",
+                    "metric_name": "If",
+                    "definition_json": {
+                        "func": "if",
+                        "cond": {"func": "metric", "name": "metrics/orders"},
+                        "then": 1,
+                        "<img src=x onerror=alert(1)>": "<b>x</b>",
+                    },
+                }
+            ]
+        },
+    }
+    out = tmp_path / "anatomy.html"
+    out.write_text(render(cja_adapt(snapshot)), encoding="utf-8")
+    browser_page.goto(out.as_uri() + "#detail=s_steps")
+    text = browser_page.locator(".anatomy").inner_text()
+    assert text.index("cart") < text.index("checkout")
+    assert "sequence" in text.lower() and "Unrecognized" not in text
+    browser_page.goto("about:blank")
+    browser_page.goto(out.as_uri() + "#detail=cm_if")
+    tree = browser_page.locator(".formula-tree")
+    assert tree.locator(".formula-arg-name").all_inner_texts() == ["cond", "then"]
+    assert "<b>x</b>" in tree.locator(".formula-options").inner_text()
+    assert tree.locator("img, b").count() == 0
+    tree.locator(".ref-link").click()
+    assert browser_page.locator(".detail-id").inner_text() == "metrics/orders"
+
+
 def test_cja_inconsistent_declaration_keeps_anatomy_source_and_navigation(browser_page, tmp_path):
     """Anatomy describes the definition even when declared graph references differ."""
     from adapter_cases import cja_case

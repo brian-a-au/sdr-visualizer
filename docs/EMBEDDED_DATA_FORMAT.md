@@ -340,7 +340,7 @@ Node `kind`s:
 // container — a nesting box scoped to a context
 { "kind": "container", "context": "event", "child": Node }
 
-// logical — and / or / not / without
+// logical — and / or / not / without, or sequence with its steps in order
 { "kind": "logical", "op": "and", "children": [Node, ...] }
 
 // criterion — a leaf comparison
@@ -367,8 +367,10 @@ Each calculated metric's parsed formula. As above, the tree examples below are
 illustrative and the documented node `kind` values are stable. Node `kind`s:
 
 ```jsonc
-// operation — divide / multiply / subtract / add / sum / ...
+// operation — divide / multiply / subtract / add / sum / if / cumul / ...
+// `arg_names` and `options` are present only when the function has them
 { "kind": "operation", "op": "divide", "args": [Node, Node] }
+{ "kind": "operation", "op": "cumul", "args": [Node], "options": { "n": 0 } }
 
 // metric_ref — leaf metric reference
 { "kind": "metric_ref", "metric_id": "metrics/revenue", "label": "metrics/revenue" }

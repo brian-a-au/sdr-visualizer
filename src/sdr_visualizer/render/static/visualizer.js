@@ -723,10 +723,18 @@
     switch (node.kind) {
       case "operation": {
         var op = node.op || "?";
-        var args = (node.args || []).map(renderFormulaTree).join("");
+        var names = node.arg_names || [];
+        var args = (node.args || []).map(function (arg, index) {
+          var name = names[index] ? '<span class="formula-arg-name">' + escapeHtml(names[index]) + "</span>" : "";
+          return name ? '<div class="formula-named-arg">' + name + renderFormulaTree(arg) + "</div>" : renderFormulaTree(arg);
+        }).join("");
+        var options = Object.keys(node.options || {}).map(function (key) {
+          return escapeHtml(key.replace(/-/g, " ") + ": " + node.options[key]);
+        }).join(", ");
         return (
           '<div class="formula-op">' +
             '<span class="formula-op-name">' + escapeHtml(op) + "</span>" +
+            (options ? '<span class="formula-options">' + options + "</span>" : "") +
           "</div>" +
           '<div class="formula-args">' + args + "</div>"
         );
