@@ -817,7 +817,8 @@ def test_lists_are_shortened_until_the_report_fits(tmp_path, many_projects, caps
     saved = tmp_path / "report.workspace-usage.json"
     evidence = json.loads(saved.read_text())
     counts = {len(record["projects"]) for record in evidence["results"]}
-    assert len(counts) == 1 and 0 < counts.pop() < 200
+    assert len(counts) == 1
+    assert 0 < min(counts) < 200
     assert all(
         " of 200 matching projects are listed" in r["limitations"][-1] for r in evidence["results"]
     )
