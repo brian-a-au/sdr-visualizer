@@ -1,0 +1,126 @@
+"""A finished collection is shortened to its limits, not thrown away."""
+
+import json
+
+import pytest
+from test_workspace_usage import example, large_catalog
+
+from sdr_visualizer.core.exceptions import InvalidSnapshotError
+from sdr_visualizer.core.workspace_usage import bind_workspace_usage
+from sdr_visualizer.usage import collector, fit
+from sdr_visualizer.usage.normalize import MatchResult
+
+GENERATED = "2026-09-12T13:00:00Z"
+
+
+def projects(count, name="Project"):
+    return [{"id": f"p{index:05d}", "name": f"{name} {index:05d}"} for index in range(count)]
+
+
+def shorten(impl, value):
+    fitted, shortened = fit.shorten_project_lists(
+        value, impl, generated_at=GENERATED, organization_context="org"
+    )
+    # The result always passes the real limits.
+    bind_workspace_usage(fitted, impl, organization_context="org").project(GENERATED)
+    return fitted, shortened
+
+
+def test_every_component_matching_every_project_keeps_a_part_of_each_list():
+    impl, value = large_catalog(2000, ["Some projects were unavailable"])
+    for record in value["results"]:
+        record["projects"] = projects(200)
+    with pytest.raises(InvalidSnapshotError, match="limit exceeded"):
+        bind_workspace_usage(value, impl, organization_context="org")
+
+    fitted, shortened = shorten(impl, value)
+
+    assert shortened == 2000
+    assert {len(record["projects"]) for record in fitted["results"]} == {5}
+    assert fitted["results"][0]["projects"] == projects(5)
+    assert fitted["results"][0]["limitations"][-1] == (
+        "Only 5 of 200 matching projects are listed, because the collection reached its size limit"
+    )
+    # The caller's evidence is not changed.
+    assert len(value["results"][0]["projects"]) == 200
+
+
+def test_only_the_longest_lists_are_shortened():
+    impl, value = large_catalog(100, ["Some projects were unavailable"])
+    counts = [200] * 60 + [30] * 40
+    for record, count in zip(value["results"], counts, strict=True):
+        record["projects"] = projects(count)
+    fitted, shortened = shorten(impl, value)
+    kept = [len(record["projects"]) for record in fitted["results"]]
+    assert shortened == 60
+    assert kept[60:] == [30] * 40
+    assert len(set(kept[:60])) == 1
+    assert 10_000 - 60 < sum(kept) <= 10_000
+    assert len(fitted["results"][99]["limitations"]) == 1
+
+
+@pytest.mark.parametrize("name", ["é" * 200, "x" * 250])
+def test_long_names_are_held_to_the_file_size(name):
+    impl, value = large_catalog(100, ["Some projects were unavailable"])
+    for record in value["results"]:
+        record["projects"] = projects(90, name)
+    fitted, shortened = shorten(impl, value)
+    assert shortened == 100
+    size = len(json.dumps(fitted, ensure_ascii=False).encode())
+    assert 1_900_000 < size <= 2_097_152
+
+
+def test_a_collection_within_its_limits_is_untouched():
+    impl, value = example()
+    value["results"][0]["projects"] = projects(200)
+    fitted, shortened = shorten(impl, value)
+    assert fitted is value and shortened == 0
+    value["results"][0]["projects"] = []
+    assert shorten(impl, value) == (value, 0)
+
+
+def test_evidence_that_no_length_can_fix_still_reaches_the_real_check(monkeypatch):
+    impl, value = example()
+    value["results"][0]["projects"] = projects(3)
+    monkeypatch.setattr(fit, "MAX_PAYLOAD_BYTES", 10)
+    assert shorten(impl, value) == (value, 0)
+
+
+def test_collector_keeps_the_result_and_warns(monkeypatch):
+    impl, value = large_catalog(2000, ["unused"])
+    found = projects(200)
+    now = "2026-09-12T12:00:00Z"
+    acquired = {
+        "projects": found,
+        "checked_at": now,
+        "failure": None,
+        "retrieval": {
+            "status": "complete",
+            "started_at": now,
+            "finished_at": now,
+            "include_type": "all",
+            "request_attempts": 204,
+            "pages_fetched": 4,
+            "projects_discovered": 200,
+            "projects_fetched": 200,
+            "projects_failed": 0,
+            "limitations": [],
+        },
+    }
+    records = [
+        collector.candidate_record(component, now, found)
+        for component in value["requested_components"]
+    ]
+    for key in ("ORG_ID", "CLIENT_ID", "SECRET", "SCOPES"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(collector, "_acquire", lambda *_: acquired)
+    monkeypatch.setattr(collector, "match_projects", lambda *_: MatchResult(records, []))
+    said = []
+    bound = collector.collect_workspace_usage(
+        impl, organization_context="org", report=lambda *pair: said.append(pair)
+    )
+    assert sum(len(record["projects"]) for record in bound.evidence["results"]) == 10_000
+    assert [text for kind, text in said if kind == "warning"] == [
+        "2,000 components have more matching projects than the report can hold; "
+        "their lists are shortened, and each one states its full count"
+    ]

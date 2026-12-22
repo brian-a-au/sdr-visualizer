@@ -17,6 +17,7 @@ from sdr_visualizer.core.models import Implementation
 MAX_INPUT_BYTES = 2_097_152
 # Room for the most components a run may request (2,000) with every result.
 MAX_PAYLOAD_BYTES = 3_145_728
+MAX_PROJECT_OCCURRENCES = 10_000
 _SURROGATE_RE = re.compile(r"[\ud800-\udfff]")
 DIGEST_ALGORITHM = "sdr-python-json-sha256-v1"
 NO_RESULTS_LIMITATION = "No results were collected"
@@ -440,7 +441,7 @@ def bind_workspace_usage(
                 _reject("results.projects", "project outside declared scope")
             unique[identity] = project
         record["projects"] = [unique[k] for k in sorted(unique)]
-    if occurrences > 10_000 or len(names) > 10_000:
+    if occurrences > MAX_PROJECT_OCCURRENCES or len(names) > MAX_PROJECT_OCCURRENCES:
         _reject(
             "results.projects",
             "project occurrence limit exceeded; choose fewer components or projects",
