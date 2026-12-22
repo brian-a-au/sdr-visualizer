@@ -213,7 +213,7 @@ usage may be up to 2,000,000 bytes, while the budget for a report without usage
 stays at 500,000 bytes. [PERFORMANCE.md](PERFORMANCE.md#published-performance-budgets)
 gives the reason. The HTML size check for a report with usage counts each `<`
 in the usage data as one byte, as the usage cap does, although the file holds
-it as a six-byte escape. The written file can therefore be up to 5,242,880
+it as a six-byte escape. The written file can therefore be up to 15,728,640
 bytes over its limit.
 
 These are display bounds, not data-loss rules: filtering and progressive
