@@ -4,6 +4,14 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-22
+
+This release raises published limits: the projects that a Workspace usage
+collection reads, the size of a snapshot, and the number of components that the
+speed and size targets cover. Every snapshot and usage file that 1.7.1 accepts is
+still accepted. Exit codes keep their meaning, and color packs and credentials do
+not change.
+
 ### Changed
 
 - Workspace usage collection reads up to 1,000 projects. Before, it stopped at 200
@@ -1550,7 +1558,8 @@ The following are explicitly internal and may change without notice:
 - Workspace project visualization (v0.4)
 - Schema map view (v0.5)
 
-[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.7.1...HEAD
+[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.8.0
 [1.7.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.7.1
 [1.7.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.7.0
 [1.6.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.6.0
