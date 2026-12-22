@@ -12,6 +12,10 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Fixed
 
+- One data view, Connection or dataset name with a tab, a line break or a text
+  direction mark no longer rejects the whole lineage file. The report shows the
+  name without these characters. A Connection without a name now keeps its
+  datasets instead of rejecting the file.
 - A signal during the write no longer leaves a hidden temporary copy of the report
   next to it. A live run or a Workspace usage run that is stopped after the export
   now also returns exit code 1.

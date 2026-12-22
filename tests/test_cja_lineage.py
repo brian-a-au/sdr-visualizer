@@ -473,10 +473,6 @@ def test_identical_duplicate_data_view_record_is_deduplicated_with_both_indexes(
             ),
             "record 0.*datasets.*missing parent",
         ),
-        (
-            _snapshot(_record(connection_name=None, datasets=[{"id": "ds-1", "name": "Dataset"}])),
-            "record 0.*datasets.*unavailable connection",
-        ),
         (_snapshot(_record(datasets=[{"id": None, "name": "Dataset"}])), "dataset.id"),
         (_snapshot(_record(datasets=[{"name": "Dataset"}])), "dataset.id"),
     ],
@@ -484,6 +480,51 @@ def test_identical_duplicate_data_view_record_is_deduplicated_with_both_indexes(
 def test_malformed_shapes_and_invalid_relationships_are_rejected(snapshot, match: str) -> None:
     with pytest.raises(InvalidSnapshotError, match=match):
         adapt(snapshot, scope_label="Synthetic sandbox")
+
+
+@pytest.mark.parametrize(
+    ("raw", "shown"),
+    [
+        ("Sales\tUS", "Sales US"),
+        ("Sales \r\n US\n", "Sales US"),
+        ("Sales \x96 US", "Sales US"),
+        ("\u05de\u05db\u05e8\u200f 2026", "\u05de\u05db\u05e8 2026"),
+        ("abc\u202eexe\u202c", "abcexe"),
+        (" padded  twice ", "padded  twice"),
+    ],
+)
+def test_odd_characters_in_a_name_are_cleaned_and_the_file_is_kept(raw, shown) -> None:
+    record = _record(
+        data_view_name=raw, connection_name=raw, datasets=[{"id": "ds-1", "name": raw}]
+    )
+    topology = adapt(_snapshot(record), scope_label="Synthetic sandbox")
+    assert topology.data_views[0].name == shown
+    assert topology.connections[0].name == shown
+    assert topology.datasets[0].name == shown
+    assert topology.coverage is Coverage.ACCESSIBLE_SCOPE
+
+
+def test_a_name_with_nothing_visible_shows_the_id() -> None:
+    record = _record(
+        data_view_name="\u200e", connection_name="\u200e", datasets=[{"id": "ds-1", "name": "\x07"}]
+    )
+    topology = adapt(_snapshot(record), scope_label="Synthetic sandbox")
+    assert topology.data_views[0].name == "dv-1"
+    assert topology.datasets[0].name == "ds-1"
+    assert topology.connections[0].name is None
+
+
+@pytest.mark.parametrize("name", [None, "N/A", ""])
+def test_a_connection_without_a_name_keeps_its_datasets(name) -> None:
+    record = _record(connection_name=name, datasets=[{"id": "ds-1", "name": "Dataset"}])
+    topology = adapt(_snapshot(record), scope_label="Synthetic sandbox")
+    connection = topology.connections[0]
+    assert connection.name is None
+    assert connection.detail_availability is Availability.UNAVAILABLE
+    assert connection.dataset_availability is Availability.AVAILABLE
+    assert [edge.dataset_id for edge in topology.dataset_connections] == ["ds-1"]
+    assert topology.data_views[0].dataset_availability is Availability.AVAILABLE
+    assert topology.coverage is Coverage.PERMISSION_DEGRADED
 
 
 @pytest.mark.parametrize("missing", ["N/A", "n/a", "null"])
@@ -552,25 +593,18 @@ def test_ordinary_right_to_left_text_is_preserved() -> None:
     "mutate",
     [
         lambda value: value["dataViews"][0].__setitem__("id", "dv\u202e-1"),
-        lambda value: value["dataViews"][0].__setitem__("name", "view\u2066name"),
         lambda value: value["dataViews"][0]["connection"].__setitem__("id", "conn\u200f-1"),
-        lambda value: value["dataViews"][0]["connection"].__setitem__(
-            "name", "connection\u202aname"
-        ),
         lambda value: value["dataViews"][0]["datasets"][0].__setitem__("id", "dataset\u2069-1"),
-        lambda value: value["dataViews"][0]["datasets"][0].__setitem__("name", "dataset\u061cname"),
     ],
 )
-def test_entity_bidi_controls_fail_without_echoing_content(mutate) -> None:
+def test_bidi_controls_in_an_id_fail_without_echoing_content(mutate) -> None:
     snapshot = _snapshot(_record(datasets=[{"id": "ds-1", "name": "Dataset one"}]))
     mutate(snapshot)
 
     with pytest.raises(InvalidSnapshotError, match="bidirectional control") as exc_info:
         adapt(snapshot, scope_label="Synthetic sandbox")
 
-    assert not any(
-        character in str(exc_info.value) for character in "\u061c\u200f\u202a\u202e\u2066\u2069"
-    )
+    assert not any(character in str(exc_info.value) for character in "\u200f\u202e\u2069")
 
 
 @pytest.mark.parametrize("scope_label", ["scope\u202dlabel", "scope\u2068label"])
@@ -584,7 +618,7 @@ def test_scope_bidi_controls_fail_without_echoing_content(scope_label: str) -> N
 @pytest.mark.parametrize(
     "mutate",
     [
-        lambda value: value["dataViews"][0].__setitem__("name", "line\nbreak"),
+        lambda value: value["dataViews"][0].__setitem__("id", "line\nbreak"),
         lambda value: value["dataViews"][0]["connection"].__setitem__("id", "conn\u009b"),
         lambda value: value["dataViews"][0]["datasets"][0].__setitem__("name", "bad\ud800"),
     ],
@@ -661,11 +695,9 @@ def test_reordered_equivalent_records_keep_entity_and_edge_order_deterministic()
         {"datasets": [None]},
         {"name": 4},
         {"name": ""},
-        {"name": " padded "},
         {"connection": {"id": 4, "name": "C"}},
         {"connection": {"id": " padded ", "name": "C"}},
         {"connection": {"id": "c", "name": 4}},
-        {"connection": {"id": "c", "name": " padded "}},
         {"name": "x" * 5000},
     ],
 )
