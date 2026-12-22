@@ -4,6 +4,12 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-21
+
+This release raises one published limit and changes one list in the embedded
+data, both for Workspace usage. Exit codes keep their meaning, and color packs and
+credentials do not change.
+
 ### Changed
 
 - Workspace usage now works for catalogs of up to 2,000 components. Before, a
@@ -1436,7 +1442,8 @@ The following are explicitly internal and may change without notice:
 - Workspace project visualization (v0.4)
 - Schema map view (v0.5)
 
-[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.4.2...HEAD
+[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.5.0
 [1.4.2]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.4.2
 [1.4.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.4.1
 [1.4.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.4.0
