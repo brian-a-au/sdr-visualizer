@@ -413,10 +413,10 @@ process cleanup. The time depends mostly on the number of projects, because each
 one needs a request. In one live CJA run, 570 projects took about three minutes.
 The run prints a line before it starts. This time is counted separately from exporter time and the local
 [build/render budgets](PERFORMANCE.md). With usage enabled, HTML must fit the
-smallest applicable published tier, plus the existing comparison/trend allowance;
-outside that envelope HTML is capped at 16,000,000 bytes. The limits are
+limit for its size, plus the existing comparison/trend allowance. The limits are
 2,000,000 bytes up to 500 components, 4,000,000 up to 1,000, and 8,000,000 up
-to 2,000. The comparison/trend allowance adds 500,000 bytes. The 100-component
+to 2,000. Above 2,000 components or 8,000 reference edges, the limit is
+16,000,000 bytes. The comparison/trend allowance adds 500,000 bytes. The 100-component
 tier uses the same 2,000,000-byte limit as the 500-component tier, which is
 larger than the 500,000-byte budget for a report without usage. Every report
 holds the D3 parts that the graph uses and the report JavaScript, and these two

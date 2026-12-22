@@ -9,7 +9,7 @@ in-process. Per snapshot it asserts:
   - the rendered HTML's embedded payload extracts and parses back,
   - the embedded payload validates against docs/payload-schema.json,
   - with --check-budgets: the HTML size fits the published tier for the
-    snapshot's component count (no budget above the 2,000 tier — output
+    snapshot's component count (no budget above the 10,000 tier — output
     there is valid but degraded by design).
 
 One line per snapshot, failure summary at the end. Local tool by design:
@@ -59,9 +59,9 @@ _SDR_DATA_RE = re.compile(
     re.DOTALL,
 )
 
-# Published size budgets by component-count tier (decimal UTF-8 bytes). Above 2,000 the output
+# Published size budgets by component-count tier (decimal UTF-8 bytes). Above 10,000 the output
 # is valid but degraded by design — no budget is asserted.
-_TIERS = ((100, 500_000), (500, 2_000_000), (1000, 4_000_000), (2000, 8_000_000))
+_TIERS = ((100, 500_000), (500, 2_000_000), (1000, 4_000_000), (10_000, 8_000_000))
 MAX_PERFORMANCE_GRAPH_EDGES = 8_000
 
 

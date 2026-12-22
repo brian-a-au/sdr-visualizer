@@ -40,7 +40,8 @@ class BrowserFixture(NamedTuple):
 
 # The 1,200/900-component fixtures are asserted against the published
 # 1,000-component budgets (like the Python gate); the 2,004-component fixture
-# generated at scale 1.67 is asserted against the 2,000-component budgets.
+# generated at scale 1.67 is asserted against the 10,000-component budgets, as is a
+# snapshot of 9,996 components that main() builds in memory.
 FIXTURES = [
     BrowserFixture(
         REPO / "tests" / "fixtures" / "cja_snapshot_small.json",
@@ -220,8 +221,10 @@ def _check(
     return failures
 
 
-def _check_compare(page, html_path: Path) -> list[str]:
-    """Comparative report: initial render within the 1,000-component budget,
+def _check_compare(
+    page, html_path: Path, label: str = "cja-compare", budget_ms: float = 1000.0
+) -> list[str]:
+    """Comparative report: initial render within the budget of its tier,
     while the high-churn Changes DOM stays lazy and batch-bounded."""
     start = time.perf_counter()
     page.goto(html_path.as_uri())
@@ -235,25 +238,29 @@ def _check_compare(page, html_path: Path) -> list[str]:
         page.click("#changes-show-next")
     second_rows = page.evaluate("document.querySelectorAll('#changes-body .change-row').length")
     print(
-        f"[cja-compare] initial render: {render_ms:.0f}ms  "
-        f"(budget 1000ms, eager/first/second rows {eager_rows}/{first_rows}/{second_rows})"
+        f"[{label}] initial render: {render_ms:.0f}ms  "
+        f"(budget {budget_ms:.0f}ms, eager/first/second rows {eager_rows}/{first_rows}/{second_rows})"
     )
     failures = []
-    if render_ms >= 1000.0:
-        failures.append(f"[cja-compare] initial render {render_ms:.0f}ms >= 1000ms")
+    if render_ms >= budget_ms:
+        failures.append(f"[{label}] initial render {render_ms:.0f}ms >= {budget_ms:.0f}ms")
     if eager_rows != 0:
-        failures.append(f"[cja-compare] eagerly rendered {eager_rows} Changes rows")
+        failures.append(f"[{label}] eagerly rendered {eager_rows} Changes rows")
     if not 0 < first_rows <= 250:
-        failures.append(f"[cja-compare] first Changes batch has {first_rows} rows; expected 1..250")
+        failures.append(f"[{label}] first Changes batch has {first_rows} rows; expected 1..250")
     if not first_rows <= second_rows <= 500:
-        failures.append(
-            f"[cja-compare] second Changes batch has {second_rows} rows; expected <=500"
-        )
+        failures.append(f"[{label}] second Changes batch has {second_rows} rows; expected <=500")
     return failures
 
 
-def _check_trend(page, html_path: Path) -> list[str]:
-    """Trend report: initial render within the 1,000-component budget, with
+def _check_trend(
+    page,
+    html_path: Path,
+    label: str = "cja-trend",
+    budget_ms: float = 1000.0,
+    intervals: int = 59,
+) -> list[str]:
+    """Trend report: initial render within the budget of its tier, with
     lazy interval summaries and batched IDs after expansion."""
     start = time.perf_counter()
     page.goto(html_path.as_uri())
@@ -271,24 +278,24 @@ def _check_trend(page, html_path: Path) -> list[str]:
         "document.querySelectorAll('#trend-log details.trend-interval:first-child .trend-id').length"
     )
     print(
-        f"[cja-trend] initial render: {render_ms:.0f}ms  "
-        f"(budget 1000ms, {charts} charts, {eager_rows}/{rows} eager/lazy intervals, "
+        f"[{label}] initial render: {render_ms:.0f}ms  "
+        f"(budget {budget_ms:.0f}ms, {charts} charts, {eager_rows}/{rows} eager/lazy intervals, "
         f"{first_ids} first-expansion IDs)"
     )
     failures = []
-    if render_ms >= 1000.0:
-        failures.append(f"[cja-trend] initial render {render_ms:.0f}ms >= 1000ms")
+    if render_ms >= budget_ms:
+        failures.append(f"[{label}] initial render {render_ms:.0f}ms >= {budget_ms:.0f}ms")
     if charts == 0:
-        failures.append("[cja-trend] no sparkline charts rendered - trend path is dead")
+        failures.append(f"[{label}] no sparkline charts rendered - trend path is dead")
     if eager_rows != 0:
-        failures.append(f"[cja-trend] eagerly rendered {eager_rows} interval rows")
-    if rows != 59:
-        failures.append(f"[cja-trend] rendered {rows} interval summaries; expected 59")
+        failures.append(f"[{label}] eagerly rendered {eager_rows} interval rows")
+    if rows != intervals:
+        failures.append(f"[{label}] rendered {rows} interval summaries; expected {intervals}")
     if eager_ids != 0:
-        failures.append(f"[cja-trend] eagerly rendered {eager_ids} identifier chips")
+        failures.append(f"[{label}] eagerly rendered {eager_ids} identifier chips")
     if not 0 < first_ids <= 300:
         failures.append(
-            f"[cja-trend] first expansion rendered {first_ids} IDs; expected a bounded batch"
+            f"[{label}] first expansion rendered {first_ids} IDs; expected a bounded batch"
         )
     return failures
 
@@ -525,6 +532,37 @@ def main() -> int:
                 False,
                 minimum_graph_edges=7_800,
             )
+            checked += 1
+
+            # The largest published tier: 9,996 components, close to the edge
+            # envelope, with a comparison and a trend that share no component ID.
+            top_snap = generator_module.build_snapshot(scale=8.33, dense_graph_edges=6_900)
+            top_path = Path(tmp) / "cja_top.html"
+            top_path.write_text(render(adapters["cja"](top_snap)), encoding="utf-8")
+            failures += _check(
+                page,
+                top_path,
+                "cja-10000",
+                2000.0,
+                300.0,
+                True,
+                minimum_graph_edges=7_800,
+            )
+            checked += 1
+            top_impls = [
+                adapters["cja"](snapshot, source=f"top_{index}.json")
+                for index, snapshot in enumerate(high_churn_series(top_snap, count=6))
+            ]
+            payload = build_payload_with_options(top_impls[1])
+            payload["changes"] = diff_implementations(top_impls[0], top_impls[1])
+            payload["meta"]["compared_to"] = payload["changes"]["baseline"]
+            top_path.write_text(render_payload(payload), encoding="utf-8")
+            failures += _check_compare(page, top_path, "cja-10000-compare", 2000.0)
+            checked += 1
+            payload = build_payload_with_options(top_impls[-1])
+            payload["trend"] = build_trend(top_impls, capped=False)
+            top_path.write_text(render_payload(payload), encoding="utf-8")
+            failures += _check_trend(page, top_path, "cja-10000-trend", 2000.0, 5)
             checked += 1
         browser.close()
 

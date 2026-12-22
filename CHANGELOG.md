@@ -19,6 +19,13 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 - `--trend` needs much less memory and is faster, because it no longer keeps every
   snapshot. A trend of 60 synthetic snapshots with 6,600 components used 132 MB in
   place of 1,240 MB. The report is the same.
+- The published speed and size targets now cover reports of up to 10,000
+  components. Before, they stopped at 2,000. The numbers are the same: a build
+  under 12 seconds, a file under 8 MB, a first display under 2 seconds and a
+  search under 300 ms. For a trend above 2,000 components, the size target covers
+  up to 100,000 changed component IDs.
+- The warning about a very large report now starts above 10,000 components, not at
+  5,000.
 
 ## [1.7.1] - 2026-12-22
 

@@ -43,10 +43,11 @@ from sdr_visualizer.input.shell_out import shell_aa, shell_cja
 from sdr_visualizer.render.color_packs import COLOR_PACK_CODES
 from sdr_visualizer.render.renderer import build_payload_with_options, render_payload
 
-# Q4 (1.0.0): above this the report is still valid but visibly degraded
+# Q4 (1.0.0): above the largest published tier the report is still valid, but its
+# speed and size have no guarantee
 # (simplified rendering; the graph view already needs --max-graph-nodes
 # opt-in past 1,000 nodes). Warn — never refuse — on valid input.
-EXTREME_SIZE_WARNING = 5000
+EXTREME_SIZE_WARNING = 10_000
 _FILENAME_TOKEN_MAX_LENGTH = 80
 _WINDOWS_RESERVED_NAMES = {
     "aux",
@@ -270,7 +271,7 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
         if trend is not None:
             payload["trend"] = trend
         count = payload["meta"]["component_count"]
-        if count >= EXTREME_SIZE_WARNING:
+        if count > EXTREME_SIZE_WARNING:
             print(
                 f"sdr-visualizer: warning: {count:,} components — the report is "
                 "valid but degrades at this size; the graph view stays behind its "

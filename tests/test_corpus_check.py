@@ -127,7 +127,7 @@ def test_missing_directory_is_usage_error(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "count,budget", [(100, 500_000), (500, 2_000_000), (1000, 4_000_000), (2000, 8_000_000)]
+    "count,budget", [(100, 500_000), (500, 2_000_000), (1000, 4_000_000), (10_000, 8_000_000)]
 )
 @pytest.mark.parametrize("delta", [-1, 0, 1])
 def test_corpus_exact_utf8_size_boundary(tmp_path, monkeypatch, count, budget, delta):

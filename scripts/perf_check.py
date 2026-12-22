@@ -12,7 +12,7 @@ four documented tiers. CI runs this after pytest (see .github/workflows/test.yml
     (build < 6s, size < 4MB)
   - CJA XL (~2,000 components, generated on demand via
     `generate_large_fixture.py --scale 1.67 --output tests/fixtures/cja_snapshot_xl.json`):
-    2,000-component budgets (build < 12s, size < 8MB). Required.
+    10,000-component budgets (build < 12s, size < 8MB). Required.
 
 Build time is the median of 3 runs per fixture.
 
@@ -49,6 +49,16 @@ SIZE_BUDGET_BYTES = 4_000_000
 CJA_XL = REPO / "tests" / "fixtures" / "cja_snapshot_xl.json"
 XL_BUILD_BUDGET_S = 12.0
 XL_SIZE_BUDGET_BYTES = 8_000_000
+
+# The largest published tier is 10,000 components, with the same budgets. Its
+# snapshot has 9,996 components and is built in memory, just inside the
+# 8,000-edge envelope with the generator's ordinary edges.
+TOP_SCALE = 8.33
+TOP_DENSE_EDGES = 6_900
+# Six snapshots that share no component ID give 99,960 changed IDs, just inside
+# the 100,000 that the trend size target covers above 2,000 components.
+TOP_COMPARE_BUILD_BUDGET_S = XL_BUILD_BUDGET_S * 1.5
+TOP_COMPARE_SIZE_BUDGET_BYTES = XL_SIZE_BUDGET_BYTES + 500_000
 
 # Small tiers (the fixed CSS+JS+D3
 # overhead alone is ~340 KB, i.e. ~68% of the 100-component size budget,
@@ -110,13 +120,13 @@ def _load_usage_fixture():
     return module
 
 
-def _load_mutate():
+def _load_mutate_module():
     spec = importlib.util.spec_from_file_location(
         "mutate_fixture", REPO / "scripts" / "mutate_fixture.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.mutate
+    return module
 
 
 def _load_generator():
@@ -128,7 +138,13 @@ def _load_generator():
     return module.build_snapshot
 
 
-def _measure_compare(old_snap: dict, new_snap: dict) -> tuple[list[str], str]:
+def _measure_compare(
+    old_snap: dict,
+    new_snap: dict,
+    label: str = "CJA-compare",
+    build_budget_s: float = COMPARE_BUILD_BUDGET_S,
+    size_budget_bytes: int = COMPARE_SIZE_BUDGET_BYTES,
+) -> tuple[list[str], str]:
     times = []
     html = ""
     for _ in range(3):
@@ -144,19 +160,17 @@ def _measure_compare(old_snap: dict, new_snap: dict) -> tuple[list[str], str]:
     size_bytes = len(html.encode("utf-8"))
     size_mb = size_bytes / 1_000_000
     msgs = [
-        f"[CJA-compare] build time: {elapsed:.2f}s   (budget {COMPARE_BUILD_BUDGET_S}s, median of 3)",
-        f"[CJA-compare] HTML size : {size_mb:.2f}MB  (budget {COMPARE_SIZE_BUDGET_BYTES / 1_000_000:g}MB)",
+        f"[{label}] build time: {elapsed:.2f}s   (budget {build_budget_s}s, median of 3)",
+        f"[{label}] HTML size : {size_mb:.2f}MB  (budget {size_budget_bytes / 1_000_000:g}MB)",
     ]
-    if note := _headroom_note("CJA-compare", size_bytes, COMPARE_SIZE_BUDGET_BYTES):
+    if note := _headroom_note(label, size_bytes, size_budget_bytes):
         msgs.append(note)
     failures = []
-    if elapsed >= COMPARE_BUILD_BUDGET_S:
+    if elapsed >= build_budget_s:
+        failures.append(f"{label} build time {elapsed:.2f}s over budget {build_budget_s}s")
+    if size_bytes >= size_budget_bytes:
         failures.append(
-            f"CJA-compare build time {elapsed:.2f}s over budget {COMPARE_BUILD_BUDGET_S}s"
-        )
-    if size_bytes >= COMPARE_SIZE_BUDGET_BYTES:
-        failures.append(
-            f"CJA-compare HTML size {size_mb:.2f}MB over budget {COMPARE_SIZE_BUDGET_BYTES / 1_000_000:g}MB"
+            f"{label} HTML size {size_mb:.2f}MB over budget {size_budget_bytes / 1_000_000:g}MB"
         )
     return failures, "\n".join(msgs)
 
@@ -165,6 +179,12 @@ def _measure_trend(base_snap: dict, mutate) -> tuple[list[str], str]:
     series = [base_snap]
     for _ in range(TREND_SERIES_LEN - 1):
         series.append(mutate(series[-1]))
+    return _measure_series(series, "CJA-trend", TREND_BUILD_BUDGET_S, TREND_SIZE_BUDGET_BYTES)
+
+
+def _measure_series(
+    series: list[dict], label: str, build_budget_s: float, size_budget_bytes: int
+) -> tuple[list[str], str]:
     times = []
     html = ""
     for _ in range(3):
@@ -179,18 +199,18 @@ def _measure_trend(base_snap: dict, mutate) -> tuple[list[str], str]:
     size_bytes = len(html.encode("utf-8"))
     size_mb = size_bytes / 1_000_000
     msgs = [
-        f"[CJA-trend] build time: {elapsed:.2f}s   (budget {TREND_BUILD_BUDGET_S}s, "
-        f"median of 3, {TREND_SERIES_LEN} snapshots)",
-        f"[CJA-trend] HTML size : {size_mb:.2f}MB  (budget {TREND_SIZE_BUDGET_BYTES / 1_000_000:g}MB)",
+        f"[{label}] build time: {elapsed:.2f}s   (budget {build_budget_s}s, "
+        f"median of 3, {len(series)} snapshots)",
+        f"[{label}] HTML size : {size_mb:.2f}MB  (budget {size_budget_bytes / 1_000_000:g}MB)",
     ]
-    if note := _headroom_note("CJA-trend", size_bytes, TREND_SIZE_BUDGET_BYTES):
+    if note := _headroom_note(label, size_bytes, size_budget_bytes):
         msgs.append(note)
     failures = []
-    if elapsed >= TREND_BUILD_BUDGET_S:
-        failures.append(f"CJA-trend build time {elapsed:.2f}s over budget {TREND_BUILD_BUDGET_S}s")
-    if size_bytes >= TREND_SIZE_BUDGET_BYTES:
+    if elapsed >= build_budget_s:
+        failures.append(f"{label} build time {elapsed:.2f}s over budget {build_budget_s}s")
+    if size_bytes >= size_budget_bytes:
         failures.append(
-            f"CJA-trend HTML size {size_mb:.2f}MB over budget {TREND_SIZE_BUDGET_BYTES / 1_000_000:g}MB"
+            f"{label} HTML size {size_mb:.2f}MB over budget {size_budget_bytes / 1_000_000:g}MB"
         )
     return failures, "\n".join(msgs)
 
@@ -270,7 +290,8 @@ def main() -> int:
     dense_failures, dense_report = _measure("CJA-dense", dense_snap, cja_adapt)
     print(dense_report)
 
-    mutate = _load_mutate()
+    mutate_module = _load_mutate_module()
+    mutate = mutate_module.mutate
 
     compare_failures, compare_report = _measure_compare(mutate(cja_snap), cja_snap)
     print(compare_report)
@@ -283,6 +304,25 @@ def main() -> int:
         "CJA-XL", xl_snap, cja_adapt, XL_BUILD_BUDGET_S, XL_SIZE_BUDGET_BYTES
     )
     print(xl_report)
+
+    top_snap = _load_generator()(scale=TOP_SCALE, dense_graph_edges=TOP_DENSE_EDGES)
+    top_series = mutate_module.high_churn_series(top_snap, count=TREND_SERIES_LEN)
+    top_failures = []
+    for errors, report in (
+        _measure("CJA-10000", top_snap, cja_adapt, XL_BUILD_BUDGET_S, XL_SIZE_BUDGET_BYTES),
+        _measure_compare(
+            top_series[0],
+            top_series[1],
+            "CJA-10000-compare",
+            TOP_COMPARE_BUILD_BUDGET_S,
+            TOP_COMPARE_SIZE_BUDGET_BYTES,
+        ),
+        _measure_series(
+            top_series, "CJA-10000-trend", XL_BUILD_BUDGET_S, TOP_COMPARE_SIZE_BUDGET_BYTES
+        ),
+    ):
+        top_failures += errors
+        print(report)
 
     # Preserve every original gate, then repeat its tier with bounded evidence.
     # The small file is written at about 1,860,000 bytes, close to 2,000,000.
@@ -338,6 +378,7 @@ def main() -> int:
         *compare_failures,
         *trend_failures,
         *xl_failures,
+        *top_failures,
     ]
     if failed:
         for msg in failed:

@@ -7,7 +7,7 @@ This page answers two related questions:
 2. What does the report do when an implementation grows beyond the comfortable
    range?
 
-The short answer is: reports through 2,000 components and 8,000 reference edges
+The short answer is: reports through 10,000 components and 8,000 reference edges
 are inside the published performance envelope. Larger reports are still valid,
 but become best-effort and use display safeguards to avoid eagerly building an
 unbounded browser DOM.
@@ -27,13 +27,20 @@ visualizer must hit all four targets for the applicable tier:
 | 100 components      | < 1 s      | < 500 KB         | < 200 ms            | < 50 ms              |
 | 500 components      | < 3 s      | < 2 MB           | < 500 ms            | < 100 ms             |
 | 1,000 components    | < 6 s      | < 4 MB           | < 1 s               | < 150 ms             |
-| 2,000 components    | < 12 s     | < 8 MB           | < 2 s               | < 300 ms             |
+| 10,000 components   | < 12 s     | < 8 MB           | < 2 s               | < 300 ms             |
 
 All table boundaries are strict: a measurement equal to its limit fails.
 HTML size is measured in UTF-8 bytes using decimal units (1 KB = 1,000 bytes;
 1 MB = 1,000,000 bytes), so the four limits are 500,000, 2,000,000,
 4,000,000, and 8,000,000 bytes. The comparison/trend allowance is 500,000
 bytes, applied once.
+
+The size of a trend also depends on how much changes between the snapshots,
+because the report lists the ID of every added, removed and modified component.
+Above 2,000 components, the size target of a trend covers up to 100,000 of these
+IDs over all intervals. A trend with more is valid, but its file can be larger
+than the target. In the most extreme synthetic case, 60 snapshots of 10,000
+components that share no component, the file was 42 MB.
 
 A report with optional [Workspace usage](WORKSPACE_USAGE.md) has one different
 size limit. At the 100-component tier, its HTML limit is 2,000,000 bytes
@@ -43,7 +50,8 @@ alone use about 138,000 bytes. A synthetic 100-component report with 1,021,368
 bytes of usage is about 1,208,000 bytes, so it fits. The normalized usage may be up to 3,145,728 bytes,
 which leaves room for a result for each of 2,000 requested components. At the
 two small tiers, a report reaches its HTML limit before that cap.
-The other three tiers are the same with or without usage. The build time and
+A report with usage and more than 2,000 components has a limit of 16,000,000 bytes.
+The other limits are the same with or without usage. The build time and
 browser targets in the table do not change.
 
 The HTML writes each `<` as the six-byte escape `\u003c`, and the cap on the
@@ -85,9 +93,8 @@ input limits.
 | Report shape | What is promised | What the user sees |
 |---|---|---|
 | Up to 1,000 components and 8,000 edges | The applicable performance tier | At the default setting, the graph can initialize automatically. |
-| 1,001–2,000 components and up to 8,000 edges | The 2,000-component performance tier | The catalog remains covered; the graph asks for explicit “Render anyway” confirmation by default. |
-| More than 2,000 components | Valid output, without published speed or file-size guarantees | Bounded and lazy rendering still protect the initial view; graph rendering remains opt-in by default. |
-| 5,000 or more components | Valid but expected to be visibly degraded | The CLI prints a warning; rendering the graph requires a deliberate opt-in unless its node threshold was explicitly raised. |
+| 1,001–10,000 components and up to 8,000 edges | The 10,000-component performance tier | The catalog remains covered; the graph asks for explicit “Render anyway” confirmation by default. |
+| More than 10,000 components | Valid output, without published speed or file-size guarantees | The CLI prints a warning. Bounded and lazy rendering still protect the initial view, and graph rendering remains opt-in by default. |
 | More than 8,000 edges at any component count | Valid output, outside the published envelope | The graph asks for explicit confirmation before creating its SVG nodes and edges. |
 
 There is no fixed component count at which an otherwise valid snapshot is
@@ -97,7 +104,7 @@ decoded segment definition, formula, tag value, or reference value. Crossing a
 hard structure limit is invalid input, exits with code 3, and produces no report.
 See [Integrity and resource bounds](PRODUCT_CONTRACT.md#integrity-and-resource-bounds).
 
-This distinction matters: 1,000 is the default graph opt-in threshold, 2,000 is
+This distinction matters: 1,000 is the default graph opt-in threshold, 10,000 is
 the largest published performance tier, and the structural budgets are the hard
 accept/reject limits.
 
@@ -106,9 +113,10 @@ accept/reject limits.
 Optional [Workspace usage](WORKSPACE_USAGE.md) adds bounded evidence. Supplemented
 HTML must fit the smallest containing tier (decimal UTF-8 byte limits: 2,000,000;
 2,000,000; 4,000,000; 8,000,000), plus the existing 500,000-byte comparison/trend
-allowance once. Only the 100-component limit differs from the table above, as
-described there. Outside the component/edge
-envelope, supplemented HTML is capped at 16,000,000 bytes; speed remains best-effort.
+allowance once. These limits hold up to 100, 500, 1,000 and 2,000 components. The
+100-component limit differs from the table above, as described there. Above 2,000
+components or 8,000 edges, supplemented HTML is capped at 16,000,000 bytes. The
+speed targets hold up to 10,000 components and 8,000 edges, with or without usage.
 Full JSON output with usage is capped at 16,000,000 bytes, and its normalized
 usage branch at 3,145,728 bytes. The HTML size is counted as described under
 [Published performance budgets](#published-performance-budgets), with each `<`
@@ -186,7 +194,11 @@ Two CI gates cover all four budget columns.
 - generated 100- and 500-component fixtures exercise the small tiers;
 - bundled CJA (1,200 components) and AA (~900 components) fixtures exercise the
   1,000-component budget;
-- a generated 2,004-component fixture exercises the 2,000-component budget;
+- a generated 2,004-component fixture and a generated 9,996-component snapshot
+  with 7,944 edges exercise the 10,000-component budget;
+- a comparison of two 9,996-component snapshots that share no component, and a
+  trend of six of them with 99,960 changed IDs, get the same budget plus the size
+  allowance;
 - a deterministic graph case stays just inside the 8,000-edge envelope;
 - a comparison runs the large CJA fixture against a mutated baseline, with a
   build budget of 1.5 times the 1,000-component tier and 0.5 MB of additional
@@ -213,7 +225,7 @@ not charged only to whichever report happens to be measured first.
 
 The browser gate exercises all declared size tiers and enforces a 700 ms graph
 initialization cap, including a deterministic graph of roughly 1,000 nodes and
-8,000 edges. It also proves that:
+8,000 edges and one of 9,996 nodes and 7,944 edges. It also proves that:
 
 - a high-churn comparison creates no Changes rows before the view is opened and
   materializes at most 250 rows per batch; and
@@ -277,7 +289,7 @@ OK: all budgets met
 Exact timings vary by machine; the budgets, rather than the sample numbers, are
 the contract. The bundled CJA fixture deliberately carries 1,200 components and
 is measured against the 1,000-component budget. That gives CI early warning
-before regressions approach the upper 2,000-component tier.
+before regressions approach the upper 10,000-component tier.
 
 ## Where the speed comes from
 
