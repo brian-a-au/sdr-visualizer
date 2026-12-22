@@ -404,7 +404,7 @@ def test_complete_exact_results_with_optional_retrieval(with_retrieval, positive
         {"finished_at": "2026-09-11T00:00:00Z"},
         {"request_attempts": True},
         {"projects_discovered": 1001},
-        {"request_attempts": 257},
+        {"request_attempts": 1_281},
         {"limitations": ["incomplete"]},
     ],
 )

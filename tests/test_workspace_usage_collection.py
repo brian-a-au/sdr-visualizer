@@ -9,6 +9,7 @@ import pytest
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.visualizer import build_implementation
+from sdr_visualizer.core.workspace_usage import MAX_PROJECT_DETAILS, MAX_REQUEST_ATTEMPTS
 from sdr_visualizer.usage import collector
 from sdr_visualizer.usage.collector import collect_api
 from sdr_visualizer.usage.transport import BoundedTransport, Receipt, TransportError
@@ -432,10 +433,11 @@ def test_clock_reversal_is_explicit(monkeypatch):
 
 
 def test_detail_and_source_caps_retain_prior_projects(monkeypatch):
-    ps = [synthetic_project(str(i)) for i in range(201)]
+    ps = [synthetic_project(str(i)) for i in range(MAX_PROJECT_DETAILS + 1)]
     result = run(Scripted(details={p["id"]: p for p in ps}), project_ids=[p["id"] for p in ps])
-    assert len(result["projects"]) == 200
+    assert len(result["projects"]) == MAX_PROJECT_DETAILS == 1_000
     assert result["retrieval"]["status"] == "partial"
+    assert collector.LIMITATIONS["cap"] in result["retrieval"]["limitations"]
     monkeypatch.setattr(collector, "MAX_IPC_BYTES", 66000)
     result = run(Scripted(details={p["id"]: p for p in ps}), project_ids=[p["id"] for p in ps[:3]])
     assert len(result["projects"]) < 3
@@ -610,7 +612,7 @@ def test_malformed_protocol_is_failure_without_raw_strings(message):
     "overrides",
     [
         {"request_attempts": -1},
-        {"request_attempts": 257},
+        {"request_attempts": MAX_REQUEST_ATTEMPTS + 1},
         {"pages_fetched": True},
         {"projects_failed": 1},
         {"include_type": "shared"},
@@ -815,7 +817,7 @@ def test_all_parser_exclusions_are_not_completed_empty(monkeypatch):
 def test_attempt_protocol_retains_inflight_request_on_deadline():
     result = protocol([{"kind": "attempt", "count": 1}], stall=True, timeout=0.1)
     assert result["retrieval"]["request_attempts"] == 1
-    for count in (True, 2, 257):
+    for count in (True, 2, MAX_REQUEST_ATTEMPTS + 1):
         assert protocol([{"kind": "attempt", "count": count}])["retrieval"]["status"] == "failed"
 
 
@@ -833,8 +835,8 @@ def test_twenty_page_budget_emits_retained_project_and_parser_limits():
     pages = [page(ps[i * 50 : (i + 1) * 50], number=i, total=1001) for i in range(20)]
     result = run(Scripted(pages, {p["id"]: p for p in ps}), emit=messages.append)
     assert result["retrieval"]["pages_fetched"] == 20
-    assert result["retrieval"]["projects_fetched"] == 200
-    assert sum(m["kind"] == "project" for m in messages) == 200
+    assert result["retrieval"]["projects_fetched"] == 1_000
+    assert sum(m["kind"] == "project" for m in messages) == 1_000
     for p in ps[:2]:
         p["type"] = "unsupported"
     messages.clear()

@@ -17,10 +17,14 @@ from sdr_visualizer.core.structure_limits import (
     validate_structure,
     validate_unicode_scalars,
 )
+from sdr_visualizer.core.workspace_usage import MAX_PROJECT_DETAILS
 
-MAX_IPC_BYTES = 16 * 1024 * 1024
-# The node limit holds for one API response. A set of up to 200 projects is
-# bounded by MAX_IPC_BYTES instead, because every JSON value takes a byte.
+MAX_IPC_BYTES = 64 * 1024 * 1024
+# Deadlines that the parent process keeps for the two workers.
+API_SECONDS = 600
+MATCHING_SECONDS = 120
+# The node limit holds for one API response. A set of projects is bounded by
+# MAX_IPC_BYTES instead, because every JSON value takes a byte.
 MAX_PROJECT_SET_NODES = MAX_IPC_BYTES
 SDK_VERSIONS = {"cja": ("cjapy", "0.3.2"), "aa": ("aanalytics2", "0.5.6")}
 EXCLUDED_PROJECTS_LIMITATION = "Malformed or unsupported projects were excluded from SDK matching"
@@ -127,7 +131,11 @@ def identifier(value: Any) -> bool:
 
 
 def sanitize_projects(platform: str, projects: list[dict]) -> tuple[list[dict], list[str]]:
-    if platform not in SDK_VERSIONS or not isinstance(projects, list) or len(projects) > 200:
+    if (
+        platform not in SDK_VERSIONS
+        or not isinstance(projects, list)
+        or len(projects) > MAX_PROJECT_DETAILS
+    ):
         raise InvalidSnapshotError("Workspace SDK platform or project count is invalid")
     # Bound even ignored fields before sanitization, without serializing owner metadata.
     for project in projects:

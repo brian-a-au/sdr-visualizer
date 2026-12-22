@@ -19,6 +19,9 @@ from sdr_visualizer.core.interrupts import hold_interrupts, interrupt_on_termina
 from sdr_visualizer.core.terminal import visible_text
 from sdr_visualizer.core.workspace_usage import (
     CLOCK_REVERSAL_LIMITATION,
+    MAX_INDEX_PAGES,
+    MAX_PROJECT_DETAILS,
+    MAX_REQUEST_ATTEMPTS,
     NO_RESULTS_LIMITATION,
     bind_workspace_usage,
     component_inventory,
@@ -33,8 +36,10 @@ from sdr_visualizer.usage.credential_source import (
 )
 from sdr_visualizer.usage.fit import shorten_project_lists
 from sdr_visualizer.usage.normalize import (
+    API_SECONDS,
     CANDIDATE_LIMITATION,
     EXCLUDED_PROJECTS_LIMITATION,
+    MATCHING_SECONDS,
     MAX_IPC_BYTES,
     SDK_VERSIONS,
     bounded_json,
@@ -255,7 +260,7 @@ def collect_api(
             totals = None
             previous_ids = set()
             invalid_ids = set()
-            for number in range(20):
+            for number in range(MAX_INDEX_PAGES):
                 params = {
                     "page": number,
                     "limit": 50,
@@ -306,9 +311,9 @@ def collect_api(
                 _limit(retrieval, LIMITATIONS["index"])
         else:
             index = dict.fromkeys(sorted(project_ids))
-        if len(index) > 200:
+        if len(index) > MAX_PROJECT_DETAILS:
             _limit(retrieval, LIMITATIONS["cap"])
-        for identity in sorted(index)[:200]:
+        for identity in sorted(index)[:MAX_PROJECT_DETAILS]:
             attempts_before = transport.request_attempts
             fetched = False
             try:
@@ -352,7 +357,7 @@ def collect_api(
                     transport.request_attempts == attempts_before
                     # More requests would only prolong the rate limit.
                     or getattr(exc, "status", None) == 429
-                    or transport.request_attempts >= 256
+                    or transport.request_attempts >= MAX_REQUEST_ATTEMPTS
                 ):
                     break
         if not index_complete or retrieval["projects_fetched"] != retrieval["projects_discovered"]:
@@ -383,8 +388,8 @@ def collect_api(
     }
 
 
-# Five seconds past the parent's 180-second receive deadline.
-WORKER_LIFETIME_SECONDS = 185
+# Five seconds past the receive deadline of the parent.
+WORKER_LIFETIME_SECONDS = API_SECONDS + 5
 
 
 def _child():
@@ -483,16 +488,16 @@ def _validate_progress(value, previous, scope, project_ids):
     if not isinstance(value, dict) or set(value) != set(previous):
         raise ValueError
     for key, cap in (
-        ("request_attempts", 256),
-        ("pages_fetched", 20),
-        ("projects_discovered", 10000 if project_ids is not None else 1000),
-        ("projects_fetched", 200),
-        ("projects_failed", 200),
+        ("request_attempts", MAX_REQUEST_ATTEMPTS),
+        ("pages_fetched", MAX_INDEX_PAGES),
+        ("projects_discovered", 10000 if project_ids is not None else MAX_PROJECT_DETAILS),
+        ("projects_fetched", MAX_PROJECT_DETAILS),
+        ("projects_failed", MAX_PROJECT_DETAILS),
     ):
         if type(value[key]) is not int or not previous[key] <= value[key] <= cap:
             raise ValueError
     if value["projects_failed"] + value["projects_fetched"] > min(
-        200, value["projects_discovered"]
+        MAX_PROJECT_DETAILS, value["projects_discovered"]
     ):
         raise ValueError
     if (
@@ -526,7 +531,7 @@ def _validate_progress(value, previous, scope, project_ids):
     return value
 
 
-def _receive(process, request, timeout=180):
+def _receive(process, request, timeout=API_SECONDS):
     retrieval = _initial(request["scope"], request["project_ids"], _now())
     projects, receipts, buffer = [], [], bytearray()
     matching_limitations = []
@@ -556,7 +561,7 @@ def _receive(process, request, timeout=180):
                         if (
                             type(count) is not int
                             or count != retrieval["request_attempts"] + 1
-                            or count > 256
+                            or count > MAX_REQUEST_ATTEMPTS
                         ):
                             raise ValueError
                         retrieval["request_attempts"] = count
@@ -593,7 +598,7 @@ def _receive(process, request, timeout=180):
                         if (
                             excluded
                             or clean[0] != message["project"]
-                            or len(projects) >= 200
+                            or len(projects) >= MAX_PROJECT_DETAILS
                             or any(p["id"] == clean[0]["id"] for p in projects)
                             or (
                                 request["project_ids"] is not None
@@ -729,8 +734,8 @@ def collect_workspace_usage(
     """Collect optional evidence; return the same bound contract as offline replay.
 
     ``report`` receives ``(kind, text)`` pairs: a ``notice`` or ``warning`` about
-    the credential source before collection, and one ``info`` line that names the
-    source afterward. No pair ever holds any part of the secret.
+    the credential source and one ``info`` line about the wait before collection,
+    and one ``info`` line that names the source afterward. No pair ever holds any part of the secret.
     """
     selected = preflight_collection(
         implementation,
@@ -777,6 +782,9 @@ def collect_workspace_usage(
                 report("info", failed.describe())
         raise
     announce(source)
+    if report is not None:
+        minutes = (API_SECONDS + MATCHING_SECONDS) // 60
+        report("info", f"reading Workspace projects; this can take up to {minutes} minutes")
     with interrupt_on_termination():
         try:
             acquired = (

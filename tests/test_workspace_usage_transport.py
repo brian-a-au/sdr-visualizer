@@ -1,6 +1,7 @@
 import pytest
 
-from sdr_visualizer.usage.transport import BoundedTransport, TransportError
+from sdr_visualizer.core.workspace_usage import MAX_REQUEST_ATTEMPTS
+from sdr_visualizer.usage.transport import MAX_TRANSFER_BYTES, BoundedTransport, TransportError
 
 
 def test_routes_reject_other_hosts():
@@ -98,7 +99,7 @@ def test_attempt_limit(monkeypatch):
 
     monkeypatch.setattr(requests.Session, "request", lambda *a, **kw: pytest.fail("sent"))
     with BoundedTransport("cja") as transport:
-        transport.request_attempts = 256
+        transport.request_attempts = MAX_REQUEST_ATTEMPTS
         with pytest.raises(TransportError, match="budget"):
             transport.get_json(transport.route_url("projects"))
 
@@ -186,7 +187,7 @@ def test_total_transfer_limit(monkeypatch):
 
     monkeypatch.setattr(requests.Session, "request", lambda *a, **kw: FakeResponse())
     with BoundedTransport("cja") as transport:
-        transport.transferred_bytes = 32 * 1024 * 1024
+        transport.transferred_bytes = MAX_TRANSFER_BYTES
         with pytest.raises(TransportError, match="transfer budget"):
             transport.get_json(transport.route_url("projects"))
 
@@ -249,7 +250,7 @@ def test_attempt_observer_precedes_send_even_when_transport_stalls(monkeypatch):
         with pytest.raises(TransportError):
             transport.get_json(transport.route_url("projects"))
         assert transport.request_attempts == 1
-        transport.request_attempts = 256
+        transport.request_attempts = MAX_REQUEST_ATTEMPTS
         with pytest.raises(TransportError):
             transport.get_json(transport.route_url("projects"))
     assert observed == [1]

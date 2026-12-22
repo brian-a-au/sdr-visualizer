@@ -331,6 +331,22 @@ def test_interrupt_during_collection_writes_nothing(tmp_path, monkeypatch, capsy
     assert "interrupted" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("quiet", [False, True])
+def test_collection_says_how_long_it_can_take_before_the_first_request(
+    tmp_path, monkeypatch, capsys, quiet
+):
+    seen = []
+
+    def acquire(_request):
+        seen.append(capsys.readouterr().err)
+        return acquisition()
+
+    monkeypatch.setattr(collector, "_acquire", acquire)
+    assert main([*command(tmp_path), *(["--quiet"] if quiet else [])]) == 0
+    line = "sdr-visualizer: reading Workspace projects; this can take up to 12 minutes"
+    assert (line in seen[0]) is not quiet
+
+
 def test_interrupt_during_replace_reports_interruption(tmp_path, monkeypatch, capsys):
     from sdr_visualizer.cli import workspace_usage as helper
 

@@ -380,9 +380,10 @@ Explicit-scope results must refer only to that scope. Unknown schema keys reject
 | Embedded normalized usage branch | 3,145,728 UTF-8 serialized bytes |
 | Config | Regular UTF-8 JSON, 64 KiB, depth 10, 1,000 nodes |
 | Credential values | 16 KiB each, 64 KiB total |
-| API response / total transfer | 2 MiB / 32 MiB; depth 100, 250,000 nodes per response |
-| API work | 180 seconds, 256 attempts, 20 index pages of 50, 200 project details |
-| Local SDK matching | Separate 30-second process deadline |
+| API response / total transfer | 2 MiB / 160 MiB; depth 100, 250,000 nodes per response |
+| API work | 600 seconds, 1,280 attempts, 20 index pages of 50, 1,000 project details |
+| Fetched project definitions, after unneeded fields are removed | 64 MiB |
+| Local SDK matching | Separate 120-second process deadline |
 
 A collection can find more matches than these limits hold, e.g., 100 components
 in 200 projects each. It then keeps every component and shortens the longest
@@ -407,8 +408,10 @@ Authentication attempts count toward the limits. Pagination is not an atomic
 point-in-time project snapshot. Partial traversal retains usable earlier projects.
 
 These are engineering limits for optional report generation, not Adobe service
-limits or completeness guarantees. Collection may take up to 210 seconds plus
-process cleanup, separately from exporter time and the local
+limits or completeness guarantees. Collection may take up to 720 seconds plus
+process cleanup. The time depends mostly on the number of projects, because each
+one needs a request. In one live CJA run, 570 projects took about three minutes.
+The run prints a line before it starts. This time is counted separately from exporter time and the local
 [build/render budgets](PERFORMANCE.md). With usage enabled, HTML must fit the
 smallest applicable published tier, plus the existing comparison/trend allowance;
 outside that envelope HTML is capped at 16,000,000 bytes. The limits are

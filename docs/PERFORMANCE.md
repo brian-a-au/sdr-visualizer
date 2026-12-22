@@ -116,7 +116,7 @@ in the usage data as one byte. Oversized input rejects rather than dropping
 evidence; no-usage acceptance remains unchanged.
 
 The local build budget includes usage validation and rendering. Optional network
-collection has separate 180-second API and 30-second SDK-process deadlines,
+collection has separate 600-second API and 120-second SDK-process deadlines,
 plus bounded cleanup; the existing live exporter has its own 600-second limit.
 These collection limits are not added browser latency or Adobe completeness
 guarantees. Workspace project rows appear only on detail open, 50 per page.

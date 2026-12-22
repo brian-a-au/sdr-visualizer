@@ -11,9 +11,13 @@ from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from urllib.parse import quote, unquote, urlsplit
 
+from sdr_visualizer.core.workspace_usage import MAX_REQUEST_ATTEMPTS
+from sdr_visualizer.usage.normalize import API_SECONDS
+
 TOKEN_URL = "https://ims-na1.adobelogin.com/ims/token/v3"
 # Wait before the one retry when Adobe limits the rate without saying how long.
 RATE_LIMIT_DELAY_SECONDS = 2.0
+MAX_TRANSFER_BYTES = 160 * 1024 * 1024
 
 
 class TransportError(Exception):
@@ -83,11 +87,11 @@ class Receipt:
 class BoundedTransport:
     """Guard requests before SDK authentication; use only in the API subprocess."""
 
-    def __init__(self, platform, company_id=None, deadline_seconds=180, *, on_attempt=None):
+    def __init__(self, platform, company_id=None, deadline_seconds=API_SECONDS, *, on_attempt=None):
         self.platform, self.company_id = platform, company_id
         if platform not in ("aa", "cja") or (platform == "aa" and not company_id):
             raise ValueError("Invalid transport platform context")
-        self.deadline = time.monotonic() + min(deadline_seconds, 180)
+        self.deadline = time.monotonic() + min(deadline_seconds, API_SECONDS)
         self.request_attempts = self.transferred_bytes = 0
         self.on_attempt = on_attempt
         self.active = False
@@ -186,7 +190,7 @@ class BoundedTransport:
         kwargs = {key: val for key, val in kwargs.items() if key in ("headers", "params", "data")}
         kwargs.update(timeout=(5, 15), verify=True, allow_redirects=False, stream=True)
         for attempt in range(2):
-            if self.request_attempts >= 256 or time.monotonic() >= self.deadline:
+            if self.request_attempts >= MAX_REQUEST_ATTEMPTS or time.monotonic() >= self.deadline:
                 raise TransportError("Workspace request budget exhausted")
             self.request_attempts += 1
             if self.on_attempt is not None:
@@ -222,7 +226,7 @@ class BoundedTransport:
                     self.transferred_bytes += len(chunk)
                     if (
                         len(body) + len(chunk) > 2 * 1024 * 1024
-                        or self.transferred_bytes > 32 * 1024 * 1024
+                        or self.transferred_bytes > MAX_TRANSFER_BYTES
                         or time.monotonic() >= self.deadline
                     ):
                         raise TransportError("Workspace transfer budget exhausted")

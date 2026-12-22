@@ -18,6 +18,13 @@ MAX_INPUT_BYTES = 2_097_152
 # Room for the most components a run may request (2,000) with every result.
 MAX_PAYLOAD_BYTES = 3_145_728
 MAX_PROJECT_OCCURRENCES = 10_000
+# One collection reads at most this many project definitions. The index stops at
+# the same number, so every project that it finds can be read.
+MAX_PROJECT_DETAILS = 1_000
+MAX_INDEX_PAGES = 20
+# The index pages, the project definitions, a few sign-in and identity requests,
+# and room for retries.
+MAX_REQUEST_ATTEMPTS = 1_280
 _SURROGATE_RE = re.compile(r"[\ud800-\udfff]")
 DIGEST_ALGORITHM = "sdr-python-json-sha256-v1"
 NO_RESULTS_LIMITATION = "No results were collected"
@@ -107,11 +114,11 @@ RETRIEVAL = _object(
         **{
             key: {"type": "integer", "minimum": 0, "maximum": cap}
             for key, cap in [
-                ("request_attempts", 256),
-                ("pages_fetched", 20),
+                ("request_attempts", MAX_REQUEST_ATTEMPTS),
+                ("pages_fetched", MAX_INDEX_PAGES),
                 ("projects_discovered", 10_000),
-                ("projects_fetched", 200),
-                ("projects_failed", 200),
+                ("projects_fetched", MAX_PROJECT_DETAILS),
+                ("projects_failed", MAX_PROJECT_DETAILS),
             ]
         },
         "limitations": LIMITATIONS,
@@ -291,9 +298,9 @@ def _retrieval(collection):
         r[k] for k in ("projects_discovered", "projects_fetched", "projects_failed")
     )
     if (
-        (not explicit and discovered > 1000)
+        (not explicit and discovered > MAX_PROJECT_DETAILS)
         or (explicit and discovered != len(collection["project_scope"]["project_ids"]))
-        or fetched + failed > min(200, discovered)
+        or fetched + failed > min(MAX_PROJECT_DETAILS, discovered)
         or r["pages_fetched"] + fetched + failed > r["request_attempts"]
         or (explicit and r["pages_fetched"] != 0)
     ):
