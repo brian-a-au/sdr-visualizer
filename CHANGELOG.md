@@ -4,6 +4,12 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-21
+
+This release raises one published limit, for lineage files, and adds one optional
+list to the embedded data. Exit codes keep their meaning, and color packs and
+credentials do not change.
+
 ### Changed
 
 - Every catalog report is about 213,000 bytes smaller, because it holds only the
@@ -1503,7 +1509,8 @@ The following are explicitly internal and may change without notice:
 - Workspace project visualization (v0.4)
 - Schema map view (v0.5)
 
-[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.6.0
 [1.5.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.5.0
 [1.4.2]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.4.2
 [1.4.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.4.1
