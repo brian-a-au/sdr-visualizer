@@ -27,7 +27,7 @@ from sdr_visualizer.core.lineage import (
     ReportedValue,
 )
 from sdr_visualizer.core.structure_limits import (
-    validate_snapshot_structure,
+    validate_structure,
     validate_unicode_scalars,
 )
 
@@ -35,6 +35,10 @@ MAX_ID_LENGTH = 512
 MAX_NAME_LENGTH = 2_048
 MAX_SCOPE_LABEL_LENGTH = 512
 MAX_WARNING_LENGTH = 4_096
+# Discovery repeats the datasets of a Connection for each of its data views, so a
+# real file holds many more values than a component snapshot. This leaves the
+# 64 MiB file limit as the one that a real file reaches first.
+MAX_LINEAGE_NODES = 3_000_000
 
 # cja_auto_sdr writes "N/A" for a missing value. "NA" can be a real name, such as
 # a North America connection.
@@ -65,7 +69,7 @@ def adapt(snapshot: Mapping[str, Any], *, scope_label: str) -> LineageTopology:
     """
     if not isinstance(snapshot, dict):
         raise InvalidSnapshotError(f"expected top-level JSON object, got {type(snapshot).__name__}")
-    validate_snapshot_structure(snapshot, label="CJA lineage discovery")
+    validate_structure(snapshot, label="CJA lineage discovery", max_nodes=MAX_LINEAGE_NODES)
     normalized_scope = _required_text(
         scope_label,
         label="scope label",
@@ -98,6 +102,7 @@ def adapt(snapshot: Mapping[str, Any], *, scope_label: str) -> LineageTopology:
     connection_data_view_sources: dict[tuple[str, str], set[int]] = {}
 
     has_unavailable_real_connection = False
+    connections_missing_dataset_ids: set[str] = set()
     for index, raw_record in enumerate(records):
         if not isinstance(raw_record, dict):
             raise InvalidSnapshotError(f"CJA lineage record {index} must be an object")
@@ -166,19 +171,20 @@ def adapt(snapshot: Mapping[str, Any], *, scope_label: str) -> LineageTopology:
                         f"CJA lineage record {index} datasets must be a list"
                     )
                 detail_availability = Availability.AVAILABLE
-                dataset_availability = (
-                    Availability.AVAILABLE if raw_datasets else Availability.REPORTED_EMPTY
-                )
                 current_dataset_ids: set[str] = set()
                 for dataset_index, raw_dataset in enumerate(raw_datasets):
                     if not isinstance(raw_dataset, dict):
                         raise InvalidSnapshotError(
                             f"CJA lineage record {index} dataset {dataset_index} must be an object"
                         )
-                    dataset_id = _required_id(
+                    dataset_id = _optional_dataset_id(
                         raw_dataset.get("id"),
                         label=f"record {index} dataset.id",
                     )
+                    if dataset_id is None:
+                        # Nothing identifies this dataset, so it cannot be a node.
+                        connections_missing_dataset_ids.add(connection_id)
+                        continue
                     dataset_name = _required_text(
                         raw_dataset.get("name"),
                         label=f"record {index} dataset.name",
@@ -199,6 +205,7 @@ def adapt(snapshot: Mapping[str, Any], *, scope_label: str) -> LineageTopology:
                             parsed_metadata
                         )
                 dataset_ids = frozenset(current_dataset_ids)
+                dataset_availability = _dataset_availability(dataset_ids, bool(raw_datasets))
 
             if connection_id in connection_names:
                 if connection_names[connection_id] != connection_name:
@@ -235,10 +242,9 @@ def adapt(snapshot: Mapping[str, Any], *, scope_label: str) -> LineageTopology:
             (
                 Availability.UNAVAILABLE
                 if connection_names[connection_id] is None
-                else (
-                    Availability.AVAILABLE
-                    if connection_dataset_ids[connection_id]
-                    else Availability.REPORTED_EMPTY
+                else _dataset_availability(
+                    connection_dataset_ids[connection_id],
+                    connection_id in connections_missing_dataset_ids,
                 )
             ),
             tuple(sorted(connection_dataset_ids[connection_id])),
@@ -278,7 +284,7 @@ def adapt(snapshot: Mapping[str, Any], *, scope_label: str) -> LineageTopology:
     )
     coverage = (
         Coverage.PERMISSION_DEGRADED
-        if warning_present or has_unavailable_real_connection
+        if warning_present or has_unavailable_real_connection or connections_missing_dataset_ids
         else Coverage.ACCESSIBLE_SCOPE
     )
     return LineageTopology(
@@ -491,6 +497,19 @@ def _required_id(value: Any, *, label: str) -> str:
     if text.casefold() in _SENTINELS:
         raise InvalidSnapshotError(f"{label} must be a valid non-sentinel ID")
     return text
+
+
+def _optional_dataset_id(value: Any, *, label: str) -> str | None:
+    """Return None for the marker that cja_auto_sdr writes for a missing ID."""
+    text = _required_text(value, label=label, maximum=MAX_ID_LENGTH)
+    return None if text.casefold() in _SENTINELS else text
+
+
+def _dataset_availability(dataset_ids: frozenset[str], reported: bool) -> Availability:
+    """Datasets that were all reported without an ID are unknown, not absent."""
+    if dataset_ids:
+        return Availability.AVAILABLE
+    return Availability.UNAVAILABLE if reported else Availability.REPORTED_EMPTY
 
 
 def _optional_parent_id(value: Any, *, label: str) -> str | None:

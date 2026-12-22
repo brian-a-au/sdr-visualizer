@@ -4,6 +4,18 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- `cja-lineage` accepts discovery files with up to 3,000,000 JSON values. Before,
+  a file stopped at 250,000 values, which a real file can reach at about 10 MB.
+  The 64 MiB file limit is unchanged.
+
+### Fixed
+
+- One dataset without an ID, which `cja_auto_sdr` writes as `N/A`, no longer
+  rejects the whole lineage file. The report leaves that dataset out and says
+  that some dataset details are unavailable.
+
 ## [1.5.0] - 2026-12-21
 
 This release raises one published limit and changes one list in the embedded

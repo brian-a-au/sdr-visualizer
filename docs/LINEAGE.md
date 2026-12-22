@@ -102,7 +102,9 @@ without drawing the full diagram.
 The report describes the scope accessible during discovery, not every object
 in an organization. Unavailable, not reported, reported empty, and explicit
 null values remain distinguishable. Identical dataset IDs can have different
-metadata in different Connections.
+metadata in different Connections. A dataset that discovery reports without an
+ID, e.g., as `N/A`, cannot be drawn. The report leaves it out and shows that
+some dataset details are unavailable.
 
 Event, Profile, Lookup, Summary, and custom roles are **Connection
 configuration**. They are not XDM behavior or AEP Profile enablement. Role counts
@@ -118,7 +120,7 @@ Keep live reports private to their authorized audience. The repository
 
 | Result | Next step |
 |---|---|
-| `invalid-structure` | Supply CJA `--list-datasets` discovery JSON; AA and CJA component snapshots are unsupported. A file with more than 250,000 JSON values is also rejected with this code; reduce the discovery scope. |
+| `invalid-structure` | Supply CJA `--list-datasets` discovery JSON; AA and CJA component snapshots are unsupported. A file with more than 3,000,000 JSON values is also rejected with this code; reduce the discovery scope. |
 | `invalid-json` / `invalid-utf8` | Save complete UTF-8 JSON output, without terminal messages mixed into it. |
 | `saved-read-failed` | Check that the saved file exists and is readable. |
 | `executable-invalid` | Use an absolute, current-user-owned executable that is not group/world writable. |
