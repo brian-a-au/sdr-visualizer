@@ -44,12 +44,12 @@ def _run(tmp_path, outcomes, mirrors):
     return done, log.read_text(encoding="utf-8").splitlines(), listing.read_text(encoding="utf-8")
 
 
-AZURE = "http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\n"
+NEAR = "http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\n"
 OTHER = "https://archive.ubuntu.com/ubuntu/\tpriority:2\n"
 
 
 def test_a_stalled_attempt_frees_the_package_lock_and_changes_the_mirror(tmp_path):
-    done, log, mirrors = _run(tmp_path, [124, 0], AZURE + OTHER)
+    done, log, mirrors = _run(tmp_path, [124, 0], NEAR + OTHER)
     assert done.returncode == 0, done.stderr
     assert log[0] == log[-1] == "install"
     assert log[1:4] == [
@@ -62,18 +62,18 @@ def test_a_stalled_attempt_frees_the_package_lock_and_changes_the_mirror(tmp_pat
 
 
 def test_the_only_mirror_is_kept(tmp_path):
-    done, _, mirrors = _run(tmp_path, [1, 0], AZURE)
+    done, _, mirrors = _run(tmp_path, [1, 0], NEAR)
     assert done.returncode == 0
-    assert mirrors == AZURE
+    assert mirrors == NEAR
 
 
 def test_a_normal_install_changes_nothing(tmp_path):
-    done, log, mirrors = _run(tmp_path, [0], AZURE + OTHER)
-    assert (done.returncode, log, mirrors) == (0, ["install"], AZURE + OTHER)
+    done, log, mirrors = _run(tmp_path, [0], NEAR + OTHER)
+    assert (done.returncode, log, mirrors) == (0, ["install"], NEAR + OTHER)
 
 
 def test_two_failures_stop_the_job(tmp_path):
-    done, log, _ = _run(tmp_path, [124, 1], AZURE + OTHER)
+    done, log, _ = _run(tmp_path, [124, 1], NEAR + OTHER)
     assert done.returncode == 1
     assert log.count("install") == 2
     assert "did not finish after 2 attempts" in done.stdout

@@ -8,8 +8,8 @@
 # Playwright installs the system packages with apt-get as root. The timeout
 # cannot stop that process, and it keeps the package lock, so a second attempt
 # would always fail. The script stops it first. The downloaded packages stay in
-# the cache. The second attempt also skips the Azure mirror, because a slow
-# mirror is the usual reason for a stall.
+# the cache. The second attempt also skips the first mirror, which is the one
+# near the runner, because a slow mirror is the usual reason for a stall.
 #
 # Usage: scripts/install_browsers.sh [uv run options...]
 # e.g. scripts/install_browsers.sh --locked
@@ -29,8 +29,8 @@ prepare_retry() {
   sudo pkill -KILL -x 'apt-get|dpkg' || true
   # Finish a package that was stopped while it was being set up.
   sudo dpkg --configure -a || true
-  if [[ -f "$mirror_list" ]] && grep -qv azure "$mirror_list"; then
-    sudo sed -i.bak '/azure/d' "$mirror_list"
+  if [[ -f "$mirror_list" ]] && grep -qv 'priority:1$' "$mirror_list"; then
+    sudo sed -i.bak '/priority:1$/d' "$mirror_list"
   fi
 }
 
