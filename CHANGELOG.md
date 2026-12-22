@@ -19,6 +19,8 @@ credentials do not change.
 - The `workspace_usage.display` list in the embedded data and `--json` output
   holds only the components that the collection requested. A component without a
   row was not included. The report shows the same text for it as before.
+- Tested with `cja_auto_sdr` 3.15.1 and `aa_auto_sdr` 1.27.1, so these versions no
+  longer print the "newer than tested" warning.
 
 ### Fixed
 
