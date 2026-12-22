@@ -30,6 +30,7 @@ from sdr_visualizer.usage.credential_source import (
     mask_client_id,
     select_source,
 )
+from sdr_visualizer.usage.fit import shorten_project_lists
 from sdr_visualizer.usage.normalize import (
     CANDIDATE_LIMITATION,
     EXCLUDED_PROJECTS_LIMITATION,
@@ -847,7 +848,11 @@ def collect_workspace_usage(
     }
     if implementation.platform == "aa":
         target["global_company_id"] = company_context
-    return bind_workspace_usage(
+    context = {
+        "organization_context": organization_context,
+        "company_context": company_context,
+    }
+    evidence, shortened = shorten_project_lists(
         {
             "schema_version": 1,
             "target": target,
@@ -856,9 +861,16 @@ def collect_workspace_usage(
             "results": results,
         },
         implementation,
-        organization_context=organization_context,
-        company_context=company_context,
+        generated_at=_now(),
+        **context,
     )
+    if shortened and report is not None:
+        report(
+            "warning",
+            f"{shortened:,} components have more matching projects than the report can hold; "
+            "their lists are shortened, and each one states its full count",
+        )
+    return bind_workspace_usage(evidence, implementation, **context)
 
 
 if __name__ == "__main__":

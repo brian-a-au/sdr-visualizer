@@ -12,6 +12,10 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Fixed
 
+- A Workspace usage collection with more than 10,000 matches, or with more data
+  than the usage file can hold, is no longer discarded. The longest project lists
+  are shortened to fit, each shortened component states its full count, and the
+  run prints a warning.
 - One dataset without an ID, which `cja_auto_sdr` writes as `N/A`, no longer
   rejects the whole lineage file. The report leaves that dataset out and says
   that some dataset details are unavailable.

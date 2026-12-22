@@ -384,6 +384,12 @@ Explicit-scope results must refer only to that scope. Unknown schema keys reject
 | API work | 180 seconds, 256 attempts, 20 index pages of 50, 200 project details |
 | Local SDK matching | Separate 30-second process deadline |
 
+A collection can find more matches than these limits hold, e.g., 100 components
+in 200 projects each. It then keeps every component and shortens the longest
+project lists to one common length, in project ID order. Each shortened component
+states how many projects matched, and the run prints a warning. A supplied usage
+file over a limit still rejects.
+
 JSON duplicate keys, nonfinite values, invalid UTF-8/Unicode, BOMs, special files,
 and over-limit inputs reject. IDs cannot contain control characters. Project
 names/IDs and limitation text are escaped; supplied navigation URLs are not accepted.
