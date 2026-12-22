@@ -493,7 +493,7 @@ h1 {
   gap: 8px;
 }
 .detail-name, .detail-grid dd, .detail-description, .detail-references button,
-.anatomy-criterion { overflow-wrap: anywhere; }
+.anatomy, .formula-tree { overflow-wrap: anywhere; }
 .detail-name {
   font-size: 26px;
   font-weight: 500;
@@ -1004,6 +1004,7 @@ h1 {
 .change-modified { border-left-color: var(--sdr-visualizer-change-modified); }
 .change-row .dot { margin-right: 6px; }
 .change-name { font-weight: 600; }
+.change-row { overflow-wrap: anywhere; }
 .change-row .row-id { color: var(--sdr-text-muted); font-size: 12px; margin-left: 8px; }
 .change-no-desc { color: var(--sdr-text-muted); font-size: 12px; margin-left: 8px; font-style: italic; }
 .change-link { text-align: left; padding: 0; }
@@ -1075,6 +1076,7 @@ h1 {
 .trend-interval summary { cursor: pointer; }
 .trend-interval summary .change-count { margin-left: 10px; }
 .trend-range { font-weight: 600; }
+.trend-range, .trend-ids { overflow-wrap: anywhere; }
 .trend-ids { margin: 8px 0 4px 20px; font-size: 13px; line-height: 1.9; }
 .trend-ids-label { font-weight: 600; margin-right: 8px; }
 .trend-id { background: var(--sdr-fixed-neutral-soft-background); padding: 1px 6px; margin-right: 4px; }
@@ -2061,12 +2063,12 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
       }
     }
 
-    function mountSvg(canvas, built, focusRefs) {
+    function mountSvg(canvas, built, focusRefs, camera = null) {
       stage.appendChild(built.svg);
       stage.classList.add("has-camera");
       state.activeCanvas = canvas;
       state.initialCamera = initialCamera(canvas, focusRefs);
-      state.camera = { ...state.initialCamera };
+      state.camera = { ...(camera || state.initialCamera) };
       applyCamera();
       configureDiagramControls(built.journeys);
     }
@@ -2146,7 +2148,9 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
       };
     }
 
-    function renderLocalGraph() {
+    // keepView holds the zoom, the position and a pause while a role is chosen.
+    function renderLocalGraph({ keepView = false } = {}) {
+      const camera = keepView ? state.camera : null;
       const view = selectedView();
       const canvas = view && view.connection_id ? maps.local.get(view.connection_id) : null;
       setFullGraph(false);
@@ -2172,18 +2176,19 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
       const built = buildSvg(bounded, bounded.nodes, bounded.edges, view);
       const focusRefs = [`connection:${view.connection_id}`, `data-view:${view.id}`];
       if (state.activeDatasetId) focusRefs.unshift(`dataset:${state.activeDatasetId}`);
-      mountSvg(bounded, built, focusRefs);
+      mountSvg(bounded, built, focusRefs, camera);
       if (canvas.nodes.length > allowed.size) {
         el.diagramNote.textContent = `${canvas.nodes.length - allowed.size} additional local nodes are omitted from this bounded diagram; complete datasets and siblings remain listed below.`;
         el.diagramNote.hidden = false;
       }
     }
 
-    function drawFullGraph() {
+    function drawFullGraph({ keepView = false } = {}) {
+      const camera = keepView ? state.camera : null;
       setFullGraph(true);
       el.showOverview.setAttribute("aria-pressed", "false");
       state.paused = false;
-      state.flowPaused = false;
+      if (!keepView) state.flowPaused = false;
       empty(stage);
       stage.dataset.state = "full-graph";
       const view = selectedView() || { id: "", name: "full topology", connection_id: null };
@@ -2192,7 +2197,8 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
       const focusRefs = state.activeDatasetId && view.connection_id
         ? [`dataset:${state.activeDatasetId}`, `connection:${view.connection_id}`, `data-view:${view.id}`]
         : built.journeys.length ? built.journeys[0].refs : [];
-      mountSvg(canvas, built, focusRefs);
+      mountSvg(canvas, built, focusRefs, camera);
+      if (state.flowPaused) built.svg.pauseAnimations();
       if (selectedView()) renderRouteControls(selectedView());
       setStatus(`Full topology drawn: ${canvas.nodes.length} nodes and ${canvas.edges.length} relationships. The camera opens at readable scale; pan or use the navigation controls to inspect the complete graph.`);
     }
@@ -2573,8 +2579,8 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
         state.globalRoleFilter = entry.key;
         renderGlobalRoleCoverage();
         if (stage.dataset.state === "overview") renderConnectionOverview();
-        else if (state.fullGraph) drawFullGraph();
-        else if (selectedView()) renderLocalGraph();
+        else if (state.fullGraph) drawFullGraph({ keepView: true });
+        else if (selectedView()) renderLocalGraph({ keepView: true });
         const replacement = Array.from(el.globalRoleFilters.querySelectorAll("button")).find(
           (candidate) => candidate.dataset.globalRoleKey === entry.key
         );
@@ -3564,7 +3570,7 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
     setStatus("Aggregated Connection overview shown. Choose a Connection, then choose a Data View, or search for a specific Data View.");
     el.showOverview.focus();
   });
-  el.fullGraph.addEventListener("click", drawFullGraph);
+  el.fullGraph.addEventListener("click", () => drawFullGraph());
   el.zoomIn.addEventListener("click", () => {
     zoomCamera(0.75);
     setStatus("Diagram zoomed in. Node labels remain available in full on hover and to assistive technology.");

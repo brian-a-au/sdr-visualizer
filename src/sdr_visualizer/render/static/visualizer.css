@@ -486,7 +486,7 @@ h1 {
   gap: 8px;
 }
 .detail-name, .detail-grid dd, .detail-description, .detail-references button,
-.anatomy-criterion { overflow-wrap: anywhere; }
+.anatomy, .formula-tree { overflow-wrap: anywhere; }
 .detail-name {
   font-size: 26px;
   font-weight: 500;
@@ -997,6 +997,7 @@ h1 {
 .change-modified { border-left-color: var(--sdr-visualizer-change-modified); }
 .change-row .dot { margin-right: 6px; }
 .change-name { font-weight: 600; }
+.change-row { overflow-wrap: anywhere; }
 .change-row .row-id { color: var(--sdr-text-muted); font-size: 12px; margin-left: 8px; }
 .change-no-desc { color: var(--sdr-text-muted); font-size: 12px; margin-left: 8px; font-style: italic; }
 .change-link { text-align: left; padding: 0; }
@@ -1068,6 +1069,7 @@ h1 {
 .trend-interval summary { cursor: pointer; }
 .trend-interval summary .change-count { margin-left: 10px; }
 .trend-range { font-weight: 600; }
+.trend-range, .trend-ids { overflow-wrap: anywhere; }
 .trend-ids { margin: 8px 0 4px 20px; font-size: 13px; line-height: 1.9; }
 .trend-ids-label { font-weight: 600; margin-right: 8px; }
 .trend-id { background: var(--sdr-fixed-neutral-soft-background); padding: 1px 6px; margin-right: 4px; }

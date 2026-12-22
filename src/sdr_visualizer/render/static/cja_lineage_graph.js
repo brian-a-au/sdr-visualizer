@@ -440,12 +440,12 @@
       }
     }
 
-    function mountSvg(canvas, built, focusRefs) {
+    function mountSvg(canvas, built, focusRefs, camera = null) {
       stage.appendChild(built.svg);
       stage.classList.add("has-camera");
       state.activeCanvas = canvas;
       state.initialCamera = initialCamera(canvas, focusRefs);
-      state.camera = { ...state.initialCamera };
+      state.camera = { ...(camera || state.initialCamera) };
       applyCamera();
       configureDiagramControls(built.journeys);
     }
@@ -525,7 +525,9 @@
       };
     }
 
-    function renderLocalGraph() {
+    // keepView holds the zoom, the position and a pause while a role is chosen.
+    function renderLocalGraph({ keepView = false } = {}) {
+      const camera = keepView ? state.camera : null;
       const view = selectedView();
       const canvas = view && view.connection_id ? maps.local.get(view.connection_id) : null;
       setFullGraph(false);
@@ -551,18 +553,19 @@
       const built = buildSvg(bounded, bounded.nodes, bounded.edges, view);
       const focusRefs = [`connection:${view.connection_id}`, `data-view:${view.id}`];
       if (state.activeDatasetId) focusRefs.unshift(`dataset:${state.activeDatasetId}`);
-      mountSvg(bounded, built, focusRefs);
+      mountSvg(bounded, built, focusRefs, camera);
       if (canvas.nodes.length > allowed.size) {
         el.diagramNote.textContent = `${canvas.nodes.length - allowed.size} additional local nodes are omitted from this bounded diagram; complete datasets and siblings remain listed below.`;
         el.diagramNote.hidden = false;
       }
     }
 
-    function drawFullGraph() {
+    function drawFullGraph({ keepView = false } = {}) {
+      const camera = keepView ? state.camera : null;
       setFullGraph(true);
       el.showOverview.setAttribute("aria-pressed", "false");
       state.paused = false;
-      state.flowPaused = false;
+      if (!keepView) state.flowPaused = false;
       empty(stage);
       stage.dataset.state = "full-graph";
       const view = selectedView() || { id: "", name: "full topology", connection_id: null };
@@ -571,7 +574,8 @@
       const focusRefs = state.activeDatasetId && view.connection_id
         ? [`dataset:${state.activeDatasetId}`, `connection:${view.connection_id}`, `data-view:${view.id}`]
         : built.journeys.length ? built.journeys[0].refs : [];
-      mountSvg(canvas, built, focusRefs);
+      mountSvg(canvas, built, focusRefs, camera);
+      if (state.flowPaused) built.svg.pauseAnimations();
       if (selectedView()) renderRouteControls(selectedView());
       setStatus(`Full topology drawn: ${canvas.nodes.length} nodes and ${canvas.edges.length} relationships. The camera opens at readable scale; pan or use the navigation controls to inspect the complete graph.`);
     }

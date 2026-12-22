@@ -1458,3 +1458,35 @@ def test_long_names_do_not_widen_the_page(lineage_page, tmp_path):
     lineage_page.locator("#lineage-connection-inspector [data-data-view-id]").first.click()
     lineage_page.locator("#lineage-datasets [data-dataset-id]").press("Enter")
     assert lineage_page.evaluate("document.documentElement.scrollWidth") <= 390
+
+
+def test_choosing_a_role_keeps_the_view_and_a_pause(lineage_page, tmp_path):
+    lineage_page.goto(_render_to(tmp_path, "cja_lineage_enriched.json").as_uri())
+    camera = "window.__cjaLineagePoc.getState().camera"
+    role = lineage_page.locator("[data-global-role-key]:not(:disabled)").nth(1)
+    everything = lineage_page.locator("[data-global-role-key=all]")
+
+    lineage_page.locator("#lineage-full-graph").click()
+    lineage_page.locator("#lineage-flow-pause").click()
+    lineage_page.locator("#lineage-zoom-in").click()
+    before = lineage_page.evaluate(camera)
+    role.click()
+    assert lineage_page.evaluate(camera) == before
+    everything.click()
+    assert lineage_page.evaluate(camera) == before
+    assert lineage_page.evaluate("window.__cjaLineagePoc.getState().flowPaused") is True
+    assert lineage_page.locator("#lineage-flow-pause").inner_text() == "Resume flow"
+    assert lineage_page.locator("#lineage-stage svg.lineage-svg").evaluate(
+        "svg => svg.animationsPaused()"
+    )
+    # The button still starts from the readable view.
+    lineage_page.locator("#lineage-full-graph").click()
+    assert lineage_page.evaluate(camera) != before
+    assert lineage_page.evaluate("window.__cjaLineagePoc.getState().flowPaused") is False
+
+    lineage_page.fill("#lineage-search", "a")
+    lineage_page.locator("#lineage-results button").first.click()
+    lineage_page.locator("#lineage-zoom-in").click()
+    before = lineage_page.evaluate(camera)
+    role.click()
+    assert lineage_page.evaluate(camera) == before

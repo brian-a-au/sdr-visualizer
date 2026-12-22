@@ -2213,3 +2213,117 @@ def test_change_headings_count_every_match(browser_page, tmp_path):
     added = browser_page.locator(".change-count-added").text_content()
     total = added.split(" ")[0].lstrip("+")
     assert heading == f"Added (250 of {total})"
+
+
+def test_a_link_to_each_row_of_a_derived_field_opens_that_row(browser_page, tmp_path):
+    out = _render_to(tmp_path, "cja_snapshot_derived_shared_ids.json", "links.html")
+    browser_page.goto(out.as_uri())
+    rows = browser_page.evaluate(
+        "Array.from(document.querySelectorAll('#catalog-body tr[data-id]'))"
+        ".map(row => [row.dataset.id, row.dataset.type])"
+    )
+    shared = next(id_ for id_, type_ in rows if type_ == "derived_field")
+    types = [type_ for id_, type_ in rows if id_ == shared]
+    assert len(types) == 2
+    for type_ in types:
+        browser_page.goto(out.as_uri())
+        browser_page.locator(f'tr[data-id="{shared}"][data-type="{type_}"] .row-open').click()
+        opened = browser_page.locator(".detail-eyebrow").inner_text()
+        link = browser_page.url
+        # Links from before this parameter existed keep their meaning.
+        assert ("detail_type" in link) is (type_ != "derived_field")
+        browser_page.goto("about:blank")
+        browser_page.goto(link)
+        assert browser_page.locator(".detail-eyebrow").inner_text() == opened
+    browser_page.goto("about:blank")
+    browser_page.goto(out.as_uri() + f"#detail={quote(shared, safe='')}&detail_type=nonsense")
+    assert browser_page.locator("#detail-panel").get_attribute("aria-hidden") == "false"
+
+
+@pytest.mark.parametrize("still_matches", [True, False])
+def test_closing_returns_to_a_row_that_a_pending_search_replaced(
+    browser_page, tmp_path, still_matches
+):
+    out = _render_to(tmp_path, "cja_snapshot_clean.json", "pending.html")
+    browser_page.goto(out.as_uri())
+    # Start the search and open the row in one step, before the search has run.
+    opened = browser_page.evaluate(
+        """matches => {
+          const row = document.querySelector('#catalog-body tr[data-id]');
+          const search = document.getElementById('search-input');
+          search.value = matches ? row.dataset.id : 'no component has this text';
+          search.dispatchEvent(new Event('input'));
+          const button = row.querySelector('.row-open');
+          button.focus();
+          button.click();
+          return row.dataset.id;
+        }""",
+        still_matches,
+    )
+    browser_page.wait_for_function(
+        "document.getElementById('result-count').textContent.includes(' of ')"
+    )
+    browser_page.keyboard.press("Escape")
+    focused = browser_page.evaluate(
+        "[document.activeElement.id, document.activeElement.closest('tr')?.dataset.id]"
+    )
+    assert focused == (["", opened] if still_matches else ["search-input", None])
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_long_ids_wrap_in_every_view(browser_page, tmp_path, width):
+    from sdr_visualizer.adapters.cja import adapt
+
+    long_id = "variables/_exampletenant.commerce." + "checkoutPaymentMethod" * 6
+
+    def implementation(names):
+        metric = {"func": "metric", "name": long_id}
+        return adapt(
+            {
+                "metadata": {"Data View ID": "dv", "Data View Name": "D"},
+                "metrics": [{"id": long_id, "name": names[0]}],
+                "dimensions": [{"id": f"{long_id}{n}", "name": n} for n in names],
+                "calculated_metrics": {
+                    "metrics": [
+                        {
+                            "metric_id": "cm",
+                            "metric_name": "Rate",
+                            "definition_json": {"func": "divide", "col1": metric, "col2": metric},
+                        }
+                    ]
+                },
+                "segments": {
+                    "segments": [
+                        {
+                            "segment_id": "s",
+                            "segment_name": "S",
+                            "definition_json": {"func": "segment-ref", "id": long_id},
+                        }
+                    ]
+                },
+            }
+        )
+
+    old, new = implementation(["a"]), implementation(["b", "c"])
+    payload = build_payload_with_options(new)
+    payload["changes"] = diff_implementations(old, new)
+    payload["trend"] = build_trend([old, new], capped=False)
+    out = tmp_path / "wrap.html"
+    out.write_text(render_payload(payload), encoding="utf-8")
+    browser_page.set_viewport_size({"width": width, "height": 844})
+    try:
+        for detail in ("cm", "s"):
+            browser_page.goto("about:blank")
+            browser_page.goto(out.as_uri() + "#detail=" + detail)
+            assert browser_page.locator("#detail-panel").evaluate(
+                "panel => panel.scrollWidth <= panel.clientWidth"
+            )
+        for view, opener in (("changes", ".change-modified summary"), ("trend", "summary")):
+            browser_page.goto("about:blank")
+            browser_page.goto(out.as_uri() + "#view=" + view)
+            browser_page.locator(f"#{view}-view {opener}").first.click(position={"x": 4, "y": 6})
+            assert browser_page.evaluate(
+                "document.documentElement.scrollWidth <= document.documentElement.clientWidth"
+            )
+    finally:
+        browser_page.set_viewport_size({"width": 1280, "height": 720})

@@ -12,6 +12,14 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Fixed
 
+- Long IDs now also wrap in Anatomy, Trend and Changes. Before, the details of a
+  calculated metric could scroll sideways, and Trend was too wide for a phone.
+- A link that you copy from the Metric or Dimension row of a CJA derived field now
+  opens that row, not the derived-field entry with the same ID.
+- Closing the details returns to the row that opened them, also when the row was
+  opened while a search was still running.
+- Choosing a Connection role in the lineage report keeps the zoom, the position
+  and a paused animation.
 - A CJA calculated metric now shows its attribution model, container and lookback
   window, in its details and next to each metric in Anatomy. Before, Attribution
   and Allocation were always empty for a snapshot from `cja_auto_sdr`. Changes
