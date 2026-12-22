@@ -4,6 +4,8 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-22
+
 ### Changed
 
 - A CJA calculated metric that counts the distinct values of a dimension is now
@@ -1516,7 +1518,8 @@ The following are explicitly internal and may change without notice:
 - Workspace project visualization (v0.4)
 - Schema map view (v0.5)
 
-[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.7.0
 [1.6.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.6.0
 [1.5.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.5.0
 [1.4.2]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.4.2
