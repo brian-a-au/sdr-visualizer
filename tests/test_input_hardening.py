@@ -348,7 +348,7 @@ def test_live_ids_that_are_empty_or_option_like_are_rejected_before_spawning(
         raise AssertionError("the upstream tool must not be started")
 
     monkeypatch.setattr(shell_out.shutil, "which", lambda _tool: sys.executable)
-    monkeypatch.setattr(shell_out.subprocess, "run", no_spawn)
+    monkeypatch.setattr(shell_out, "run_child", no_spawn)
     shell = shell_out.shell_cja if flag == "--dataview" else shell_out.shell_aa
 
     with pytest.raises(InvalidSnapshotError) as exc_info:

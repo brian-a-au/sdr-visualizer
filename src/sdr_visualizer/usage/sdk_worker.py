@@ -16,6 +16,7 @@ import tempfile
 import time
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
+from sdr_visualizer.core.interrupts import hold_interrupts
 from sdr_visualizer.usage.normalize import (
     EXCLUDED_PROJECTS_LIMITATION,
     MAX_IPC_BYTES,
@@ -283,15 +284,19 @@ def match_projects(
     with tempfile.TemporaryFile() as source:
         source.write(request)
         source.seek(0)
-        with subprocess.Popen(
-            worker_command(__name__),
-            stdin=source,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            env=environment,
-            start_new_session=True,
-        ) as process:
+        with (
+            hold_interrupts() as held,
+            subprocess.Popen(
+                worker_command(__name__),
+                stdin=source,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                env=environment,
+                start_new_session=True,
+            ) as process,
+        ):
             try:
+                held.release()
                 result = _receive(
                     process, components, checked_at, {p["id"]: p for p in projects}, timeout
                 )

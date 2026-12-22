@@ -236,7 +236,7 @@ def check_children(case, product, monkeypatch, home, work):
         raise subprocess.CalledProcessError(1, command)
 
     monkeypatch.setattr("sdr_visualizer.input.shell_out.shutil.which", lambda name: "/bin/" + name)
-    monkeypatch.setattr("sdr_visualizer.input.shell_out.subprocess.run", fake_run)
+    monkeypatch.setattr("sdr_visualizer.input.shell_out.run_child", fake_run)
     mode = "--rsid" if product == "aa" else "--dataview"
     assert main([mode, "instance", "--quiet"]) == 3
     assert main([mode, "instance", "--profile", "prod", "--quiet"]) == 3

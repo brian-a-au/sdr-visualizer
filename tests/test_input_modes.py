@@ -97,7 +97,7 @@ def test_mode3_dataview_shells_to_cja_auto_sdr_and_ignores_at(tmp_path, monkeypa
         captured["output_dir"] = output_dir
         return _write_cja_json_output(cmd, json.dumps(payload))
 
-    monkeypatch.setattr("sdr_visualizer.input.shell_out.subprocess.run", fake_subprocess_run)
+    monkeypatch.setattr("sdr_visualizer.input.shell_out.run_child", fake_subprocess_run)
 
     output = tmp_path / "out.html"
     rc = main(
@@ -146,7 +146,7 @@ def test_shell_cja_appends_extra_args_after_complete_inventory_defaults(monkeypa
         captured["output_dir"] = output_dir
         return _write_cja_json_output(cmd, json.dumps(payload))
 
-    monkeypatch.setattr("sdr_visualizer.input.shell_out.subprocess.run", fake_subprocess_run)
+    monkeypatch.setattr("sdr_visualizer.input.shell_out.run_child", fake_subprocess_run)
 
     shell_cja("dv_xyz", extra_args=["--log-level", "debug"])
 
@@ -186,7 +186,7 @@ def test_mode3_rsid_shells_to_aa_auto_sdr(tmp_path, monkeypatch):
         captured["cmd"] = cmd
         return FakeRun(json.dumps(payload))
 
-    monkeypatch.setattr("sdr_visualizer.input.shell_out.subprocess.run", fake_subprocess_run)
+    monkeypatch.setattr("sdr_visualizer.input.shell_out.run_child", fake_subprocess_run)
 
     output = tmp_path / "out.html"
     rc = main(["--rsid", "prod_us", "--output", str(output), "--quiet"])
@@ -223,7 +223,7 @@ def test_live_shell_timeout_is_bounded_and_content_free(monkeypatch, call, tool)
             stderr="customer credential content",
         )
 
-    monkeypatch.setattr("sdr_visualizer.input.shell_out.subprocess.run", time_out)
+    monkeypatch.setattr("sdr_visualizer.input.shell_out.run_child", time_out)
 
     with pytest.raises(InvalidSnapshotError, match=rf"^{tool} exceeded 600-second timeout$") as exc:
         call()
@@ -244,7 +244,7 @@ def test_live_shell_timeout_exits_3_without_artifacts(tmp_path, monkeypatch, cap
     def time_out(cmd, **kwargs):
         raise subprocess.TimeoutExpired(cmd, kwargs["timeout"], stderr="hostile child output")
 
-    monkeypatch.setattr("sdr_visualizer.input.shell_out.subprocess.run", time_out)
+    monkeypatch.setattr("sdr_visualizer.input.shell_out.run_child", time_out)
     html_output = tmp_path / "report.html"
     json_output = tmp_path / "report.json"
 
@@ -275,7 +275,7 @@ def test_shell_out_nonzero_exit_preserves_status_and_hides_stderr(monkeypatch, s
     def fail(cmd, **_kwargs):
         raise subprocess.CalledProcessError(7, cmd, stderr=stderr)
 
-    monkeypatch.setattr("sdr_visualizer.input.shell_out.subprocess.run", fail)
+    monkeypatch.setattr("sdr_visualizer.input.shell_out.run_child", fail)
 
     with pytest.raises(InvalidSnapshotError) as exc_info:
         shell_cja("dv_xyz")
@@ -297,7 +297,7 @@ def test_shell_out_checks_the_profile_name_and_passes_it_to_the_child(monkeypatc
         seen.append(cmd)
         raise subprocess.CalledProcessError(7, cmd)
 
-    monkeypatch.setattr("sdr_visualizer.input.shell_out.subprocess.run", fail)
+    monkeypatch.setattr("sdr_visualizer.input.shell_out.run_child", fail)
 
     with pytest.raises(InvalidSnapshotError) as exc_info:
         shell_aa("rs1", profile="prod")
@@ -319,7 +319,7 @@ def test_shell_out_file_disappearing_after_lookup_is_domain_error(monkeypatch):
     def disappear(_cmd, **_kwargs):
         raise FileNotFoundError("binary disappeared")
 
-    monkeypatch.setattr("sdr_visualizer.input.shell_out.subprocess.run", disappear)
+    monkeypatch.setattr("sdr_visualizer.input.shell_out.run_child", disappear)
 
     with pytest.raises(InvalidSnapshotError, match="could not be invoked: binary disappeared"):
         shell_cja("dv_xyz")
@@ -331,7 +331,7 @@ def test_shell_out_invalid_utf8_is_domain_error(monkeypatch):
     def invalid_utf8(_cmd, **_kwargs):
         raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
 
-    monkeypatch.setattr("sdr_visualizer.input.shell_out.subprocess.run", invalid_utf8)
+    monkeypatch.setattr("sdr_visualizer.input.shell_out.run_child", invalid_utf8)
 
     with pytest.raises(InvalidSnapshotError, match="could not be invoked"):
         shell_cja("dv_xyz")
@@ -346,7 +346,7 @@ def test_shell_out_invalid_json_is_domain_error(monkeypatch):
         return _write_cja_json_output(cmd, "not json")
 
     monkeypatch.setattr(
-        "sdr_visualizer.input.shell_out.subprocess.run",
+        "sdr_visualizer.input.shell_out.run_child",
         write_invalid_json,
     )
 
@@ -359,7 +359,7 @@ def test_shell_out_oversized_integer_is_domain_error(monkeypatch):
     monkeypatch.setattr("sdr_visualizer.input.shell_out.shutil.which", lambda _name: "/bin/tool")
     oversized = '{"value":' + ("9" * 5_000) + "}"
     monkeypatch.setattr(
-        "sdr_visualizer.input.shell_out.subprocess.run",
+        "sdr_visualizer.input.shell_out.run_child",
         lambda cmd, **_kwargs: _write_cja_json_output(cmd, oversized),
     )
 
@@ -370,7 +370,7 @@ def test_shell_out_oversized_integer_is_domain_error(monkeypatch):
 def test_shell_out_json_recursion_error_is_domain_error(monkeypatch):
     monkeypatch.setattr("sdr_visualizer.input.shell_out.shutil.which", lambda _name: "/bin/tool")
     monkeypatch.setattr(
-        "sdr_visualizer.input.shell_out.subprocess.run",
+        "sdr_visualizer.input.shell_out.run_child",
         lambda cmd, **_kwargs: _write_cja_json_output(cmd, "{}"),
     )
 
@@ -395,7 +395,7 @@ def test_shell_cja_requires_exactly_one_generated_json(monkeypatch, output_count
             (output_dir / f"{index}.json").write_text("{}", encoding="utf-8")
         return subprocess.CompletedProcess(cmd, 0, stdout="")
 
-    monkeypatch.setattr("sdr_visualizer.input.shell_out.subprocess.run", write_outputs)
+    monkeypatch.setattr("sdr_visualizer.input.shell_out.run_child", write_outputs)
 
     with pytest.raises(InvalidSnapshotError, match=rf"produced {output_count} JSON outputs"):
         shell_cja("dv_xyz")
@@ -405,7 +405,7 @@ def test_shell_cja_requires_exactly_one_generated_json(monkeypatch, output_count
 def test_shell_cja_output_inspection_error_is_domain_error(monkeypatch):
     monkeypatch.setattr("sdr_visualizer.input.shell_out.shutil.which", lambda _name: "/bin/tool")
     monkeypatch.setattr(
-        "sdr_visualizer.input.shell_out.subprocess.run",
+        "sdr_visualizer.input.shell_out.run_child",
         lambda cmd, **_kwargs: subprocess.CompletedProcess(cmd, 0, stdout=""),
     )
 
@@ -421,7 +421,7 @@ def test_shell_cja_output_inspection_error_is_domain_error(monkeypatch):
 def test_shell_cja_output_read_error_is_domain_error(monkeypatch):
     monkeypatch.setattr("sdr_visualizer.input.shell_out.shutil.which", lambda _name: "/bin/tool")
     monkeypatch.setattr(
-        "sdr_visualizer.input.shell_out.subprocess.run",
+        "sdr_visualizer.input.shell_out.run_child",
         lambda cmd, **_kwargs: _write_cja_json_output(cmd, "{}"),
     )
 
@@ -760,7 +760,7 @@ def test_mode3_ignores_platform_with_warning(tmp_path, monkeypatch, capsys):
     )
 
     monkeypatch.setattr(
-        "sdr_visualizer.input.shell_out.subprocess.run",
+        "sdr_visualizer.input.shell_out.run_child",
         lambda cmd, **kwargs: _write_cja_json_output(cmd, json.dumps(payload)),
     )
     output = tmp_path / "out.html"
@@ -826,7 +826,7 @@ def test_compare_baseline_with_duplicate_keys_exits_3(tmp_path, capsys):
 def test_shell_out_duplicate_keys_is_domain_error(monkeypatch):
     monkeypatch.setattr("sdr_visualizer.input.shell_out.shutil.which", lambda _name: "/bin/tool")
     monkeypatch.setattr(
-        "sdr_visualizer.input.shell_out.subprocess.run",
+        "sdr_visualizer.input.shell_out.run_child",
         lambda cmd, **_kwargs: _write_cja_json_output(cmd, DUPLICATE_KEY_JSON),
     )
 

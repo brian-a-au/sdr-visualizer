@@ -51,7 +51,7 @@ def _succeed_with_stderr(monkeypatch: pytest.MonkeyPatch, stderr: str | None) ->
     def run(cmd, **_kwargs):
         return subprocess.CompletedProcess(cmd, 0, stdout="{}", stderr=stderr)
 
-    monkeypatch.setattr(shell_out.subprocess, "run", run)
+    monkeypatch.setattr(shell_out, "run_child", run)
 
 
 def _fail_with_stderr(monkeypatch: pytest.MonkeyPatch, stderr: str | bytes | None) -> None:
@@ -60,7 +60,7 @@ def _fail_with_stderr(monkeypatch: pytest.MonkeyPatch, stderr: str | bytes | Non
     def run(cmd, **_kwargs):
         raise subprocess.CalledProcessError(1, cmd, output="", stderr=stderr)
 
-    monkeypatch.setattr(shell_out.subprocess, "run", run)
+    monkeypatch.setattr(shell_out, "run_child", run)
 
 
 def _assert_private_values_absent(text: str) -> None:
@@ -127,7 +127,7 @@ def test_whole_lines_pass_when_the_child_times_out(monkeypatch, capsys) -> None:
     def run(cmd, **kwargs):
         raise subprocess.TimeoutExpired(cmd, kwargs["timeout"], stderr=partial)
 
-    monkeypatch.setattr(shell_out.subprocess, "run", run)
+    monkeypatch.setattr(shell_out, "run_child", run)
 
     with pytest.raises(InvalidSnapshotError, match="exceeded 600-second timeout"):
         shell_out.shell_aa("rs1")

@@ -8,11 +8,15 @@ import signal
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 
 from sdr_visualizer.cli.main import main
+from sdr_visualizer.core.interrupts import interrupt_on_termination, run_child
+from sdr_visualizer.input import lineage_discovery
+from sdr_visualizer.usage import collector, sdk_worker
 
 FIXTURES = Path(__file__).parent / "fixtures"
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="POSIX signals")
@@ -107,3 +111,71 @@ def test_only_the_snapshot_must_be_utf8(bad_stdout, tmp_path, monkeypatch, capsy
     assert "log" not in err
     assert code == (3 if bad_stdout else 0)
     assert output.exists() is not bad_stdout
+
+
+SLEEPER = [sys.executable, "-c", "import time; time.sleep(60)"]
+
+
+def _start_exporter(monkeypatch):
+    run_child(SLEEPER, timeout=30)
+
+
+def _start_discovery(monkeypatch):
+    lineage_discovery._run_bounded(  # noqa: SLF001 - process boundary
+        SLEEPER, env=dict(os.environ), stdout_limit=1, stderr_limit=1, timeout_seconds=30
+    )
+
+
+def _start_collector(monkeypatch):
+    monkeypatch.setattr(collector, "worker_command", lambda _name: SLEEPER)
+    collector._acquire({})  # noqa: SLF001 - process boundary
+
+
+def _start_matcher(monkeypatch):
+    monkeypatch.setattr(sdk_worker, "worker_command", lambda _name: SLEEPER)
+    component = {"type": "metric", "id": "metrics/m1"}
+    project = {"id": "p1", "name": "P1", "definition": {}}
+    sdk_worker.match_projects("cja", [project], [component], "2026-12-21T00:00:00Z")
+
+
+@pytest.mark.parametrize("number", [signal.SIGTERM, signal.SIGHUP, signal.SIGINT])
+@pytest.mark.parametrize(
+    "start", [_start_exporter, _start_discovery, _start_collector, _start_matcher]
+)
+def test_signal_while_a_child_starts_still_stops_it(start, number, monkeypatch):
+    """The signal lands before Popen returns, when no caller knows the child yet."""
+    real_popen = subprocess.Popen
+    started = []
+
+    def popen(*args, **kwargs):
+        started.append(real_popen(*args, **kwargs))
+        os.kill(os.getpid(), number)
+        time.sleep(0)
+        return started[0]
+
+    before = signal.getsignal(number)
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    try:
+        with pytest.raises(KeyboardInterrupt), interrupt_on_termination():
+            start(monkeypatch)
+        assert started[0].wait(timeout=5) != 0
+    finally:
+        for process in started:
+            process.kill()
+            process.wait()
+    assert signal.getsignal(number) is before
+
+
+def test_a_child_over_its_time_limit_is_stopped_with_its_output():
+    program = "import sys, time; sys.stderr.write('seen\\n'); sys.stderr.flush(); time.sleep(60)"
+    begun = time.monotonic()
+    with pytest.raises(subprocess.TimeoutExpired) as caught:
+        run_child([sys.executable, "-c", program], timeout=3)
+    assert time.monotonic() - begun < 30
+    assert b"seen" in caught.value.stderr
+
+
+def test_a_child_can_run_outside_the_main_thread():
+    with ThreadPoolExecutor(1) as pool:
+        result = pool.submit(run_child, [sys.executable, "-c", "print(1)"], timeout=30).result()
+    assert result.stdout.strip() == b"1"
