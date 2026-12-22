@@ -420,6 +420,38 @@ def test_graph_edge_density_requires_explicit_opt_in(browser_page, tmp_path):
     assert browser_page.locator("#graph-canvas line.graph-edge").count() == 0
 
 
+def test_graph_draws_a_derived_field_once(browser_page, tmp_path):
+    """cja_auto_sdr lists a derived field twice with one ID. It is one component."""
+    snapshot = json.loads(
+        (FIXTURES / "cja_snapshot_derived_shared_ids.json").read_text(encoding="utf-8")
+    )
+    derived = "metrics/example_derived_flag"
+    snapshot["calculated_metrics"]["metrics"] = [
+        {
+            "metric_id": "cm_flag",
+            "metric_name": "Flag rate",
+            "metric_references": [derived],
+            "definition_json": json.dumps({"func": "metric", "name": derived}),
+        }
+    ]
+    implementation = cja_adapt(snapshot)
+    out = tmp_path / "derived-pair.html"
+    # 5 components, listed as 7 entries: the limit counts what the graph draws.
+    out.write_text(render(implementation, max_graph_nodes=5), encoding="utf-8")
+    browser_page.goto(out.as_uri())
+    assert browser_page.locator("#catalog-body tr").count() == 7
+    browser_page.click('[data-view="graph"]')
+    browser_page.wait_for_selector(".graph-node", state="attached", timeout=10_000)
+    labels = _node_labels(browser_page, "graph-node")
+    assert labels.count("Example Derived Flag") == 1
+    assert labels.count("Example Derived Channel") == 1
+    assert len(labels) == 5
+    assert browser_page.locator("#graph-stats").text_content() == "5 nodes · 1 edges"
+    assert "Example Derived Flag" not in _node_labels(browser_page, "is-faded")
+    _hover_node(browser_page, "Flag rate")
+    assert "Example Derived Flag" not in _node_labels(browser_page, "is-faded")
+
+
 def test_small_graph_uses_radial_layout(browser_page, tmp_path):
     _open_tiny_graph(browser_page, tmp_path, "tiny.html")
     positions = browser_page.evaluate(
