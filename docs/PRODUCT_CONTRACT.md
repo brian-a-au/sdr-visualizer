@@ -189,6 +189,7 @@ a warning, like any other unreadable member.
 The graph includes directed edges only when both source and target exist.
 CJA-derived-field component references are normalized and contribute to those
 edges and degree counts. Dangling references do not create graph edges.
+A derived field that the export also lists as a metric or dimension is one node.
 
 Browser rendering is also bounded:
 

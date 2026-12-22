@@ -18,6 +18,9 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   run prints a warning.
 - An owner that the export holds as an object now shows as the owner's name. Before,
   the catalog showed the object as Python text.
+- The graph draws a CJA derived field once. Before, the field's Metric or
+  Dimension row was a second node, always without connections. The node count and
+  the limit for drawing the graph no longer count it twice.
 - One dataset without an ID, which `cja_auto_sdr` writes as `N/A`, no longer
   rejects the whole lineage file. The report leaves that dataset out and says
   that some dataset details are unavailable.

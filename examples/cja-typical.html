@@ -2401,8 +2401,17 @@ h1 {
     });
   });
 
+  // The two catalog entries of a derived field are one component, so the graph
+  // draws the derived-field entry only. Edges name the ID alone and end there.
+  function graphEntries() {
+    return catalog.filter(function (entry) {
+      return (entry.type !== "metric" && entry.type !== "dimension") ||
+        !byTypeAndId.has(typedKey("derived_field", entry.id));
+    });
+  }
+
   function maybeInitGraph() {
-    var totalNodes = catalog.length;
+    var totalNodes = graphEntries().length;
     var totalEdges = ((payload.graph && payload.graph.edges) || []).length;
     if (totalNodes > GRAPH_NODE_THRESHOLD || totalEdges > GRAPH_EDGE_THRESHOLD) {
       $graphDegraded.hidden = false;
@@ -2430,7 +2439,7 @@ h1 {
     // Node copies derived from the catalog (id/type/name/in_degree all live
     // there) — D3 mutates node objects, so don't share with the catalog.
     var srcEdges = (payload.graph && payload.graph.edges) || [];
-    graphState.nodes = catalog.map(function (n) {
+    graphState.nodes = graphEntries().map(function (n) {
       return {
         id: n.id,
         type: n.type,
