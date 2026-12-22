@@ -49,6 +49,7 @@ class Segment:
     owner: str | None = None
     # Visualizer graph metadata; legacy/untyped callers keep references above.
     reference_types: dict[str, list[str]] = field(default_factory=dict)
+    tags: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -67,6 +68,7 @@ class CalculatedMetric:
     owner: str | None = None
     # Visualizer graph metadata; legacy/untyped callers keep references above.
     reference_types: dict[str, list[str]] = field(default_factory=dict)
+    tags: list[str] = field(default_factory=list)
 
 
 @dataclass

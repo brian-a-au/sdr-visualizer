@@ -2328,3 +2328,21 @@ def test_long_ids_wrap_in_every_view(browser_page, tmp_path, width):
             )
     finally:
         browser_page.set_viewport_size({"width": 1280, "height": 720})
+
+
+def test_segment_tags_show_in_the_catalog_and_in_search(browser_page, tmp_path):
+    snap = json.loads((FIXTURES / "cja_snapshot_clean.json").read_text(encoding="utf-8"))
+    segment = snap["segments"]["segments"][0]
+    segment["tags"] = ["Checkout <b>team</b>"]
+    out = tmp_path / "tags.html"
+    out.write_text(render(cja_adapt(snap)), encoding="utf-8")
+    browser_page.goto(out.as_uri())
+    browser_page.fill("#search-input", "checkout <b>team")
+    browser_page.wait_for_function(
+        "document.querySelectorAll('#catalog-body tr[data-id]').length === 1"
+    )
+    row = browser_page.locator("#catalog-body tr[data-id]")
+    assert row.get_attribute("data-type") == "segment"
+    assert row.locator(".tag").inner_text() == "Checkout <b>team</b>"
+    row.locator(".row-open").click()
+    assert "Checkout <b>team</b>" in browser_page.locator("#detail-body").inner_text()

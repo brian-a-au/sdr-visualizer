@@ -6,6 +6,10 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Changed
 
+- Segments and calculated metrics now show their tags, and you can search for
+  them. Before, the Tags column was empty for both. Changes and Trend report an
+  edit to these tags. The embedded data and `--json` have the new optional list
+  `tags` for the two types.
 - `cja-lineage` accepts discovery files with up to 3,000,000 JSON values. Before,
   a file stopped at 250,000 values, which a real file can reach at about 10 MB.
   The 64 MiB file limit is unchanged.
