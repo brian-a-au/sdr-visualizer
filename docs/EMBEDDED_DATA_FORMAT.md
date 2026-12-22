@@ -153,6 +153,10 @@ the field is absent.
 }
 ```
 
+`attribution_model` and `allocation` come from the formula. CJA sets a model for
+each metric in it, so the two fields can hold several values, separated by `; `.
+Anatomy shows the model next to its metric.
+
 ## `graph`
 
 ```jsonc
@@ -373,7 +377,9 @@ illustrative and the documented node `kind` values are stable. Node `kind`s:
 { "kind": "operation", "op": "cumul", "args": [Node], "options": { "n": 0 } }
 
 // metric_ref — leaf metric reference
-{ "kind": "metric_ref", "metric_id": "metrics/revenue", "label": "metrics/revenue" }
+// `attribution` is present only when the formula sets a model for this metric
+{ "kind": "metric_ref", "metric_id": "metrics/revenue", "label": "metrics/revenue",
+  "attribution": "lastTouch (visitors, 30 day lookback)" }
 
 // constant — numeric or string literal
 { "kind": "constant", "value": 100 }

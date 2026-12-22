@@ -2219,7 +2219,9 @@ h1 {
       case "metric_ref": {
         var mid = node.metric_id || "";
         var label = node.label || mid;
-        return '<div class="formula-metric-ref">' + anatomyLink(node, mid, label) + '</div>';
+        var model = node.attribution
+          ? ' <span class="formula-options">attribution: ' + escapeHtml(node.attribution) + "</span>" : "";
+        return '<div class="formula-metric-ref">' + anatomyLink(node, mid, label) + model + '</div>';
       }
       case "segment_ref":
         return renderSegmentTree(node);

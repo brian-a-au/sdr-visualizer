@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from sdr_visualizer.adapters import cja
 from sdr_visualizer.adapters.cja import adapt
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.models import CalculatedMetric, Component, Implementation, Segment
@@ -931,3 +932,49 @@ def test_embedded_json_rejects_duplicate_keys_like_the_outer_document(parser, va
         InvalidSnapshotError, match=f"^{message} JSON contains duplicate object keys$"
     ):
         function(value)
+
+
+def _with_model(name, model):
+    return {"func": "metric", "name": name, "allocation-model": model}
+
+
+_LAST_TOUCH = {
+    "func": "allocation-lastTouch",
+    "expiration": {"func": "allocation-container", "context": "visitors"},
+    "lookbackExpiration": {
+        "func": "allocation-lookbackPeriod",
+        "granularity": "day",
+        "numPeriods": 30,
+    },
+}
+
+
+@pytest.mark.parametrize(
+    ("models", "expected"),
+    [
+        ([_LAST_TOUCH], ("lastTouch", "visitors, 30 day lookback")),
+        ([{"func": "allocation-instance"}], ("instance", None)),
+        (
+            [{"func": "allocation-participation", "context": "sessions"}],
+            ("participation", "sessions"),
+        ),
+        (
+            [_LAST_TOUCH, {"func": "allocation-instance"}, _LAST_TOUCH],
+            ("lastTouch; instance", "visitors, 30 day lookback"),
+        ),
+        ([{"func": ["x"]}, "lastTouch", None, {}], (None, None)),
+        (
+            [{"func": "linear", "expiration": 7, "lookbackExpiration": {"numPeriods": True}}],
+            ("linear", None),
+        ),
+    ],
+)
+def test_attribution_is_read_from_each_metric_of_the_formula(models, expected):
+    metrics = [_with_model(f"metrics/m{i}", model) for i, model in enumerate(models)]
+    formula = {"func": "calc-metric", "formula": {"func": "row-sum", "cols": metrics}}
+    assert cja._extract_attribution(formula) == expected
+
+
+def test_attribution_keys_of_the_formula_come_first():
+    formula = {"attribution": "linear", "col1": _with_model("metrics/a", _LAST_TOUCH)}
+    assert cja._extract_attribution(formula) == ("linear", None)

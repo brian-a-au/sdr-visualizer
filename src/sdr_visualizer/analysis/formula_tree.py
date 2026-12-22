@@ -18,6 +18,7 @@ from __future__ import annotations
 from typing import Any
 
 from sdr_visualizer.analysis.segment_tree import parse_validated_segment_subtree, text_or_none
+from sdr_visualizer.core.attribution import allocation_model
 from sdr_visualizer.core.models import CalculatedMetric
 from sdr_visualizer.core.structure_limits import validate_definition_structure
 
@@ -75,7 +76,11 @@ def _walk(node: Any) -> dict[str, Any]:
 
     if func == "metric":
         name = text_or_none(node.get("name")) or ""
-        return _metric_ref(name, name)
+        ref = _metric_ref(name, name)
+        model, scope = allocation_model(node)
+        if model:
+            ref["attribution"] = f"{model} ({scope})" if scope else model
+        return ref
 
     if func == "segment":
         return {
