@@ -492,8 +492,8 @@ h1 {
   align-items: center;
   gap: 8px;
 }
-.detail-name, .detail-grid dd, .detail-description, .detail-references button,
-.anatomy-criterion { overflow-wrap: anywhere; }
+.detail-name, .detail-grid dd, .detail-description, .detail-references,
+.anatomy, .formula-tree { overflow-wrap: anywhere; }
 .detail-name {
   font-size: 26px;
   font-weight: 500;
@@ -1004,6 +1004,7 @@ h1 {
 .change-modified { border-left-color: var(--sdr-visualizer-change-modified); }
 .change-row .dot { margin-right: 6px; }
 .change-name { font-weight: 600; }
+.change-row { overflow-wrap: anywhere; }
 .change-row .row-id { color: var(--sdr-text-muted); font-size: 12px; margin-left: 8px; }
 .change-no-desc { color: var(--sdr-text-muted); font-size: 12px; margin-left: 8px; font-style: italic; }
 .change-link { text-align: left; padding: 0; }
@@ -1075,6 +1076,7 @@ h1 {
 .trend-interval summary { cursor: pointer; }
 .trend-interval summary .change-count { margin-left: 10px; }
 .trend-range { font-weight: 600; }
+.trend-range, .trend-ids { overflow-wrap: anywhere; }
 .trend-ids { margin: 8px 0 4px 20px; font-size: 13px; line-height: 1.9; }
 .trend-ids-label { font-weight: 600; margin-right: 8px; }
 .trend-id { background: var(--sdr-fixed-neutral-soft-background); padding: 1px 6px; margin-right: 4px; }
@@ -1506,8 +1508,8 @@ h1 {
   // recomputing per keystroke.
   var byId = Object.create(null);
   // cja_auto_sdr writes a derived field twice with one ID: as a metric or
-  // dimension row, and as a derived field. Reference links and the URL use the
-  // ID alone. A catalog or change row also gives its type, so it opens itself.
+  // dimension row, and as a derived field. Reference links use the ID alone.
+  // A catalog row, a change row and the URL also give the type.
   var byTypeAndId = new Map();
   function typedKey(type, id) { return JSON.stringify([type, id]); }
   catalog.forEach(function (entry) {
@@ -1584,6 +1586,7 @@ h1 {
   var openDetailId = null;
   var openDetailEntry = null;
   var detailOpener = null;
+  var detailOpenerRow = null;
 
   function updateHash() {
     var params = new URLSearchParams();
@@ -1600,6 +1603,8 @@ h1 {
     }
     if (activeView !== "catalog") params.set("view", activeView);
     if (openDetailId) params.set("detail", openDetailId);
+    // An ID alone opens the derived-field entry of a pair, so name the other one.
+    if (openDetailId && openDetailEntry !== byId[openDetailId]) params.set("detail_type", openDetailEntry.type);
     var encoded = params.toString();
     try {
       history.replaceState(null, "", encoded ? "#" + encoded : location.pathname + location.search);
@@ -1879,6 +1884,8 @@ h1 {
     // Remember where keyboard focus was so closing the panel can return it.
     if (!openDetailId && document.activeElement && !$detailPanel.contains(document.activeElement)) {
       detailOpener = document.activeElement;
+      var row = detailOpener.closest("#catalog-body tr[data-id]");
+      detailOpenerRow = row && [row.getAttribute("data-type"), row.getAttribute("data-id")];
     }
     openDetailId = id;
     openDetailEntry = entry;
@@ -1906,6 +1913,13 @@ h1 {
     // Wake the page and move focus out of the panel before hiding it, so the
     // panel is never aria-hidden while it still holds focus.
     setBackgroundInert(false);
+    // A search that was still pending has replaced the rows. Find the same row
+    // again, or go back to the search field when it no longer matches.
+    if (detailOpenerRow && !document.contains(detailOpener)) {
+      detailOpener = Array.from($body.querySelectorAll("tr[data-id]")).filter(function (row) {
+        return row.getAttribute("data-id") === detailOpenerRow[1] && row.getAttribute("data-type") === detailOpenerRow[0];
+      }).map(function (row) { return row.querySelector(".row-open"); })[0] || $search;
+    }
     // An opener in a view that has since been hidden cannot take focus.
     if (detailOpener && document.contains(detailOpener) && detailOpener.getClientRects().length > 0) {
       detailOpener.focus({ preventScroll: true });
@@ -1913,6 +1927,7 @@ h1 {
       document.activeElement.blur();
     }
     detailOpener = null;
+    detailOpenerRow = null;
     $detailPanel.classList.remove("is-open");
     $detailPanel.setAttribute("aria-hidden", "true");
     $detailPanel.inert = true;
@@ -3082,7 +3097,7 @@ h1 {
     if (viewParam === "changes" && $changesView) showView("changes");
     if (viewParam === "trend" && $trendView) showView("trend");
     var detailId = params.get("detail");
-    if (detailId && byId[detailId]) openDetail(detailId);
+    if (detailId && byId[detailId]) openDetail(detailId, params.get("detail_type"));
   }
   restoreViewAndDetail(initialHashParams);
 })();

@@ -190,8 +190,8 @@
         state.globalRoleFilter = entry.key;
         renderGlobalRoleCoverage();
         if (stage.dataset.state === "overview") renderConnectionOverview();
-        else if (state.fullGraph) drawFullGraph();
-        else if (selectedView()) renderLocalGraph();
+        else if (state.fullGraph) drawFullGraph({ keepView: true });
+        else if (selectedView()) renderLocalGraph({ keepView: true });
         const replacement = Array.from(el.globalRoleFilters.querySelectorAll("button")).find(
           (candidate) => candidate.dataset.globalRoleKey === entry.key
         );
@@ -1181,7 +1181,7 @@
     setStatus("Aggregated Connection overview shown. Choose a Connection, then choose a Data View, or search for a specific Data View.");
     el.showOverview.focus();
   });
-  el.fullGraph.addEventListener("click", drawFullGraph);
+  el.fullGraph.addEventListener("click", () => drawFullGraph());
   el.zoomIn.addEventListener("click", () => {
     zoomCamera(0.75);
     setStatus("Diagram zoomed in. Node labels remain available in full on hover and to assistive technology.");
