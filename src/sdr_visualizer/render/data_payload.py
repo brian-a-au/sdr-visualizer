@@ -31,6 +31,7 @@ from sdr_visualizer.core.models import (
     Implementation,
     Segment,
 )
+from sdr_visualizer.core.terminal import visible_text
 from sdr_visualizer.core.workspace_usage import shared_component_ids
 
 
@@ -68,7 +69,7 @@ def build_payload(impl: Implementation) -> dict[str, Any]:
     )
     duplicates = sorted(identity for identity, _ in conflicts)
     if duplicates:
-        shown = ", ".join(duplicates[:5])
+        shown = ", ".join(visible_text(identity) for identity in duplicates[:5])
         more = f" (+{len(duplicates) - 5} more)" if len(duplicates) > 5 else ""
         print(
             f"sdr-visualizer: warning: duplicate component ids in snapshot: {shown}{more}; "

@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.interrupts import hold_interrupts, interrupt_on_termination
+from sdr_visualizer.core.terminal import visible_text
 from sdr_visualizer.core.workspace_usage import (
     CLOCK_REVERSAL_LIMITATION,
     NO_RESULTS_LIMITATION,
@@ -118,12 +119,9 @@ def preflight_collection(
 
 
 def _repeated_ids_message(conflicts, shown=3):
-    def visible(text):
-        return "".join(
-            f"\\u{ord(c):04X}" if ord(c) < 32 or 127 <= ord(c) <= 159 else c for c in text
-        )
-
-    names = [f"{visible(identity)} ({', '.join(kinds)})" for identity, kinds in conflicts[:shown]]
+    names = [
+        f"{visible_text(identity)} ({', '.join(kinds)})" for identity, kinds in conflicts[:shown]
+    ]
     more = f", and {len(conflicts) - shown} more" if len(conflicts) > shown else ""
     return (
         "Workspace usage cannot check a component ID that repeats in the snapshot. "

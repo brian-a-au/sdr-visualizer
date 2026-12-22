@@ -10,6 +10,7 @@ from pathlib import Path
 
 from sdr_visualizer.cli.output_safety import path_within, paths_alias
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
+from sdr_visualizer.core.interrupts import finish_first
 from sdr_visualizer.input.loader import STDIN_TOKEN, list_snapshot_candidates
 
 
@@ -157,8 +158,14 @@ def write_artifacts(artifacts):
     """Stage all UTF-8 files before replacing any final destination.
 
     A replacement failure can leave earlier complete files installed. Temporary
-    files are always removed, and callers print success only after this returns.
+    files are always removed, also when a signal arrives, and callers print
+    success only after this returns.
     """
+    with finish_first():
+        _write_artifacts(artifacts)
+
+
+def _write_artifacts(artifacts):
     staged = []
     current = None
     try:

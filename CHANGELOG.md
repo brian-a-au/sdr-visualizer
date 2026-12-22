@@ -12,6 +12,13 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Fixed
 
+- A signal during the write no longer leaves a hidden temporary copy of the report
+  next to it. A live run or a Workspace usage run that is stopped after the export
+  now also returns exit code 1.
+- The warning about duplicate component IDs shows control characters as text, so
+  an ID cannot change the terminal display.
+- With a snapshot file, `--at` and a `--compare-to` folder, the message now says
+  that `--at` is used for the baseline. Before, it said that it was ignored.
 - Long IDs now also wrap in Anatomy, Trend and Changes. Before, the details of a
   calculated metric could scroll sideways, and Trend was too wide for a phone.
 - A link that you copy from the Metric or Dimension row of a CJA derived field now
