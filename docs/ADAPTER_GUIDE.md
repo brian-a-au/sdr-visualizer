@@ -279,6 +279,10 @@ fix:
 
 **Grader-only (do not port — evaluative, not descriptive):** the grader carries logic that exists only to serve its grading rules — governance signals (`_governance_approved`, `_governance_shared_to_count`, `_normalize_owner`, `_aa_governance_signals`) and inline-echo de-duplication (`_echoes_derived_field`, which drops a metric/dimension that merely re-declares a derived field so rule SCH-001 doesn't false-fire on the duplicate name). The visualizer describes rather than grades: it keeps such echoes, so it never adopts these helpers. It does not warn about an echo, which is one derived field and the one metric or dimension row with the same ID. It warns on every other duplicate component id (last-writer-wins for anatomy).
 
+**Visualizer-only owner names:** `adapters/owners.py` shows the name inside an
+owner object, with the field order that `cja_auto_sdr` uses. The grader only asks
+whether a component has an owner, through its own `_normalize_owner`.
+
 **Visualizer-only numeric coercion — intentional divergence, do NOT reconcile to the grader:** `_as_float` / `_as_int` are the visualizer's variant of the grader's tolerant `_safe_float` / `_safe_int`. Two deltas, both driven by visualizer-only features:
 
 1. A present-but-unconvertible numeric **raises** `InvalidSnapshotError` (the grader defaults). Trend mode relies on the raise to *skip* a malformed snapshot rather than chart a fabricated value; a single snapshot exits 3. This includes values that overflow the conversion, such as a 400-digit integer or an infinite `nesting_depth` (1.2.8). The message names the value's type, not the value.
