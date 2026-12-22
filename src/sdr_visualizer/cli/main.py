@@ -261,18 +261,10 @@ def main(argv: list[str] | None = None) -> int:
                 "opt-in (--max-graph-nodes)",
                 file=sys.stderr,
             )
-        html = render_payload(payload, title=args.title, color_pack=args.color_pack)
-        json_text = None
-        if args.json and usage is not None:
-            from sdr_visualizer.render.workspace_usage import check_artifact_size
-
-            try:
-                json_text = json.dumps(payload, indent=2, allow_nan=False)
-            except ValueError as exc:
-                raise InvalidSnapshotError(
-                    "payload contains NaN or Infinity; cannot write --json"
-                ) from exc
-            check_artifact_size(payload, json_text, kind="json")
+        if args.collect_workspace_usage:
+            usage, html, json_text = _render_collected(args, impl, payload, usage, report)
+        else:
+            html, json_text = _render_outputs(args, payload)
         _validate_output_destinations(
             output_path,
             json_output_path,
@@ -341,6 +333,57 @@ def main(argv: list[str] | None = None) -> int:
             print(f"sdr-visualizer: wrote {args.json}", file=sys.stderr)
 
     return SUCCESS
+
+
+def _render_outputs(args: argparse.Namespace, payload: dict) -> tuple[str, str | None]:
+    """Return the HTML, and the full report JSON when a report with usage needs it."""
+    html = render_payload(payload, title=args.title, color_pack=args.color_pack)
+    if not args.json or "workspace_usage" not in payload:
+        return html, None
+    from sdr_visualizer.render.workspace_usage import check_artifact_size
+
+    try:
+        json_text = json.dumps(payload, indent=2, allow_nan=False)
+    except ValueError as exc:
+        raise InvalidSnapshotError("payload contains NaN or Infinity; cannot write --json") from exc
+    check_artifact_size(payload, json_text, kind="json")
+    return html, json_text
+
+
+def _render_collected(args, impl, payload, usage, report) -> tuple[dict, str, str | None]:
+    """Render a report with new usage. Shorten the project lists if it is too large.
+
+    The limit of a report depends on its size tier, its title and its comparison
+    data, so only the finished report shows how much has to go.
+    """
+    from sdr_visualizer.core.workspace_usage import bind_workspace_usage
+    from sdr_visualizer.render.workspace_usage import ReportSizeError, project_usage
+    from sdr_visualizer.usage.fit import shorten_project_lists
+
+    context = {
+        "organization_context": args.workspace_usage_org,
+        "company_context": args.workspace_usage_company,
+    }
+    generated_at = payload["meta"]["generated_at"]
+    # The HTML and the JSON have separate limits, so each can ask for one round.
+    for _ in range(2):
+        try:
+            return usage, *_render_outputs(args, payload)
+        except ReportSizeError as error:
+            fitted, shortened = shorten_project_lists(
+                usage, impl, generated_at=generated_at, excess=error.excess, **context
+            )
+            if not shortened or fitted is usage:
+                raise
+        usage = fitted
+        impl.supplementary_data["workspace_usage"] = bind_workspace_usage(usage, impl, **context)
+        payload["workspace_usage"] = project_usage(impl, generated_at)
+        report(
+            "warning",
+            f"the report was over its size limit; {shortened:,} project lists are shortened "
+            "to fit, and each one states its full count",
+        )
+    return usage, *_render_outputs(args, payload)
 
 
 def _evidence_text(usage) -> str:

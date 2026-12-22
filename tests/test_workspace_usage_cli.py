@@ -12,6 +12,7 @@ from test_workspace_usage_collection import synthetic_project
 
 from sdr_visualizer.cli.main import main
 from sdr_visualizer.usage import collector
+from sdr_visualizer.usage.normalize import MatchResult
 
 
 @pytest.fixture(autouse=True)
@@ -787,6 +788,67 @@ def test_report_over_html_limit_keeps_collected_evidence(tmp_path, empty_lookup,
     assert len(empty_lookup) == 1
     replayed = extract_payload((tmp_path / "replay.html").read_text())
     assert replayed["workspace_usage"]["evidence"] == json.loads(saved.read_text())
+
+
+@pytest.fixture
+def many_projects(monkeypatch):
+    """Every component matches 200 projects with long names."""
+    value = acquisition()
+    found = [{"id": f"p{index:03d}", "name": f"{index:03d} " + "n" * 240} for index in range(200)]
+    value["projects"] = found
+    value["retrieval"].update(
+        request_attempts=206, pages_fetched=4, projects_discovered=200, projects_fetched=200
+    )
+    monkeypatch.setattr(collector, "_acquire", lambda _: value)
+
+    def matches(_platform, _projects, components, checked_at):
+        records = [collector.candidate_record(c, checked_at, found) for c in components]
+        return MatchResult(records, [])
+
+    monkeypatch.setattr(collector, "match_projects", matches)
+
+
+def test_lists_are_shortened_until_the_report_fits(tmp_path, many_projects, capsys):
+    args = command(tmp_path)
+    assert main(args) == 0
+    err = capsys.readouterr().err
+    assert "the report was over its size limit; " in err
+    assert (tmp_path / "report.html").stat().st_size < 2_000_000
+    saved = tmp_path / "report.workspace-usage.json"
+    evidence = json.loads(saved.read_text())
+    counts = {len(record["projects"]) for record in evidence["results"]}
+    assert len(counts) == 1
+    assert 0 < min(counts) < 200
+    assert all(
+        " of 200 matching projects are listed" in r["limitations"][-1] for r in evidence["results"]
+    )
+    payload = extract_payload((tmp_path / "report.html").read_text())
+    assert payload["workspace_usage"]["evidence"] == evidence
+    # The saved file fits the report too, so a replay needs no new collection.
+    replay = [args[0], "--workspace-usage", str(saved), "--workspace-usage-org", "org"]
+    assert main(replay + ["--output", str(tmp_path / "replay.html")]) == 0
+
+
+@pytest.mark.parametrize("refusals", [2, 3])
+def test_the_html_and_the_json_can_each_ask_for_shorter_lists(
+    tmp_path, many_projects, monkeypatch, refusals
+):
+    from sdr_visualizer.render import workspace_usage as render_usage
+
+    original, asked = render_usage.check_artifact_size, []
+
+    def check(payload, text, *, kind):
+        original(payload, text, kind=kind)
+        if kind == "json" and len(asked) < refusals - 1:
+            asked.append(kind)
+            error = render_usage.ReportSizeError("over the limit")
+            error.excess = 100_000
+            raise error
+
+    monkeypatch.setattr(render_usage, "check_artifact_size", check)
+    assert main(command(tmp_path)) == (0 if refusals == 2 else 3)
+    assert (tmp_path / "report.html").exists() is (refusals == 2)
+    assert (tmp_path / "report.workspace-usage.json").exists()
 
 
 def test_report_over_json_limit_keeps_collected_evidence(tmp_path, monkeypatch, empty_lookup):

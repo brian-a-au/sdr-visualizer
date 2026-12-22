@@ -44,6 +44,21 @@ class DenyNetwork:
         return self
 
 
+def _project_text(item):
+    """Every string that the SDK can search in one parsed project."""
+    found, stack = [], [item.to_dict()]
+    while stack:
+        value = stack.pop()
+        if isinstance(value, str):
+            found.append(value)
+        elif isinstance(value, dict):
+            stack.extend((*value.keys(), *value.values()))
+        elif isinstance(value, (list, tuple, set)):
+            stack.extend(value)
+    # An ID holds no control character, so it cannot match across two strings.
+    return "\n".join(found)
+
+
 def _run_matching(request, emit):
     """Child-only: no SDK imports or mutable network guards in the caller process."""
     for key in ("ORG_ID", "CLIENT_ID", "SECRET", "SCOPES"):
@@ -67,25 +82,31 @@ def _run_matching(request, emit):
             }
         )
     metadata = {project["id"]: project for project in request["projects"]}
+    # The SDK searches every project for each component, which takes most of the
+    # time limit. It only finds an ID that is a part of a project string, so give
+    # it the projects that hold the ID and skip a component that none holds.
+    texts = [_project_text(item) for item in parsed]
+    everything = "\n".join(texts)
     for component in request["components"]:
         emit({"kind": "started", "component": component})
         try:
-            projects = (
-                normalize_findings(adapter.find(client, parsed, component), component, metadata)
-                if parsed
+            identity = component["id"]
+            holders = (
+                [item for item, text in zip(parsed, texts, strict=True) if identity in text]
+                if identity in everything
                 else []
             )
-            record = candidate_record(component, request["checked_at"], projects)
+            projects = (
+                normalize_findings(adapter.find(client, holders, component), component, metadata)
+                if holders
+                else []
+            )
         except Exception as error:
             failure = "unsupported" if isinstance(error, NetworkDenied) else "collection_error"
-            emit(
-                {
-                    "kind": "result",
-                    "value": candidate_record(component, request["checked_at"], [], failure),
-                }
-            )
+            emit({"kind": "result", "projects": [], "failure": failure})
             return
-        emit({"kind": "result", "value": record})
+        # The parent knows the names, so the IDs are enough.
+        emit({"kind": "result", "projects": [p["id"] for p in projects], "failure": None})
     emit({"kind": "done"})
 
 
@@ -193,27 +214,19 @@ def _receive(process, components, checked_at, metadata, timeout):
                         ):
                             raise ValueError("Unexpected component")
                         pending = message["component"]
-                    elif kind == "result" and set(message) == {"kind", "value"}:
-                        record = message["value"]
+                    elif kind == "result" and set(message) == {"kind", "projects", "failure"}:
                         if pending is None:
                             raise ValueError("Unrequested result")
-                        failure = record.get("failure")
+                        failure = message["failure"]
                         if failure not in (None, "unsupported", "collection_error"):
                             raise ValueError("Invalid failure")
-                        projects = record["projects"]
-                        if (
-                            not isinstance(projects, list)
-                            or len(projects) > 10_000
-                            or any(
-                                p != {"id": p["id"], "name": metadata[p["id"]]["name"]}
-                                for p in projects
-                            )
-                            or len({p["id"] for p in projects}) != len(projects)
-                        ):
-                            raise ValueError("Invalid project metadata")
-                        if record != candidate_record(pending, checked_at, projects, failure):
-                            raise ValueError("Invalid candidate record")
-                        result.results.append(record)
+                        found = message["projects"]
+                        if not isinstance(found, list) or len(set(found)) != len(found):
+                            raise ValueError("Invalid project list")
+                        projects = [{"id": i, "name": metadata[i]["name"]} for i in found]
+                        result.results.append(
+                            candidate_record(pending, checked_at, projects, failure)
+                        )
                         pending = None
                     elif kind == "done" and set(message) == {"kind"}:
                         if pending is not None or len(result.results) != len(components):

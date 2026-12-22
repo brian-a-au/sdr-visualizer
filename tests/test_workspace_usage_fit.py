@@ -86,6 +86,33 @@ def test_evidence_that_no_length_can_fix_still_reaches_the_real_check(monkeypatc
     assert shorten(impl, value) == (value, 0)
 
 
+def test_a_second_shortening_still_states_the_first_count():
+    impl, value = large_catalog(100, ["Some projects were unavailable"])
+    for record in value["results"]:
+        record["projects"] = projects(200)
+    first, _ = shorten(impl, value)
+    second, shortened = fit.shorten_project_lists(
+        first, impl, generated_at=GENERATED, excess=200_000, organization_context="org"
+    )
+    assert shortened == 100
+    shown = len(second["results"][0]["projects"])
+    assert 0 < shown < len(first["results"][0]["projects"]) == 100
+    assert second["results"][0]["limitations"][1:] == [
+        f"Only {shown} of 200 matching projects are listed, "
+        "because the collection reached its size limit"
+    ]
+    saved = [
+        len(
+            json.dumps(
+                bind_workspace_usage(v, impl, organization_context="org").project(GENERATED),
+                ensure_ascii=False,
+            )
+        )
+        for v in (first, second)
+    ]
+    assert saved[0] - saved[1] >= 200_000
+
+
 def test_collector_keeps_the_result_and_warns(monkeypatch):
     impl, value = large_catalog(2000, ["unused"])
     found = projects(200)
