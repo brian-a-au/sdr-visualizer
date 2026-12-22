@@ -517,7 +517,7 @@
                 "request_attempts": {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 256
+                  "maximum": 1280
                 },
                 "pages_fetched": {
                   "type": "integer",
@@ -532,12 +532,12 @@
                 "projects_fetched": {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 200
+                  "maximum": 1000
                 },
                 "projects_failed": {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 200
+                  "maximum": 1000
                 },
                 "limitations": {
                   "type": "array",

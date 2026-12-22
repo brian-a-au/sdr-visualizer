@@ -137,7 +137,7 @@ def test_site_packages_module_cannot_replace_the_standard_library(monkeypatch, t
 
 @pytest.mark.parametrize(
     "module,lifetime,parent_deadline",
-    [(collector, 185, 180), (sdk_worker, 31, 30)],
+    [(collector, 605, normalize.API_SECONDS), (sdk_worker, 121, normalize.MATCHING_SECONDS)],
     ids=["api", "sdk"],
 )
 def test_worker_arms_own_lifetime_past_parent_deadline(

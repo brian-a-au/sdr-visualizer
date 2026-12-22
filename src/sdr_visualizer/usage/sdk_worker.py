@@ -19,6 +19,7 @@ from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.interrupts import hold_interrupts
 from sdr_visualizer.usage.normalize import (
     EXCLUDED_PROJECTS_LIMITATION,
+    MATCHING_SECONDS,
     MAX_IPC_BYTES,
     MAX_PROJECT_SET_NODES,
     MatchResult,
@@ -110,8 +111,8 @@ def _run_matching(request, emit):
     emit({"kind": "done"})
 
 
-# One second past the parent's maximum 30-second matching timeout.
-WORKER_LIFETIME_SECONDS = 31
+# One second past the longest matching timeout of the parent.
+WORKER_LIFETIME_SECONDS = MATCHING_SECONDS + 1
 
 
 def _child():
@@ -264,7 +265,7 @@ def match_projects(
     components: list[dict],
     checked_at: str | None,
     *,
-    timeout: float = 30,
+    timeout: float = MATCHING_SECONDS,
 ) -> MatchResult:
     """Run the pinned helper with JSON-only IPC and retain completed candidates.
 
@@ -276,7 +277,7 @@ def match_projects(
     if (
         checked_at is not None
         and (not isinstance(checked_at, str) or len(checked_at) > 64)
-        or not 0 < timeout <= 30
+        or not 0 < timeout <= MATCHING_SECONDS
     ):
         raise InvalidSnapshotError("Workspace SDK timestamp or timeout is invalid")
     request = bounded_json(

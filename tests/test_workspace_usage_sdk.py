@@ -236,7 +236,7 @@ def test_bounded_json_byte_depth_cycle_and_project_limits():
         deep = [deep]
     with pytest.raises(InvalidSnapshotError):
         bounded_json(deep)
-    for platform, projects in [("other", []), ("aa", {}), ("aa", [project()] * 201)]:
+    for platform, projects in [("other", []), ("aa", {}), ("aa", [project()] * 1_001)]:
         with pytest.raises(InvalidSnapshotError):
             sanitize_projects(platform, projects)
     conflict = project()
@@ -267,7 +267,7 @@ def test_raw_sdk_shape_and_metadata_cannot_fabricate_evidence(raw):
         normalize_findings(raw, {"type": "dimension", "id": "x"}, {"p1": project()})
 
 
-@pytest.mark.parametrize("timestamp,timeout", [(True, 30), ("x" * 65, 30), (None, 0), (None, 31)])
+@pytest.mark.parametrize("timestamp,timeout", [(True, 30), ("x" * 65, 30), (None, 0), (None, 121)])
 def test_invalid_worker_options(timestamp, timeout):
     from sdr_visualizer.core.exceptions import InvalidSnapshotError
 

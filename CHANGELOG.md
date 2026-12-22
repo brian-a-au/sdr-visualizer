@@ -4,6 +4,16 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- Workspace usage collection reads up to 1,000 projects. Before, it stopped at 200
+  and left out the rest. The other limits of a collection went up with it: 600
+  seconds, 1,280 requests and 160 MiB for the requests to Adobe, and 120 seconds
+  for the matching. The published JSON schemas have the new maximum counts. A
+  usage file with more than 200 projects or 256 requests cannot be replayed with
+  1.7.1 or earlier.
+- A collection prints a line before it starts, which says how long it can take.
+
 ## [1.7.1] - 2026-12-22
 
 ### Changed
