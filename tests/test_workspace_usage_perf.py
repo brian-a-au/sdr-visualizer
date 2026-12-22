@@ -55,7 +55,7 @@ def test_many_components_retain_repeated_project_occurrences():
 def test_small_snapshot_over_its_limit_rejects_without_truncation():
     case = helper()
     impl = adapt(snapshot(0.083))
-    # Ordinary names put the usage at its 1 MiB cap. The long title then pushes
+    # Ordinary names give about 1 MB of usage. The long title then pushes
     # the HTML over the 2,000,000-byte limit.
     case.attach_usage(impl, case.usage_json(impl, project_count=10_000, name_suffix="x" * 49))
     with pytest.raises(InvalidSnapshotError, match=r"usage html .* limit 2,000,000\. .*narrower"):
@@ -111,19 +111,19 @@ def test_small_snapshot_with_the_most_less_than_signs_in_usage_fits():
     evidence["results"][0]["projects"] = projects
     case.attach_usage(impl, json.dumps(evidence).encode())
     usage = build_payload_with_options(impl)["workspace_usage"]
-    assert 1_040_000 <= len(json.dumps(usage, ensure_ascii=False).encode()) <= 1024 * 1024
+    assert len(json.dumps(usage, ensure_ascii=False).encode()) >= 1_000_000
     html = render(impl)
     assert len(html.encode()) > 6_000_000
     kept = extract_payload(html)["workspace_usage"]["evidence"]["results"][0]["projects"]
     assert kept == projects
 
 
-def test_small_snapshot_with_usage_at_its_normalized_cap_fits():
+def test_small_snapshot_with_a_megabyte_of_usage_fits():
     case = helper()
     impl = adapt(snapshot(0.083))
     case.attach_usage(impl, case.usage_json(impl, project_count=10_000, name_suffix="x" * 49))
     usage = build_payload_with_options(impl)["workspace_usage"]
-    assert 1_040_000 <= len(json.dumps(usage, ensure_ascii=False).encode()) <= 1024 * 1024
+    assert len(json.dumps(usage, ensure_ascii=False).encode()) >= 1_000_000
     assert len(render(impl).encode()) < 2_000_000
 
 
@@ -134,7 +134,9 @@ def test_supplemented_boundary_fixtures_still_exercise_the_intended_caps():
     assert 1_800_000 <= len(render(small).encode()) < 2_000_000
 
     xl = adapt(snapshot(1.67))
-    case.attach_usage(xl, case.usage_json(xl))
+    case.attach_usage(xl, case.every_component_json(xl))
     usage = build_payload_with_options(xl)["workspace_usage"]
-    normalized_size = len(json.dumps(usage, separators=(",", ":")).encode())
-    assert 900_000 <= normalized_size <= 1024 * 1024
+    assert len(usage["display"]) == 2_000
+    normalized_size = len(json.dumps(usage, ensure_ascii=False).encode())
+    assert 2_800_000 <= normalized_size <= 3 * 1024 * 1024
+    assert len(render(xl).encode()) < 8_000_000

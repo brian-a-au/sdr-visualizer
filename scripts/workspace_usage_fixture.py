@@ -16,13 +16,20 @@ from sdr_visualizer.input.workspace_usage import load_workspace_usage
 
 
 def usage_json(
-    implementation, *, project_count=10_000, component_count=1, pad_input=False, name_suffix=""
+    implementation,
+    *,
+    project_count=10_000,
+    component_count=1,
+    pad_input=False,
+    name_suffix="",
+    limitations=(),
 ):
     """Return complete synthetic evidence, optionally at the accepted file-byte cap.
 
     ``name_suffix`` is added to every project name. The report HTML writes each
     "<" as the six-byte escape "\\u003c", so a suffix of "<" grows the HTML much
-    faster than the normalized usage.
+    faster than the normalized usage. ``limitations`` makes the collection
+    partial, as every real collection is; each display row repeats the list.
     """
     components = component_inventory(implementation)[:component_count]
     assert len(components) == component_count
@@ -43,10 +50,10 @@ def usage_json(
         "schema_version": 1,
         "target": target,
         "collection": {
-            "status": "complete",
+            "status": "partial" if limitations else "complete",
             "project_scope": {"kind": "accessible_projects"},
             "permission_visibility": "unknown",
-            "limitations": [],
+            "limitations": list(limitations),
         },
         "requested_components": components,
         "results": [
@@ -66,6 +73,20 @@ def usage_json(
         assert len(encoded) <= MAX_INPUT_BYTES
         encoded += b" " * (MAX_INPUT_BYTES - len(encoded))
     return encoded
+
+
+def every_component_json(implementation):
+    """Return evidence for the most components a run may request, near the usage cap."""
+    return usage_json(
+        implementation,
+        project_count=5,
+        component_count=2_000,
+        name_suffix="x" * 65,
+        limitations=[
+            "SDK matching is incomplete; exact component and environment match remain unverified",
+            "Some Workspace project details were unavailable or inconsistent",
+        ],
+    )
 
 
 def attach_usage(implementation, encoded):

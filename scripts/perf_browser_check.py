@@ -443,7 +443,7 @@ def main() -> int:
 
                 project_count = 10_000
                 # Each "<" takes six bytes in the HTML, so the 100-component
-                # file is written at about 1,840,000 bytes.
+                # file is written at about 1,830,000 bytes.
                 suffix = "<" * 15 if case.expected_components == 100 else ""
                 encoded = usage_fixture.usage_json(
                     implementation, project_count=project_count, name_suffix=suffix
@@ -463,6 +463,21 @@ def main() -> int:
                     page, usage_path, f"{case.path.stem}-usage", project_count
                 )
                 checked += 1
+
+                if case.expected_components >= 2_000:
+                    # A result for every component, close to the usage cap.
+                    encoded = usage_fixture.every_component_json(implementation)
+                    usage_fixture.attach_usage(implementation, encoded)
+                    usage_path.write_text(render(implementation), encoding="utf-8")
+                    failures += _check(
+                        page,
+                        usage_path,
+                        f"{case.path.stem}-usage-every-component",
+                        case.render_budget_ms,
+                        case.filter_budget_ms,
+                        case.expect_opt_in,
+                    )
+                    checked += 1
 
             large = REPO / "tests" / "fixtures" / "cja_snapshot_large.json"
             xl = REPO / "tests" / "fixtures" / "cja_snapshot_xl.json"

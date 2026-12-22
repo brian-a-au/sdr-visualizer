@@ -4,6 +4,16 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- Workspace usage now works for catalogs of up to 2,000 components. Before, a
+  collection for every component failed at about 950 components, because the
+  usage data in the report was limited to 1,048,576 bytes. That limit is now
+  3,145,728 bytes. The limits on the usage file and on the report are unchanged.
+- The `workspace_usage.display` list in the embedded data and `--json` output
+  holds only the components that the collection requested. A component without a
+  row was not included. The report shows the same text for it as before.
+
 ### Fixed
 
 - A failed write no longer damages an existing report. The HTML and `--json`

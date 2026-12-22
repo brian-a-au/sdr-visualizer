@@ -62,7 +62,7 @@ SMALL_SIZE_BUDGET_BYTES = 500_000
 # 500,000-byte budget above.
 USAGE_SMALL_SIZE_BUDGET_BYTES = 2_000_000
 # Added to each synthetic project name in the small usage case. Each "<" takes
-# six bytes in the HTML, so the written file is about 1,840,000 bytes. The
+# six bytes in the HTML, so the written file is about 1,830,000 bytes. The
 # renderer's size check counts each "<" in the usage data as one byte.
 USAGE_SMALL_NAME_SUFFIX = "<" * 15
 CJA_MEDIUM = REPO / "tests" / "fixtures" / "cja_snapshot_medium.json"
@@ -285,8 +285,7 @@ def main() -> int:
     print(xl_report)
 
     # Preserve every original gate, then repeat its tier with bounded evidence.
-    # The small file is written at about 1,840,000 bytes, close to 2,000,000.
-    # XL approaches the normalized 1 MiB cap.
+    # The small file is written at about 1,830,000 bytes, close to 2,000,000.
     usage_fixture = _load_usage_fixture()
     usage_failures = []
     for path, adapter, build_b, size_b, suffix in [
@@ -315,6 +314,18 @@ def main() -> int:
         cja_adapt(cja_snap), project_count=20, component_count=500, pad_input=True
     )
     errors, report = _measure("CJA-usage-repeated", cja_snap, cja_adapt, usage=repeated)
+    usage_failures += errors
+    print(report)
+    # 2,000 components with a result each bring the usage close to its 3 MiB cap.
+    every = usage_fixture.every_component_json(cja_adapt(xl_snap))
+    errors, report = _measure(
+        "CJA-XL-usage-every-component",
+        xl_snap,
+        cja_adapt,
+        XL_BUILD_BUDGET_S,
+        XL_SIZE_BUDGET_BYTES,
+        usage=every,
+    )
     usage_failures += errors
     print(report)
 

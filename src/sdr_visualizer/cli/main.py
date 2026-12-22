@@ -344,8 +344,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _evidence_text(usage) -> str:
-    # The already checked 1 MiB usage branch includes this envelope.
-    # Compact UTF-8 keeps the saved file below the 2 MiB replay input cap.
+    # Binding already held this envelope to the 2 MiB replay input cap in a
+    # wider JSON spelling, so the compact file can be replayed.
     return json.dumps(usage, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n"
 
 

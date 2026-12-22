@@ -163,7 +163,7 @@ def test_only_report_size_refusals_are_marked_as_such():
     with pytest.raises(ReportSizeError):
         check_artifact_size(small, "x" * 16_000_001, kind="json")
     with pytest.raises(InvalidSnapshotError) as caught:
-        check_artifact_size({"workspace_usage": {"unexpected": "x" * 1_048_576}}, "", kind="json")
+        check_artifact_size({"workspace_usage": {"unexpected": "x" * 3_145_728}}, "", kind="json")
     assert not isinstance(caught.value, ReportSizeError)
 
 
@@ -175,7 +175,7 @@ def test_json_and_normalized_caps_preserve_legacy_behavior():
     with pytest.raises(InvalidSnapshotError, match="json"):
         check_artifact_size({"workspace_usage": {}}, "x" * 16_000_001, kind="json")
     with pytest.raises(InvalidSnapshotError, match="normalized"):
-        check_artifact_size({"workspace_usage": {"unexpected": "x" * 1_048_576}}, "", kind="json")
+        check_artifact_size({"workspace_usage": {"unexpected": "x" * 3_145_728}}, "", kind="json")
 
 
 def test_real_renderer_rejects_oversize_without_dropping_evidence():

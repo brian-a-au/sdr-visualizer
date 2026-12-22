@@ -45,7 +45,10 @@ values in this branch are retained rather than sparse-omitted.
 `company_context: "operator_asserted"`. These are not authentication claims.
 `generated_at` equals `meta.generated_at`. `summary` separates `requested`,
 `attempted`, `complete`, `partial`, and `failed` component counts. Typed `display`
-rows carry state, reason, timing quality, and age at generation. Attempted rows
+rows carry state, reason, timing quality, and age at generation. There is one row
+for each requested component, in catalog order. A catalog component without a row
+was not included in the collection. Before 1.5.0, such a component had a row with
+the state `not_checked` and the reason `component_not_included`. Attempted rows
 include `result_index` and `project_count`; projects live only in
 `evidence.results[result_index].projects`, avoiding duplication.
 

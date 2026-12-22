@@ -132,8 +132,9 @@ add an edge to the catalog's component dependency graph.
 When retrieval metadata is supplied, completed positive and empty states also
 require complete retrieval without retrieval limitations. Partial or failed
 retrieval keeps exact positives visible as partial and empty results inconclusive.
-Retrieval limitations appear on component display rows, including missing
-results. Saved evidence without retrieval metadata remains supported.
+Retrieval limitations appear on the display row of each requested component,
+including missing results. A component that was not requested has no display row,
+and its details say that it was not included. Saved evidence without retrieval metadata remains supported.
 
 An empty result never establishes “unused” or “safe to delete.” An exact
 project reference establishes an observed dependency, not recent project
@@ -376,7 +377,7 @@ Explicit-scope results must refer only to that scope. Unknown schema keys reject
 | Distinct projects / occurrences before deduplication | 10,000 each |
 | IDs / project names / timestamp strings | 512 / 256 / 64 characters |
 | Limitations | 20 per list, 256 characters each |
-| Embedded normalized usage branch | 1,048,576 UTF-8 serialized bytes |
+| Embedded normalized usage branch | 3,145,728 UTF-8 serialized bytes |
 | Config | Regular UTF-8 JSON, 64 KiB, depth 10, 1,000 nodes |
 | Credential values | 16 KiB each, 64 KiB total |
 | API response / total transfer | 2 MiB / 32 MiB; depth 100, 250,000 nodes per response |
@@ -405,12 +406,13 @@ to 2,000. The comparison/trend allowance adds 500,000 bytes. The 100-component
 tier uses the same 2,000,000-byte limit as the 500-component tier, which is
 larger than the 500,000-byte budget for a report without usage. Every report
 holds the D3 library and the report JavaScript, and these two files alone use
-about 346,000 bytes. With ordinary project names, a 100-component report whose
-usage is at the 1,048,576-byte cap fits. The HTML writes each `<` as a six-byte
+about 346,000 bytes. The usage cap has room for a result for each of the 2,000
+components that a run may request. A small report reaches its HTML limit first:
+a 100-component report has room for about 1,500,000 bytes of usage. The HTML writes each `<` as a six-byte
 escape, while the usage cap counts it as one byte. The HTML size check counts
 each `<` in the usage data as one byte too, so names or IDs with many `<`
 characters do not put a report over its limit. The escape adds five bytes for
-each such `<`, so the written file can be up to 5,242,880 bytes over the
+each such `<`, so the written file can be up to 15,728,640 bytes over the
 limit. Full report JSON has
 the same 16,000,000-byte cap. Oversized evidence rejects without truncation and
 asks for a narrower scope. No-usage acceptance behavior is unchanged.
@@ -439,7 +441,7 @@ The kept sidecar has two limits:
 
 To make the usage itself smaller, collect again with a narrower component or
 project scope. A replay that is over the limit writes no file. When the
-normalized usage is over its own 1,048,576-byte cap, the run writes no file at
+normalized usage is over its own 3,145,728-byte cap, the run writes no file at
 all, because that sidecar could never be replayed.
 
 All intended feature artifacts are serialized and checked before writing. The

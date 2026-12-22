@@ -12,10 +12,12 @@ from sdr_visualizer.core.visualizer import build_implementation
 from sdr_visualizer.core.workspace_usage import (
     SCHEMA,
     bind_workspace_usage,
+    component_inventory,
     snapshot_digest,
     validate_json_value,
 )
 from sdr_visualizer.input.workspace_usage import load_workspace_usage
+from sdr_visualizer.usage.normalize import CANDIDATE_LIMITATION
 
 
 def example():
@@ -126,8 +128,53 @@ def test_missing_requested_failed_partial_and_unrequested():
     value["collection"].update(status="failed", failure="collection_error")
     projected = bind(impl, value).project("2026-09-12T13:00:00Z")
     assert projected["display"][0]["state"] == "failed"
-    assert projected["display"][1]["state"] == "not_checked"
     assert projected["summary"]["attempted"] == 0
+
+
+def test_display_lists_requested_components_only_in_catalog_order():
+    impl, value = example()
+    inventory = component_inventory(impl)
+    assert len(inventory) > 3
+    chosen = [inventory[2], inventory[0]]
+    value["requested_components"] = chosen
+    value["collection"].update(status="partial", limitations=["Some projects were unavailable"])
+    value["results"][0]["component"] = inventory[2]
+    display = bind(impl, value).project("2026-09-12T13:00:00Z")["display"]
+    assert [r["component"] for r in display] == [inventory[0], inventory[2]]
+    assert [r["reason"] for r in display] == ["no_result_collected", "attempted_result"]
+
+
+def large_catalog(count, limitations):
+    raw = json.loads((Path(__file__).parent / "fixtures/cja_snapshot_clean.json").read_text())
+    raw = {k: raw[k] for k in ("metadata", "data_view") if k in raw} | {
+        "dimensions": [],
+        "metrics": [
+            {"id": f"metrics/component_name_{i:05d}", "name": f"M{i}"} for i in range(count)
+        ],
+    }
+    impl = build_implementation(raw, source="synthetic")
+    _, value = example()
+    value["target"].update(data_view_id=impl.instance_id, snapshot_digest=snapshot_digest(raw))
+    value["collection"].update(
+        status="partial",
+        limitations=limitations,
+    )
+    template = value["results"][0] | {"status": "partial", "match_basis": "unverified_lookup"}
+    value["requested_components"] = component_inventory(impl)
+    value["results"] = [
+        template | {"component": c, "limitations": [CANDIDATE_LIMITATION]}
+        for c in value["requested_components"]
+    ]
+    return impl, value
+
+
+def test_the_most_components_a_run_may_request_fit():
+    impl, value = large_catalog(
+        2000,
+        [CANDIDATE_LIMITATION, "Some Workspace project details were unavailable or inconsistent"],
+    )
+    projected = bind(impl, value).project("2026-09-12T13:00:00Z")
+    assert len(projected["display"]) == len(projected["evidence"]["results"]) == 2000
 
 
 @pytest.mark.parametrize(
@@ -508,12 +555,11 @@ def test_result_indices_retain_one_evidence_copy():
 
 
 def test_payload_budget_rejects_without_truncation():
-    impl, value = example()
-    value["results"][0]["projects"] = [{"id": str(i), "name": "x" * 256} for i in range(4000)]
+    impl, value = large_catalog(2000, [f"{i:02d}" + "x" * 254 for i in range(20)])
     bound = bind(impl, value)
     with pytest.raises(InvalidSnapshotError, match="normalized payload byte limit"):
         bound.project("2026-09-12T13:00:00Z")
-    assert len(bound.evidence["results"][0]["projects"]) == 4000
+    assert len(bound.evidence["results"]) == 2000
 
 
 def test_no_results_requires_explicit_statement():

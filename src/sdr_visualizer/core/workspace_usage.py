@@ -15,7 +15,8 @@ from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.models import Implementation
 
 MAX_INPUT_BYTES = 2_097_152
-MAX_PAYLOAD_BYTES = 1_048_576
+# Room for the most components a run may request (2,000) with every result.
+MAX_PAYLOAD_BYTES = 3_145_728
 _SURROGATE_RE = re.compile(r"[\ud800-\udfff]")
 DIGEST_ALGORITHM = "sdr-python-json-sha256-v1"
 NO_RESULTS_LIMITATION = "No results were collected"
@@ -491,11 +492,15 @@ class BoundWorkspaceUsage:
         components = []
         for kind, identity in self._inventory:
             key = (kind, identity)
+            if key not in requested:
+                # A component without a row was not included in the collection.
+                continue
             r = records.get(key)
+            failed = collection["status"] == "failed"
             row = {
                 "component": {"type": kind, "id": identity},
-                "state": "not_checked",
-                "reason": "component_not_included",
+                "state": "failed" if failed else "not_checked",
+                "reason": "collection_failed" if failed else "no_result_collected",
                 "time_quality": "missing",
                 "checked_at_utc": None,
                 "age_at_generation": None,
@@ -506,13 +511,8 @@ class BoundWorkspaceUsage:
                 "component_limitations": [],
             }
             if r is None:
-                if key in requested:
-                    row["state"] = "failed" if collection["status"] == "failed" else "not_checked"
-                    row["reason"] = (
-                        "collection_failed" if row["state"] == "failed" else "no_result_collected"
-                    )
-                    if "failure" in collection:
-                        row["failure"] = collection["failure"]
+                if "failure" in collection:
+                    row["failure"] = collection["failure"]
             else:
                 checked = _time(r["checked_at"])
                 quality = (
