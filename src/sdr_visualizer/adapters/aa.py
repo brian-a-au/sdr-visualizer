@@ -12,6 +12,7 @@ import math
 import re
 from typing import Any
 
+from sdr_visualizer.adapters.owners import owner_text
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.models import (
     CalculatedMetric,
@@ -156,7 +157,7 @@ def _component_from_record(
         polarity=polarity,
         created_at=_optional_timestamp(record.get("created")),
         modified_at=_optional_timestamp(record.get("modified")),
-        owner=str(record.get("owner_id")) if _present(record.get("owner_id")) else None,
+        owner=owner_text(record.get("owner_id")),
         tags=tags,
         platform_specific=platform_specific,
     )
@@ -267,7 +268,7 @@ def _calc_from_record(record: Any, *, index: int | None = None) -> CalculatedMet
         reference_types=reference_types,
         created_at=_optional_timestamp(record.get("created") or record.get("created_at")),
         modified_at=_optional_timestamp(record.get("modified") or record.get("modified_at")),
-        owner=str(record.get("owner_id")) if _present(record.get("owner_id")) else None,
+        owner=owner_text(record.get("owner_id")),
     )
 
 
@@ -355,7 +356,7 @@ def _segment_from_record(record: Any, *, index: int | None = None) -> Segment:
         reference_types=reference_types,
         created_at=_optional_timestamp(record.get("created")),
         modified_at=_optional_timestamp(record.get("modified")),
-        owner=str(record.get("owner_id")) if _present(record.get("owner_id")) else None,
+        owner=owner_text(record.get("owner_id")),
     )
 
 

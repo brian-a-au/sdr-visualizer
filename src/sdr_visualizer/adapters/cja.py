@@ -14,6 +14,7 @@ import json
 import math
 from typing import Any
 
+from sdr_visualizer.adapters.owners import owner_text
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.models import (
     CalculatedMetric,
@@ -150,7 +151,7 @@ def _component_from_record(
         polarity=polarity,
         created_at=_optional_timestamp(record.get("created") or record.get("created_at")),
         modified_at=_optional_timestamp(record.get("modified") or record.get("modified_at")),
-        owner=_optional_str(_present(record.get("owner"))),
+        owner=owner_text(record.get("owner")),
         tags=_parse_tag_list(record.get("tags")),
         platform_specific=platform_specific,
     )
@@ -213,7 +214,7 @@ def _derived_field_from_record(record: dict[str, Any], *, index: int | None = No
         polarity=None,
         created_at=_optional_timestamp(record.get("created") or record.get("created_at")),
         modified_at=_optional_timestamp(record.get("modified") or record.get("modified_at")),
-        owner=_optional_str(_present(record.get("owner"))),
+        owner=owner_text(record.get("owner")),
         tags=_parse_tag_list(record.get("tags")),
         platform_specific=platform_specific,
     )
@@ -277,7 +278,7 @@ def _calc_metric_from_record(
         reference_types=reference_types,
         created_at=_optional_timestamp(record.get("created") or record.get("created_at")),
         modified_at=_optional_timestamp(record.get("modified") or record.get("modified_at")),
-        owner=_optional_str(_present(record.get("owner"))),
+        owner=owner_text(record.get("owner")),
     )
 
 
@@ -357,7 +358,7 @@ def _segment_from_record(record: dict[str, Any], *, index: int | None = None) ->
         reference_types=reference_types,
         created_at=_optional_timestamp(record.get("created") or record.get("created_at")),
         modified_at=_optional_timestamp(record.get("modified") or record.get("modified_at")),
-        owner=_optional_str(_present(record.get("owner"))),
+        owner=owner_text(record.get("owner")),
     )
 
 
@@ -431,15 +432,14 @@ def _version_tuple(value: str) -> tuple[int, ...] | None:
 
 
 def _optional_str(value: Any) -> str | None:
-    """Coerce an optional scalar (owner, data_type) to a string, or None.
+    """Coerce an optional scalar (data_type) to a string, or None.
 
-    cja_auto_sdr's owner/dataType/output_type fields are declared str|None
-    in the internal model but the raw export can carry a truthy non-string
-    scalar; a bare passthrough leaks that shape straight into the payload
-    (fuzz-surfaced: $.components[*].owner,
-    $.components[*].data_type). Falsy input (including 0) stays None rather
-    than becoming the string "0" — matching the pre-existing
-    `str(x) if x else None` pattern this helper replaces."""
+    cja_auto_sdr's dataType/output_type fields are declared str|None in the
+    internal model but the raw export can carry a truthy non-string scalar; a
+    bare passthrough leaks that shape straight into the payload (fuzz-surfaced:
+    $.components[*].data_type). Falsy input (including 0) stays None rather than
+    becoming the string "0" — matching the pre-existing `str(x) if x else None`
+    pattern this helper replaces."""
     return str(value) if value else None
 
 

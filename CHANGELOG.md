@@ -16,6 +16,8 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   than the usage file can hold, is no longer discarded. The longest project lists
   are shortened to fit, each shortened component states its full count, and the
   run prints a warning.
+- An owner that the export holds as an object now shows as the owner's name. Before,
+  the catalog showed the object as Python text.
 - One dataset without an ID, which `cja_auto_sdr` writes as `N/A`, no longer
   rejects the whole lineage file. The report leaves that dataset out and says
   that some dataset details are unavailable.
