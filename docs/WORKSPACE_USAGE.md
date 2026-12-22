@@ -416,10 +416,11 @@ outside that envelope HTML is capped at 16,000,000 bytes. The limits are
 to 2,000. The comparison/trend allowance adds 500,000 bytes. The 100-component
 tier uses the same 2,000,000-byte limit as the 500-component tier, which is
 larger than the 500,000-byte budget for a report without usage. Every report
-holds the D3 library and the report JavaScript, and these two files alone use
-about 346,000 bytes. The usage cap has room for a result for each of the 2,000
+holds the D3 parts that the graph uses and the report JavaScript, and these two
+files alone use about 138,000 bytes. The usage cap has room for a result for each of the 2,000
 components that a run may request. A small report reaches its HTML limit first:
-a 100-component report has room for about 1,500,000 bytes of usage. The HTML writes each `<` as a six-byte
+a 100-component report has room for about 1,800,000 bytes of usage. The HTML
+writes each `<` as a six-byte
 escape, while the usage cap counts it as one byte. The HTML size check counts
 each `<` in the usage data as one byte too, so names or IDs with many `<`
 characters do not put a report over its limit. The escape adds five bytes for

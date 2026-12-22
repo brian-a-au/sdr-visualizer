@@ -59,7 +59,7 @@ def test_small_snapshot_over_its_limit_rejects_without_truncation():
     # the HTML over the 2,000,000-byte limit.
     case.attach_usage(impl, case.usage_json(impl, project_count=10_000, name_suffix="x" * 49))
     with pytest.raises(InvalidSnapshotError, match=r"usage html .* limit 2,000,000\. .*narrower"):
-        render(impl, title="x" * 600_000)
+        render(impl, title="x" * 800_000)
     assert (
         len(impl.supplementary_data["workspace_usage"].evidence["results"][0]["projects"]) == 10_000
     )
@@ -71,11 +71,11 @@ def test_less_than_signs_in_usage_names_do_not_change_the_counted_size():
     written = {}
     for mark in ("x", "<"):
         impl = adapt(snapshot(0.083))
-        case.attach_usage(impl, case.usage_json(impl, project_count=10_000, name_suffix=mark * 20))
+        case.attach_usage(impl, case.usage_json(impl, project_count=10_000, name_suffix=mark * 25))
         written[mark] = len(render(impl).encode())
     assert written["x"] < 2_000_000 < written["<"]
-    # Each of the 200,000 "<" characters takes five more bytes in the HTML.
-    assert written["<"] - written["x"] == 5 * 20 * 10_000
+    # Each of the 250,000 "<" characters takes five more bytes in the HTML.
+    assert written["<"] - written["x"] == 5 * 25 * 10_000
 
 
 @pytest.mark.parametrize("mark", ["x", "<"])
@@ -83,8 +83,8 @@ def test_real_renderer_counts_both_kinds_of_name_the_same_at_the_limit(mark):
     """What the size check takes off equals what the renderer's escape adds."""
     case = helper()
     impl = adapt(snapshot(0.083))
-    case.attach_usage(impl, case.usage_json(impl, project_count=10_000, name_suffix=mark * 20))
-    escape_bytes = 5 * 20 * 10_000 if mark == "<" else 0
+    case.attach_usage(impl, case.usage_json(impl, project_count=10_000, name_suffix=mark * 25))
+    escape_bytes = 5 * 25 * 10_000 if mark == "<" else 0
 
     def counted(title):
         return len(render(impl, title=title).encode()) - escape_bytes
@@ -130,7 +130,7 @@ def test_small_snapshot_with_a_megabyte_of_usage_fits():
 def test_supplemented_boundary_fixtures_still_exercise_the_intended_caps():
     case = helper()
     small = adapt(snapshot(0.083))
-    case.attach_usage(small, case.usage_json(small, project_count=10_000, name_suffix="<" * 15))
+    case.attach_usage(small, case.usage_json(small, project_count=10_000, name_suffix="<" * 19))
     assert 1_800_000 <= len(render(small).encode()) < 2_000_000
 
     xl = adapt(snapshot(1.67))

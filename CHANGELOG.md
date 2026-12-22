@@ -6,6 +6,9 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Changed
 
+- Every catalog report is about 213,000 bytes smaller, because it holds only the
+  parts of D3 that the graph uses. A report with 100 components is about half its
+  former size. The graph works as before.
 - Segments and calculated metrics now show their tags, and you can search for
   them. Before, the Tags column was empty for both. Changes and Trend report an
   edit to these tags. The embedded data and `--json` have the new optional list
