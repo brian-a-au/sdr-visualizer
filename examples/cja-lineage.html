@@ -813,6 +813,12 @@ h1 {
    opacity would swallow the highlight ring. */
 .graph-node.is-faded.is-highlighted .graph-node-symbol { opacity: 1; }
 
+/* Far out, one step of growth keeps symbols and lines about one pixel or more
+   on the screen. Resting labels are too small to read there. */
+.graph-far .graph-node-symbol { transform: scale(var(--graph-growth)); }
+.graph-far .graph-edge { stroke-width: calc(1px * var(--graph-growth)); }
+.graph-far .graph-node:not(.is-hover):not(.is-highlighted) text { display: none; }
+
 .graph-node text {
   font-family: "Söhne", "Inter", system-ui, sans-serif;
   font-size: 10px;

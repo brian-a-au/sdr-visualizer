@@ -813,6 +813,12 @@ h1 {
    opacity would swallow the highlight ring. */
 .graph-node.is-faded.is-highlighted .graph-node-symbol { opacity: 1; }
 
+/* Far out, one step of growth keeps symbols and lines about one pixel or more
+   on the screen. Resting labels are too small to read there. */
+.graph-far .graph-node-symbol { transform: scale(var(--graph-growth)); }
+.graph-far .graph-edge { stroke-width: calc(1px * var(--graph-growth)); }
+.graph-far .graph-node:not(.is-hover):not(.is-highlighted) text { display: none; }
+
 .graph-node text {
   font-family: "Söhne", "Inter", system-ui, sans-serif;
   font-size: 10px;
@@ -2508,13 +2514,28 @@ var d3=(()=>{var $e=Object.defineProperty;var Ni=Object.getOwnPropertyDescriptor
     var g = svg.append("g");
     graphState.g = g;
 
+    // The settled layout is about 150 * sqrt(nodes) wide and high. Let the user
+    // zoom out until all of it fits, with a margin; a small graph fits at 0.2.
+    var layoutSize = 170 * Math.sqrt(graphState.nodes.length);
+    var minZoom = Math.min(0.2, Math.min(width, height) / layoutSize);
     graphState.zoom = d3.zoom()
-      .scaleExtent([0.2, 6])
+      .scaleExtent([minZoom, 6])
       .on("zoom", function (event) {
         g.attr("transform", event.transform);
         g.classed("graph-labels-all", event.transform.k >= 1.4);
+        growSymbols(event.transform.k);
       });
     svg.call(graphState.zoom);
+
+    // Below a zoom of 0.2, symbols and lines would shrink to less than a pixel.
+    // Let them grow in steps of two, so that few zoom events restyle the graph.
+    var symbolGrowth = 1;
+    function growSymbols(zoom) {
+      var growth = zoom < 0.2 ? Math.pow(2, Math.ceil(Math.log2(0.3 / zoom))) : 1;
+      if (growth === symbolGrowth) return;
+      symbolGrowth = growth;
+      g.classed("graph-far", growth > 1).style("--graph-growth", growth);
+    }
 
     // Styles are inlined before this script runs, so computed custom
     // properties are the single color source for both CSS and D3 rendering.
