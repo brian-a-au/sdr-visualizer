@@ -230,7 +230,7 @@ The fixtures may diverge from sdr-grader's over time — the visualizer wants mo
 - `_optional_list` (AA) — an absent/null optional section is `[]`, but a present non-list value raises `InvalidSnapshotError` (a malformed export, not an empty one). CJA gets the same guarantee through `_section_records`.
 - `generator_version_warning` / `_version_tuple` / `TESTED_THROUGH_GENERATOR_VERSION` — the Q5 version-compat warning mechanism (1.0.0). The helper bodies are behavior-identical; the constant's *value* is per-platform and per-release by design (the newest generator version that release was validated against).
 - `_optional_timestamp` — guards `created_at`/`modified_at`: keeps the value only if it's already a non-empty string, else `None`, so `_compact` drops a non-string timestamp (an epoch int, say) instead of leaking it into the payload. Present in both `cja.py` and `aa.py` here, and mirrored into the grader's copies of both adapters — a non-string timestamp is *missing*, not a value worth coercing to a numeric string.
-- `_optional_str` (CJA only) — guards `owner` and the derived-field `data_type` at the CJA record builders that previously passed them straight through unguarded (`str(x) if x else None`, the same pattern the metric/dimension `data_type` path already used). No grader-side mirror needed for `owner`: the grader's `_normalize_owner` (governance helper, see below) already reduces a non-string owner to `None` — a different mechanism, the same outcome — so grader `owner` needs no additional guard. AA needs no `_optional_str` mirror either: its three `owner_id` builder sites and its one `data_type` site were already cast (`str(x) if x else None`) before this cycle.
+- `_optional_str` (CJA only) — guards `owner` and the derived-field `data_type` at the CJA record builders that previously passed them straight through unguarded (`str(x) if x else None`, the same pattern the metric/dimension `data_type` path already used). No grader-side mirror needed for `owner`: the grader's `_normalize_owner` (governance helper, see below) already returns text or `None`, so grader `owner` needs no additional guard. AA needs no `_optional_str` mirror either: its three `owner_id` builder sites and its one `data_type` site were already cast (`str(x) if x else None`) before this cycle.
 
 - Definition limits and string-only values — mirrored with
   [sdr-grader #179](https://github.com/brian-a-au/sdr-grader/pull/179):
@@ -288,9 +288,10 @@ fix:
 
 **Grader-only (do not port — evaluative, not descriptive):** the grader carries logic that exists only to serve its grading rules — governance signals (`_governance_approved`, `_governance_shared_to_count`, `_normalize_owner`, `_aa_governance_signals`) and inline-echo de-duplication (`_echoes_derived_field`, which drops a metric/dimension that merely re-declares a derived field so rule SCH-001 doesn't false-fire on the duplicate name). The visualizer describes rather than grades: it keeps such echoes, so it never adopts these helpers. It does not warn about an echo, which is one derived field and the one metric or dimension row with the same ID. It warns on every other duplicate component id (last-writer-wins for anatomy).
 
-**Visualizer-only owner names:** `adapters/owners.py` shows the name inside an
-owner object, with the field order that `cja_auto_sdr` uses. The grader only asks
-whether a component has an owner, through its own `_normalize_owner`.
+**Owner names:** `adapters/owners.py` shows the name inside an owner object, with
+the field order that `cja_auto_sdr` uses. The grader reads a CJA owner object in the
+same order through its own `_normalize_owner`, but there a placeholder such as
+"Unknown User" and a bare number are no owner.
 
 **Visualizer-only numeric coercion — intentional divergence, do NOT reconcile to the grader:** `_as_float` / `_as_int` are the visualizer's variant of the grader's tolerant `_safe_float` / `_safe_int`. Two deltas, both driven by visualizer-only features:
 
@@ -327,6 +328,39 @@ The `_parse_ref_list` implementation and its defensive validation are unchanged.
 The reference graph regression tests cover native/encoded arrays, collisions,
 and legacy untyped model callers. The graph-specific metadata does not require
 a matching grader model field.
+
+### Shared parity cases
+
+`tests/parity_cases/adapter-cases.json` holds made-up snapshots with the links and
+the main fields that both adapters must read from them. The original is in this
+repository, and `sdr-grader` has a copy with a recorded hash. Each project runs the
+cases in its normal tests, through its own `tests/parity_observer.py`.
+
+- The answers follow the source of the exporters and the rules on this page. Do not
+  copy them from what an adapter prints, or a mistake that both adapters make stays
+  hidden.
+- Where a tool differs, `differs` gives its answer and the reason. The reason says
+  if the difference is on purpose or a known gap.
+- When you change what an adapter reads, or an exporter writes a new shape, add or
+  change a case here first. Then copy the folder to `sdr-grader` in the linked pull
+  request.
+
+`scripts/check_adapter_parity.py` compares both adapters at two exact commits. It
+uses damaged copies of the cases, so it also finds differences that nobody wrote a
+case for:
+
+```bash
+uv run python scripts/check_adapter_parity.py \
+  --visualizer-sha <commit-sha> \
+  --grader-root ../sdr-grader --grader-sha <grader-commit-sha>
+```
+
+It fails on any difference that no entry of `KNOWN_CAUSES` in the script explains.
+Before you add an entry, decide which tool is right, and add a case with the reason.
+An entry must take out only its own cause, because the run cannot see another
+difference in the part that it takes out.
+`--private <folder>` adds real snapshots and prints totals only. Formula text, the
+order of lists and fields that only one tool has are not compared.
 
 ### Reference correctness parity (1.1.2)
 

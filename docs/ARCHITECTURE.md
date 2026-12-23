@@ -131,6 +131,8 @@ small tool install and evolve independently. Shared defensive behavior must be
 evaluated and mirrored in the same release cycle, while intentional
 visualizer-only differences stay documented and tested in
 [`ADAPTER_GUIDE.md`](ADAPTER_GUIDE.md#vendoring-parity-with-sdr-grader).
+Both projects run the same [adapter cases](ADAPTER_GUIDE.md#shared-parity-cases), and
+`scripts/check_adapter_parity.py` compares the two adapters before a release.
 
 `render/color_packs.py` is also a shared runtime path. Its
 `color_pack_contract_snapshot()` exposes only the ordered catalog, ordered

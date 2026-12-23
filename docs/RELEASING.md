@@ -186,7 +186,7 @@ which triggers applied and which did not.
 | Trigger | It applies when the release changes | Check | Matrix rows |
 |---|---|---|---|
 | Input | `adapters/`, `input/`, `core/models.py`, `core/structure_limits.py`, or a generator version marker | Fresh snapshots from the current released generators and the private corpus run, as in [Upstream compatibility and private corpus](#upstream-compatibility-and-private-corpus), and the upstream freshness check | R6, R17, R37 |
-| Shared code | a shared runtime path or `render/color_packs.py`, as listed in [Sibling parity](#sibling-parity) | The sibling parity review and, for color packs, the comparator | R18, R37 |
+| Shared code | a shared runtime path or `render/color_packs.py`, as listed in [Sibling parity](#sibling-parity) | The sibling parity review and the comparator for adapters or for color packs | R18, R37 |
 | Adobe | code that calls Adobe or runs a live generator: `usage/`, `input/shell_out.py`, the live modes of the CLI, or `cja-lineage --live` | A live check by the owner of each changed path, e.g., a fresh live CJA Workspace collection | R1 |
 | Dependencies | the runtime dependencies or the pins of an extra in `pyproject.toml` | The runtime dependency export and audit in [Local verification](#local-verification) | R14 |
 | Sharing | the README sharing guidance, or a new output that can hold customer data | The README sharing review | R16 |
@@ -488,6 +488,22 @@ sibling code change required**; a new sibling PR and merge are not required for
 this limited case. This is not diff-backed N/A. Any other shared-runtime change
 follows the linked green, merged sibling requirement above. Color-pack comparator
 requirements remain unchanged.
+
+For `adapters/` and `core/models.py`, run the adapter comparator on the candidate
+and the linked grader commit, with the private corpus:
+
+```bash
+uv run python scripts/check_adapter_parity.py \
+  --visualizer-sha <candidate-commit-sha> \
+  --grader-root ../sdr-grader --grader-sha <linked-grader-commit-sha> \
+  --private tests/fixtures/private
+```
+
+It reads both adapters at the full commit SHAs, never the working trees. A new
+difference, a crash of an adapter or different copies of the
+[shared parity cases](ADAPTER_GUIDE.md#shared-parity-cases) block the release. Record
+the exit code and the totals. For real snapshots it prints totals only, so its
+output is safe to post.
 
 For `render/color_packs.py`, both repositories must export the same shared
 contract snapshot: `catalog` (`default`, `ADBE`, `OMTR`, `BLUE` in
