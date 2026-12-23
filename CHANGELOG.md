@@ -4,6 +4,12 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-23
+
+This release fixes Workspace usage collection, AA segment links and the zoom of
+the reference graph, and makes a collection and a trend faster. No limit, schema,
+exit code or credential changes.
+
 ### Changed
 
 - A Workspace usage collection is faster. It keeps one connection to Adobe open
@@ -1591,7 +1597,8 @@ The following are explicitly internal and may change without notice:
 - Workspace project visualization (v0.4)
 - Schema map view (v0.5)
 
-[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.8.1...HEAD
+[1.8.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.8.1
 [1.8.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.8.0
 [1.7.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.7.1
 [1.7.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.7.0
