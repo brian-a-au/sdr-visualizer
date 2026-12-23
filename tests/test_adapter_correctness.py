@@ -239,6 +239,45 @@ def test_saved_segment_scope_and_malformed_event_keep_descriptive_fallback():
     assert tree["target_id"] is None
 
 
+@pytest.mark.parametrize("where", ["calculated metric", "segment"])
+@pytest.mark.parametrize("key", ["name", "segment_id", "id"])
+def test_every_id_key_of_a_segment_node_links_the_segment(where, key):
+    """Anatomy reads all three keys, so the graph and "Used by" must agree with it."""
+    snap = aa_case()
+    node = {"func": "segment", key: "segments/page"}
+    if where == "calculated metric":
+        source = snap["calculated_metrics"][0]
+        source["definition"]["formula"] = {
+            **node,
+            "metric": {"func": "metric", "name": "metrics/revenue"},
+        }
+    else:
+        source = {"id": "segments/other", "name": "Other"}
+        source["definition"] = {"func": "container", "context": "hits", "pred": node}
+        snap["segments"].append(source)
+    payload = build_payload(aa_adapt(snap))
+    targets = [e["target"] for e in payload["graph"]["edges"] if e["source"] == source["id"]]
+    assert "segments/page" in targets
+    used = next(s for s in payload["segments"] if s["id"] == "segments/page")
+    assert used["in_degree"] == 1
+
+
+def test_segment_id_wins_over_a_display_name():
+    """Both exporters read segment_id as the ID, so a name next to it is only a label."""
+    snap = aa_case()
+    node = {"func": "segment", "segment_id": "segments/page", "name": "Page views"}
+    snap["calculated_metrics"][0]["definition"]["formula"] = {
+        **node,
+        "metric": {"func": "metric", "name": "metrics/revenue"},
+    }
+    snap["segments"].append({"id": "segments/other", "name": "Other", "definition": node})
+    payload = build_payload(aa_adapt(snap))
+    used = next(s for s in payload["segments"] if s["id"] == "segments/page")
+    assert used["in_degree"] == 2
+    assert payload["formula_trees"]["calc/ratio"]["resolved_id"] == "segments/page"
+    assert payload["segment_trees"]["segments/other"]["resolved_id"] == "segments/page"
+
+
 def test_typed_metric_cannot_link_dimension_with_matching_id():
     snap = aa_case()
     snap["calculated_metrics"][0]["definition"]["formula"] = {

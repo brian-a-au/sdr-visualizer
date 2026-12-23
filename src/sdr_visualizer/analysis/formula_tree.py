@@ -88,7 +88,7 @@ def _walk(node: Any) -> dict[str, Any]:
             "segment_id": next(
                 (
                     value
-                    for key in ("name", "segment_id", "id")
+                    for key in ("segment_id", "name", "id")
                     if (value := text_or_none(node.get(key)))
                 ),
                 "",

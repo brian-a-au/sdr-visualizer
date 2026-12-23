@@ -297,7 +297,9 @@ def _extract_aa_references(
             elif func == "segment" and not any(
                 k in node for k in ("container", "pred", "definition")
             ):
-                add("segment", _text(node.get("name")) or _text(node.get("id")))
+                # The same keys in the same order as the anatomy tree.
+                keys = ("segment_id", "name", "id")
+                add("segment", next(filter(None, (_text(node.get(k)) for k in keys)), None))
             for key, value in node.items():
                 if include_args and key == "args" and isinstance(value, list):
                     for arg in value:
