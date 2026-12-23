@@ -19,7 +19,11 @@ from sdr_visualizer.core.structure_limits import (
 )
 from sdr_visualizer.core.workspace_usage import MAX_PROJECT_DETAILS
 
-MAX_IPC_BYTES = 64 * 1024 * 1024
+# The definitions of one collection, after unneeded fields are removed.
+MAX_PROJECT_BYTES = 64 * 1024 * 1024
+# One transfer between processes. It also holds the progress messages, or the IDs
+# of the requested components, next to the most definitions.
+MAX_IPC_BYTES = MAX_PROJECT_BYTES + 8 * 1024 * 1024
 # Deadlines that the parent process keeps for the two workers.
 API_SECONDS = 600
 MATCHING_SECONDS = 120

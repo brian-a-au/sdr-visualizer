@@ -437,10 +437,44 @@ def test_detail_and_source_caps_retain_prior_projects(monkeypatch):
     result = run(Scripted(details={p["id"]: p for p in ps}), project_ids=[p["id"] for p in ps])
     assert len(result["projects"]) == MAX_PROJECT_DETAILS == 1_000
     assert result["retrieval"]["status"] == "partial"
-    assert collector.LIMITATIONS["cap"] in result["retrieval"]["limitations"]
-    monkeypatch.setattr(collector, "MAX_IPC_BYTES", 66000)
+    assert result["retrieval"]["limitations"] == [collector.LIMITATIONS["projects"]]
+    monkeypatch.setattr(collector, "MAX_PROJECT_BYTES", 500)
     result = run(Scripted(details={p["id"]: p for p in ps}), project_ids=[p["id"] for p in ps[:3]])
     assert len(result["projects"]) < 3
+    assert result["retrieval"]["limitations"] == [collector.LIMITATIONS["cap"]]
+
+
+def test_more_projects_than_the_limit_are_named_as_the_reason():
+    ps = [synthetic_project(f"p{i:04}") for i in range(1000)]
+    details = {p["id"]: p for p in ps}
+    for total, expected in ((1000, []), (1001, [collector.LIMITATIONS["projects"]])):
+        pages = [page(ps[i * 50 : (i + 1) * 50], number=i, total=total) for i in range(20)]
+        result = run(Scripted(pages, details))
+        assert result["retrieval"]["projects_fetched"] == 1_000
+        assert result["retrieval"]["limitations"] == expected
+    assert "1,000" in collector.LIMITATIONS["projects"]
+
+
+def test_an_unavailable_project_does_not_make_the_index_incomplete():
+    ps = [synthetic_project("p"), synthetic_project("q")]
+    denied = TransportError(failure="permission_denied", status=403)
+    result = run(Scripted([page(ps)], {"p": ps[0], "q": denied}))
+    assert result["retrieval"]["limitations"] == [collector.LIMITATIONS["detail"]]
+    assert result["retrieval"]["status"] == "partial"
+
+
+def test_the_most_project_data_leaves_room_for_everything_sent_with_it():
+    """A full set of projects goes to the parent and to the SDK worker next to other data."""
+    room = collector.MAX_IPC_BYTES - collector.MAX_PROJECT_BYTES
+    # The longest IDs that a run accepts, at six bytes for each character.
+    components = [{"type": "calculated_metric", "id": "\u00e9" * 512} for _ in range(2000)]
+    assert len(collector.bounded_json(components)) + 4096 < room
+    everything = [*collector.LIMITATIONS.values(), collector.CLOCK_REVERSAL_LIMITATION]
+    progress = {"kind": "progress", "retrieval": retrieval(limitations=everything)}
+    wrapper = {"kind": "project", "project": {}, "received_at": "2026-09-12T12:00:00Z"}
+    attempt = {"kind": "attempt", "count": MAX_REQUEST_ATTEMPTS}
+    messages = sum(len(collector.bounded_json(m)) + 1 for m in (progress, wrapper, attempt))
+    assert messages * MAX_REQUEST_ATTEMPTS < room
 
 
 def request(platform="cja", project_ids=None):

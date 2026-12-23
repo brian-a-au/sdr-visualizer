@@ -151,3 +151,49 @@ def test_collector_keeps_the_result_and_warns(monkeypatch):
         "2,000 components have more matching projects than the report can hold; "
         "their lists are shortened, and each one states its full count"
     ]
+
+
+@pytest.mark.parametrize(
+    ("limit", "advice"),
+    [("projects", "--workspace-usage-project"), ("cap", "--workspace-usage-project"), (None, None)],
+)
+def test_collector_warns_when_projects_are_left_out(monkeypatch, limit, advice):
+    impl, value = large_catalog(5, ["unused"])
+    found = projects(3)
+    now = "2026-09-12T12:00:00Z"
+    acquired = {
+        "projects": found,
+        "checked_at": now,
+        "failure": None,
+        "retrieval": {
+            "status": "partial" if limit else "complete",
+            "started_at": now,
+            "finished_at": now,
+            "include_type": "all",
+            "request_attempts": 6,
+            "pages_fetched": 1,
+            "projects_discovered": 4 if limit else 3,
+            "projects_fetched": 3,
+            "projects_failed": 0,
+            "limitations": [collector.LIMITATIONS[limit]] if limit else [],
+        },
+    }
+    records = [
+        collector.candidate_record(component, now, found)
+        for component in value["requested_components"]
+    ]
+    for key in ("ORG_ID", "CLIENT_ID", "SECRET", "SCOPES"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(collector, "_acquire", lambda *_: acquired)
+    monkeypatch.setattr(collector, "match_projects", lambda *_: MatchResult(records, []))
+    said = []
+    collector.collect_workspace_usage(
+        impl, organization_context="org", report=lambda *pair: said.append(pair)
+    )
+    warnings = [text for kind, text in said if kind == "warning"]
+    if limit is None:
+        assert warnings == []
+    else:
+        assert len(warnings) == 1
+        assert warnings[0].startswith(collector.LIMITATIONS[limit])
+        assert advice in warnings[0]
