@@ -4,6 +4,12 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- A Workspace usage collection sends a request once more after a dropped
+  connection or a timeout. Before, one such error while it listed the projects
+  lost every project that was not listed yet.
+
 ## [1.8.0] - 2026-12-22
 
 This release raises published limits: the projects that a Workspace usage
