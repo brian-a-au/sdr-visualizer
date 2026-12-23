@@ -10,6 +10,8 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   in place of a new one for each request, and it checks each project definition
   fewer times. In a synthetic test with 1,000 projects, the checks took 8 seconds
   of processor time in place of 59.
+- The check of a snapshot's structure is faster. A trend of 60 synthetic snapshots
+  with 10,000 components takes 10% to 16% less time. The limits are the same.
 
 ### Fixed
 
