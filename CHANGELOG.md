@@ -4,6 +4,11 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- The check of a snapshot's structure is faster. A trend of 60 synthetic snapshots
+  with 10,000 components takes 10% to 16% less time. The limits are the same.
+
 ## [1.8.0] - 2026-12-22
 
 This release raises published limits: the projects that a Workspace usage
