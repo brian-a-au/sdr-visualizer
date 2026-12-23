@@ -14,7 +14,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import pytest
-from browser_support import launch_browser
+from browser_support import PageKeeper, launch_browser
 from conftest import extract_payload
 
 playwright_sync = pytest.importorskip("playwright.sync_api")
@@ -43,8 +43,8 @@ def _wait_for_change_rows(page, count: int) -> None:
 
 
 @pytest.fixture(scope="module", params=["chromium", "webkit"])
-def browser_page(request):
-    """One page per engine; every test in this module runs on both.
+def pages(request):
+    """One browser per engine; every test in this module runs on both.
 
     The perf budgets (scripts/perf_browser_check.py) stay chromium-only —
     §6 numbers were set against Chromium. This fixture is about functional
@@ -54,9 +54,14 @@ def browser_page(request):
     with playwright_sync.sync_playwright() as pw:
         browser = launch_browser(pw, request.param)
         try:
-            yield browser.new_page()
+            yield PageKeeper(browser)
         finally:
             browser.close()
+
+
+@pytest.fixture
+def browser_page(pages, request):
+    yield from pages.for_test(request)
 
 
 def _render_to(tmp_path: Path, fixture_name: str, name: str = "out.html") -> Path:

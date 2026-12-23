@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from browser_support import record_failure
 
 REPO = Path(__file__).resolve().parent.parent
 GENERATED_FIXTURES = [
@@ -21,6 +22,9 @@ GENERATED_FIXTURES = [
         REPO / "scripts" / "generate_aa_large_fixture.py",
     ),
 ]
+
+
+pytest_runtest_makereport = record_failure
 
 
 def pytest_configure(config):  # noqa: ARG001

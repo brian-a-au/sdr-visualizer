@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
-from browser_support import launch_browser
+from browser_support import PageKeeper, launch_browser
 
 playwright_sync = pytest.importorskip("playwright.sync_api")
 
@@ -28,20 +28,19 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture(scope="module", params=["chromium", "webkit"])
-def lineage_page(request):
+def pages(request):
     with playwright_sync.sync_playwright() as pw:
         browser = launch_browser(pw, request.param)
         try:
-            yield browser.new_page()
+            yield PageKeeper(browser)
         finally:
             browser.close()
 
 
-@pytest.fixture(autouse=True)
-def reset_lineage_media(lineage_page):
-    lineage_page.emulate_media(media="screen", reduced_motion="no-preference")
-    yield
-    lineage_page.emulate_media(media="screen", reduced_motion="no-preference")
+@pytest.fixture
+def lineage_page(pages, request):
+    pages.page.emulate_media(media="screen", reduced_motion="no-preference")
+    yield from pages.for_test(request)
 
 
 def _render_to(tmp_path: Path, fixture: str, name: str = "lineage.html") -> Path:
