@@ -41,6 +41,7 @@ from sdr_visualizer.usage.normalize import (
     EXCLUDED_PROJECTS_LIMITATION,
     MATCHING_SECONDS,
     MAX_IPC_BYTES,
+    MAX_PROJECT_BYTES,
     SDK_VERSIONS,
     bounded_json,
     bounded_lifetime,
@@ -56,6 +57,8 @@ from sdr_visualizer.usage.transport import BoundedTransport, TransportError, dec
 LIMITATIONS = {
     "index": "Workspace project index traversal was incomplete",
     "detail": "Some Workspace project details were unavailable or inconsistent",
+    "projects": f"The checked scope holds more than {MAX_PROJECT_DETAILS:,} projects; "
+    f"only {MAX_PROJECT_DETAILS:,} were read",
     "cap": "Workspace project collection reached its source-data budget",
     "worker": "Workspace API collection was interrupted or exceeded its deadline",
     "access": "Workspace resource inaccessible",
@@ -232,7 +235,6 @@ def collect_api(
     source_bytes = 0
     last_receipt = retrieval["started_at"]
     failure = None
-    index_complete = project_ids is not None
 
     def progress(received_at=None, project=None):
         nonlocal last_receipt
@@ -301,18 +303,18 @@ def collect_api(
                         raise TransportError("Workspace project index identities conflict")
                     previous_ids = set(index)
                     if last:
-                        index_complete = True
                         break
                 except TransportError as exc:
                     failure = exc.failure
                     _limit(retrieval, LIMITATIONS["index"])
                     break
-            if not index_complete:
-                _limit(retrieval, LIMITATIONS["index"])
+            else:
+                # Every page was full and Adobe has more.
+                _limit(retrieval, LIMITATIONS["projects"])
         else:
             index = dict.fromkeys(sorted(project_ids))
         if len(index) > MAX_PROJECT_DETAILS:
-            _limit(retrieval, LIMITATIONS["cap"])
+            _limit(retrieval, LIMITATIONS["projects"])
         for identity in sorted(index)[:MAX_PROJECT_DETAILS]:
             attempts_before = transport.request_attempts
             fetched = False
@@ -339,7 +341,7 @@ def collect_api(
                             emit({"kind": "limitation", "value": EXCLUDED_PROJECTS_LIMITATION})
                     progress(receipt.received_at)
                     continue
-                if source_bytes + size > MAX_IPC_BYTES - 65536:
+                if source_bytes + size > MAX_PROJECT_BYTES:
                     _limit(retrieval, LIMITATIONS["cap"])
                     progress(receipt.received_at)
                     break
@@ -360,8 +362,6 @@ def collect_api(
                     or transport.request_attempts >= MAX_REQUEST_ATTEMPTS
                 ):
                     break
-        if not index_complete or retrieval["projects_fetched"] != retrieval["projects_discovered"]:
-            _limit(retrieval, LIMITATIONS["index"])
     except TransportError as exc:
         failure = exc.failure
         _limit(
@@ -799,6 +799,14 @@ def collect_workspace_usage(
         if report is not None:
             report("info", source.describe(acquired.get("client_id")))
         retrieval = acquired["retrieval"]
+        if report is not None:
+            for reason in ("projects", "cap"):
+                if LIMITATIONS[reason] in retrieval["limitations"]:
+                    report(
+                        "warning",
+                        f"{LIMITATIONS[reason]}; "
+                        "use --workspace-usage-project ID to choose the projects",
+                    )
         limitations = list(retrieval["limitations"]) + acquired.get("matching_limitations", [])
         # Ask the SDK about a shared derived-field ID once, under its metric or
         # dimension type, then give the derived-field entry the same result.

@@ -16,6 +16,15 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 - A Workspace usage collection sends a request once more after a dropped
   connection or a timeout. Before, one such error while it listed the projects
   lost every project that was not listed yet.
+- A Workspace usage collection with close to 64 MiB of project definitions is no
+  longer discarded. Before, the matching could reject the full set together with
+  the list of components, and the run stopped with exit code 3.
+- A Workspace usage collection that leaves out projects now prints a warning. It
+  names the limit of 1,000 projects or the limit on the size of the definitions.
+  Before, an account with more than 1,000 projects got no message on the terminal.
+- The limits in the report name the right reason. One project that Adobe does not
+  show no longer adds "index traversal was incomplete", and a full collection no
+  longer says that it was interrupted.
 
 ## [1.8.0] - 2026-12-22
 
