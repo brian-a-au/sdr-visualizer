@@ -9,6 +9,7 @@ import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from http.cookiejar import DefaultCookiePolicy
 from urllib.parse import quote, unquote, urlsplit
 
 from sdr_visualizer.core.workspace_usage import MAX_REQUEST_ATTEMPTS
@@ -105,6 +106,7 @@ class BoundedTransport:
         self.request_attempts = self.transferred_bytes = 0
         self.on_attempt = on_attempt
         self.active = False
+        self.session = None
 
     def route_url(self, kind, identifier=None):
         suffixes = {
@@ -170,6 +172,10 @@ class BoundedTransport:
 
         requests.Session.request = guarded
         self.active = True
+        # One session keeps its connection, so a request needs no new handshake.
+        self.session = requests.Session()
+        self.session.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
+        self._restrict(self.session)
         return self
 
     def __exit__(self, *_):
@@ -177,10 +183,22 @@ class BoundedTransport:
 
         requests.Session.request = self.original
         self.active = False
+        self.session.close()
 
-    def _request(self, session, method, url, **kwargs):
+    @staticmethod
+    def _restrict(session):
+        """Drop every setting that could redirect, authenticate or repeat a request."""
         from requests.adapters import HTTPAdapter
 
+        session.trust_env = False
+        session.adapters.clear()
+        session.proxies = {}
+        session.cert = None
+        session.auth = None
+        session.hooks = {"response": []}
+        session.mount("https://", HTTPAdapter(max_retries=0))
+
+    def _request(self, session, method, url, **kwargs):
         self.validate_route(method, url)
         if (
             method == "GET"
@@ -189,14 +207,9 @@ class BoundedTransport:
             and kwargs.get("headers", {}).get("x-proxy-global-company-id") != self.company_id
         ):
             raise TransportError("Company request context mismatch")
-        # Reset sessions built by SDKs (whose adapters otherwise enforce their own retries).
-        session.trust_env = False
-        session.adapters.clear()
-        session.proxies = {}
-        session.cert = None
-        session.auth = None
-        session.hooks = {"response": []}
-        session.mount("https://", HTTPAdapter(max_retries=0))
+        if session is not self.session:
+            # Sessions built by SDKs have adapters that enforce their own retries.
+            self._restrict(session)
         kwargs = {key: val for key, val in kwargs.items() if key in ("headers", "params", "data")}
         kwargs.update(timeout=(5, 15), verify=True, allow_redirects=False, stream=True)
 
@@ -266,10 +279,7 @@ class BoundedTransport:
         raise TransportError("Workspace retry budget exhausted")
 
     def get_json(self, url, headers=None, params=None):
-        import requests
-
         if not self.active:
             raise RuntimeError("Transport guard is required")
-        with requests.Session() as session:
-            response = session.get(url, headers=headers or {}, params=params)
+        response = self.session.get(url, headers=headers or {}, params=params)
         return Receipt(response.status_code, response.json(), response.workspace_received_at)

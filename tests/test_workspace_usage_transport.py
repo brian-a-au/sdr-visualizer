@@ -326,3 +326,51 @@ def test_attempt_observer_precedes_send_even_when_transport_stalls(monkeypatch):
         with pytest.raises(TransportError):
             transport.get_json(transport.route_url("projects"))
     assert observed == sent == [1, 2]
+
+
+def test_requests_share_one_connection_and_keep_no_cookies(monkeypatch):
+    """A new connection for each of up to 1,280 requests takes most of the time of a run."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    import requests
+
+    connections, cookies = [], []
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def setup(self):
+            connections.append(self.client_address)
+            super().setup()
+
+        def do_GET(self):
+            cookies.append(self.headers.get("Cookie"))
+            body = b'{"ok":true}'
+            self.send_response(200)
+            self.send_header("Set-Cookie", "tracking=1; Path=/")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    send = requests.adapters.HTTPAdapter.send
+
+    def send_to_the_local_server(self, request, **kw):
+        request.url = f"http://127.0.0.1:{server.server_port}/"
+        return send(self, request, **kw)
+
+    monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", send_to_the_local_server)
+    try:
+        with BoundedTransport("cja") as transport:
+            for _ in range(3):
+                assert transport.get_json(transport.route_url("projects")).data == {"ok": True}
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert len(connections) == 1
+    assert cookies == [None, None, None]

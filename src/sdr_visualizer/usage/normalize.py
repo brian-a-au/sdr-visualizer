@@ -13,13 +13,14 @@ from typing import Any
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.structure_limits import (
+    MAX_STRUCTURE_DEPTH,
     MAX_STRUCTURE_NODES,
-    validate_structure,
     validate_unicode_scalars,
 )
 from sdr_visualizer.core.workspace_usage import MAX_PROJECT_DETAILS
 
 MAX_IPC_BYTES = 64 * 1024 * 1024
+MAX_TEXT_CHARACTERS = 2 * 1024 * 1024
 # Deadlines that the parent process keeps for the two workers.
 API_SECONDS = 600
 MATCHING_SECONDS = 120
@@ -86,38 +87,62 @@ class MatchResult:
     limitations: list[str] = field(default_factory=list)
 
 
+def _check_json(value: Any, *, max_nodes: int, maximum: int) -> None:
+    """Hold a value to the JSON types and the limits in one walk, before it is encoded."""
+    stack = [(value, 0)]
+    nodes = size = 0
+    while stack:
+        item, depth = stack.pop()
+        nodes += 1
+        if depth > MAX_STRUCTURE_DEPTH:
+            raise InvalidSnapshotError(
+                f"Workspace SDK input exceeds the maximum structure depth of {MAX_STRUCTURE_DEPTH}"
+            )
+        if nodes > max_nodes:
+            raise InvalidSnapshotError(
+                f"Workspace SDK input exceeds the maximum of {max_nodes:,} nodes"
+            )
+        if isinstance(item, str):
+            size += _check_text(item)
+        elif isinstance(item, dict):
+            for key in item:
+                if not isinstance(key, str):
+                    raise InvalidSnapshotError("Workspace SDK input requires string keys")
+                size += _check_text(key)
+            stack.extend([(child, depth + 1) for child in item.values()])
+        elif isinstance(item, list):
+            stack.extend([(child, depth + 1) for child in item])
+        elif isinstance(item, float):
+            if not math.isfinite(item):
+                raise InvalidSnapshotError("Workspace SDK input contains a nonfinite value")
+        elif item is not None and not isinstance(item, int):
+            raise InvalidSnapshotError("Workspace SDK input contains a non-JSON value")
+        if size > maximum:
+            raise InvalidSnapshotError("Workspace SDK JSON exceeds byte limit")
+
+
+def _check_text(text: str) -> int:
+    if len(text) > MAX_TEXT_CHARACTERS:
+        raise InvalidSnapshotError("Workspace SDK input string exceeds limit")
+    if not text.isascii():
+        validate_unicode_scalars(text, label="Workspace SDK input")
+    return len(text)
+
+
+def _encode(value: Any, maximum: int = MAX_IPC_BYTES) -> bytes:
+    """Encode a value that _check_json accepted."""
+    output = json.dumps(value, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
+    if len(output) > maximum:
+        raise InvalidSnapshotError("Workspace SDK JSON exceeds byte limit")
+    return output.encode("ascii")
+
+
 def bounded_json(
     value: Any, maximum: int = MAX_IPC_BYTES, *, max_nodes: int = MAX_STRUCTURE_NODES
 ) -> bytes:
-    """Check structure/scalars before allocating a bounded encoded representation."""
-    validate_structure(value, label="Workspace SDK input", max_nodes=max_nodes)
-    validate_unicode_scalars(value, label="Workspace SDK input")
-    stack = [value]
-    while stack:
-        item = stack.pop()
-        if isinstance(item, dict):
-            if any(not isinstance(key, str) for key in item):
-                raise InvalidSnapshotError("Workspace SDK input requires string keys")
-            stack.extend(item.keys())
-            stack.extend(item.values())
-        elif isinstance(item, list):
-            stack.extend(item)
-        elif isinstance(item, str):
-            if len(item) > 2 * 1024 * 1024:
-                raise InvalidSnapshotError("Workspace SDK input string exceeds limit")
-        elif item is not None and not isinstance(item, (bool, int, float)):
-            raise InvalidSnapshotError("Workspace SDK input contains a non-JSON value")
-        elif isinstance(item, float) and not math.isfinite(item):
-            raise InvalidSnapshotError("Workspace SDK input contains a nonfinite value")
-    output = bytearray()
-    for part in json.JSONEncoder(
-        ensure_ascii=True, allow_nan=False, separators=(",", ":")
-    ).iterencode(value):
-        encoded = part.encode("ascii")
-        if len(output) + len(encoded) > maximum:
-            raise InvalidSnapshotError("Workspace SDK JSON exceeds byte limit")
-        output.extend(encoded)
-    return bytes(output)
+    """Check structure and text, then return the encoded value within ``maximum`` bytes."""
+    _check_json(value, max_nodes=max_nodes, maximum=maximum)
+    return _encode(value, maximum)
 
 
 def identifier(value: Any) -> bool:
@@ -139,8 +164,7 @@ def sanitize_projects(platform: str, projects: list[dict]) -> tuple[list[dict], 
         raise InvalidSnapshotError("Workspace SDK platform or project count is invalid")
     # Bound even ignored fields before sanitization, without serializing owner metadata.
     for project in projects:
-        validate_structure(project, label="Workspace SDK project")
-    validate_unicode_scalars(projects, label="Workspace SDK projects")
+        _check_json(project, max_nodes=MAX_STRUCTURE_NODES, maximum=MAX_IPC_BYTES)
     accepted = {}
     excluded = False
     for project in projects:
@@ -179,7 +203,7 @@ def sanitize_projects(platform: str, projects: list[dict]) -> tuple[list[dict], 
             raise InvalidSnapshotError("Workspace SDK project identities conflict")
         accepted[clean["id"]] = clean
     result = [accepted[key] for key in sorted(accepted)]
-    bounded_json(result, max_nodes=MAX_PROJECT_SET_NODES)
+    _encode(result)
     return result, [EXCLUDED_PROJECTS_LIMITATION] if excluded else []
 
 
