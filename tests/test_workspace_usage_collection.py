@@ -295,6 +295,45 @@ def test_malformed_index_entry_does_not_stop_later_pages():
     assert result["retrieval"]["status"] == "partial"
 
 
+def test_one_dropped_connection_does_not_lose_the_rest_of_the_index(monkeypatch):
+    """A long collection sends many requests, so one of them can meet a network error."""
+    import requests
+
+    projects = [synthetic_project(f"p{index:03d}") for index in range(120)]
+    dropped = []
+
+    class Response:
+        status_code, headers = 200, {}
+
+        def __init__(self, data):
+            self.body = json.dumps(data).encode()
+
+        def iter_content(self, chunk_size):
+            yield self.body
+
+        def close(self):
+            pass
+
+    def fake(session, method, url, **kw):
+        name = url.rsplit("/", 1)[1]
+        if name == "dv":
+            return Response({"id": "dv"})
+        if name != "projects":
+            return Response(projects[int(name[1:])])
+        number = kw["params"]["page"]
+        if number == 1 and not dropped:
+            dropped.append(number)
+            raise requests.exceptions.ConnectionError("reset")
+        return Response(page(projects[number * 50 : number * 50 + 50], number, 120))
+
+    monkeypatch.setattr(requests.Session, "request", fake)
+    with BoundedTransport("cja") as transport:
+        result = collect_api(transport, {}, platform="cja", instance_id="dv", org_id="org")
+    assert dropped == [1]
+    assert result["retrieval"]["projects_fetched"] == 120
+    assert result["failure"] is None
+
+
 def test_rate_limit_stops_further_project_requests():
     projects = [synthetic_project(f"p{index}") for index in range(5)]
     details = {p["id"]: p for p in projects}

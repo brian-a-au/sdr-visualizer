@@ -94,6 +94,75 @@ def test_request_exception_count_and_guard_restoration(monkeypatch):
     assert requests.Session.request is fake
 
 
+def _flaky(monkeypatch, *replies):
+    """Answer each request with the next reply; an exception is raised."""
+    import requests
+
+    calls = []
+
+    def fake(session, method, url, **kw):
+        reply = replies[len(calls)]
+        calls.append(method)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(requests.Session, "request", fake)
+    return calls
+
+
+class BrokenBody(FakeResponse):
+    """A response whose connection drops while the body arrives."""
+
+    def iter_content(self, chunk_size):
+        import requests
+
+        yield b'{"ok"'
+        raise requests.exceptions.ChunkedEncodingError("secret")
+
+
+@pytest.mark.parametrize("error", ["ConnectionError", "ConnectTimeout", "ReadTimeout", "body"])
+def test_one_network_error_is_retried(monkeypatch, error):
+    import requests
+
+    first = BrokenBody() if error == "body" else getattr(requests.exceptions, error)("secret")
+    _flaky(monkeypatch, first, FakeResponse())
+    with BoundedTransport("cja") as transport:
+        assert transport.get_json(transport.route_url("projects")).data == {"ok": True}
+        assert transport.request_attempts == 2
+
+
+def test_a_second_network_error_stops_the_request(monkeypatch):
+    import requests
+
+    _flaky(monkeypatch, *[requests.exceptions.ConnectionError("secret")] * 2)
+    with BoundedTransport("cja") as transport:
+        with pytest.raises(TransportError, match="transport failed") as error:
+            transport.get_json(transport.route_url("projects"))
+        assert "secret" not in str(error.value)
+        assert transport.request_attempts == 2
+
+
+def test_a_certificate_error_is_not_retried(monkeypatch):
+    import requests
+
+    _flaky(monkeypatch, requests.exceptions.SSLError("secret"))
+    with BoundedTransport("cja") as transport:
+        with pytest.raises(TransportError):
+            transport.get_json(transport.route_url("projects"))
+        assert transport.request_attempts == 1
+
+
+def test_a_network_error_close_to_the_deadline_is_not_retried(monkeypatch):
+    import requests
+
+    _flaky(monkeypatch, requests.exceptions.ReadTimeout("secret"))
+    with BoundedTransport("cja", deadline_seconds=15) as transport:
+        with pytest.raises(TransportError):
+            transport.get_json(transport.route_url("projects"))
+        assert transport.request_attempts == 1
+
+
 def test_attempt_limit(monkeypatch):
     import requests
 
@@ -208,12 +277,14 @@ def test_invalid_context_and_inactive_guard():
         transport.__enter__()
 
 
-def test_oauth_never_retries(monkeypatch):
+@pytest.mark.parametrize("failure", ["status", "network"])
+def test_oauth_never_retries(monkeypatch, failure):
     import requests
 
     from sdr_visualizer.usage.transport import TOKEN_URL
 
-    monkeypatch.setattr(requests.Session, "request", lambda *a, **kw: FakeResponse(status=503))
+    network_error = requests.exceptions.ConnectionError("secret")
+    _flaky(monkeypatch, FakeResponse(status=503) if failure == "status" else network_error)
     with BoundedTransport("cja") as transport:
         with pytest.raises(TransportError):
             requests.post(TOKEN_URL)
@@ -239,18 +310,19 @@ def test_encoded_traversal_is_rejected(identifier):
 def test_attempt_observer_precedes_send_even_when_transport_stalls(monkeypatch):
     import requests
 
-    observed = []
+    observed, sent = [], []
 
     def failure(*args, **kwargs):
-        assert observed == [1]
+        # Each attempt is reported before it is sent, the retry included.
+        sent.append(len(observed))
         raise requests.Timeout("private transport detail")
 
     monkeypatch.setattr(requests.Session, "request", failure)
     with BoundedTransport("cja", on_attempt=observed.append) as transport:
         with pytest.raises(TransportError):
             transport.get_json(transport.route_url("projects"))
-        assert transport.request_attempts == 1
+        assert observed == sent == [1, 2]
         transport.request_attempts = MAX_REQUEST_ATTEMPTS
         with pytest.raises(TransportError):
             transport.get_json(transport.route_url("projects"))
-    assert observed == [1]
+    assert observed == sent == [1, 2]
