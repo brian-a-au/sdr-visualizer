@@ -263,10 +263,11 @@ visualizer still reads references through `_parse_ref_list` and its typed
 `reference_types`. Whether to adopt #63 is an open reference-correctness
 question, not a defensive-coercion fix.
 
-**Not yet in sdr-grader:** the AA adapter reads the segment that a `segment` node
-names by `segment_id`, `name` or `id`, as `aa_auto_sdr` does for `segment_id`.
-The grader's `_aa_node_refs` reads only `segment-ref` nodes, so it needs the same
-change.
+**Different on purpose since sdr-grader #261 (`20d09fe`):** both AA adapters
+read the segment that a `segment` node names by `segment_id`, as `aa_auto_sdr`
+does, and accept `id` when it is missing. The visualizer also reads `name`,
+between the two. The grader does not, because a label that is read as an ID would
+be scored as a broken reference.
 
 **Reviewed for 1.2.8 and not mirrored:** sdr-grader 1.7.0 also changed these
 shared paths. Each is a deliberate project difference, not a missed defensive
