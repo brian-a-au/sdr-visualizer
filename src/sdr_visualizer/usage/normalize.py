@@ -20,10 +20,11 @@ from sdr_visualizer.core.structure_limits import (
 from sdr_visualizer.core.workspace_usage import MAX_PROJECT_DETAILS
 
 MAX_IPC_BYTES = 64 * 1024 * 1024
-MAX_TEXT_CHARACTERS = 2 * 1024 * 1024
 # Deadlines that the parent process keeps for the two workers.
 API_SECONDS = 600
 MATCHING_SECONDS = 120
+# One string of a project definition.
+MAX_TEXT_CHARACTERS = 2 * 1024 * 1024
 # The node limit holds for one API response. A set of projects is bounded by
 # MAX_IPC_BYTES instead, because every JSON value takes a byte.
 MAX_PROJECT_SET_NODES = MAX_IPC_BYTES
