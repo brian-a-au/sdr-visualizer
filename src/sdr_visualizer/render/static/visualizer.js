@@ -1029,13 +1029,28 @@
     var g = svg.append("g");
     graphState.g = g;
 
+    // The settled layout is about 150 * sqrt(nodes) wide and high. Let the user
+    // zoom out until all of it fits, with a margin; a small graph fits at 0.2.
+    var layoutSize = 170 * Math.sqrt(graphState.nodes.length);
+    var minZoom = Math.min(0.2, Math.min(width, height) / layoutSize);
     graphState.zoom = d3.zoom()
-      .scaleExtent([0.2, 6])
+      .scaleExtent([minZoom, 6])
       .on("zoom", function (event) {
         g.attr("transform", event.transform);
         g.classed("graph-labels-all", event.transform.k >= 1.4);
+        growSymbols(event.transform.k);
       });
     svg.call(graphState.zoom);
+
+    // Below a zoom of 0.2, symbols and lines would shrink to less than a pixel.
+    // Let them grow in steps of two, so that few zoom events restyle the graph.
+    var symbolGrowth = 1;
+    function growSymbols(zoom) {
+      var growth = zoom < 0.2 ? Math.pow(2, Math.ceil(Math.log2(0.3 / zoom))) : 1;
+      if (growth === symbolGrowth) return;
+      symbolGrowth = growth;
+      g.classed("graph-far", growth > 1).style("--graph-growth", growth);
+    }
 
     // Styles are inlined before this script runs, so computed custom
     // properties are the single color source for both CSS and D3 rendering.

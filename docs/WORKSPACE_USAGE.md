@@ -393,6 +393,11 @@ when the finished HTML or full report JSON is over its own limit. The sidecar
 holds the same shortened lists as the report, so you can replay it. A supplied
 usage file over a limit still rejects.
 
+When the checked scope holds more than 1,000 projects, or their definitions are
+larger than 64 MiB, the run reads only a part of them. It then prints a warning,
+and the report names the limit. Use `--workspace-usage-project ID` to choose the
+projects.
+
 A component whose ID appears in no fetched project has no match, so the SDK does
 not search for it. This leaves the time limit for the other components.
 
@@ -401,6 +406,7 @@ and over-limit inputs reject. IDs cannot contain control characters. Project
 names/IDs and limitation text are escaped; supplied navigation URLs are not accepted.
 Collection uses fixed Adobe HTTPS routes, encoded IDs, TLS verification, no
 redirects, 5/15-second connect/read timeouts, and bounded explicit GET retries.
+A request is sent once more after a dropped connection, a timeout or a server error.
 A rate-limited request is retried once, after `Retry-After` when that is at most
 five seconds, or after two seconds when Adobe names no time. If the project
 request is still limited, collection stops there and keeps earlier projects.
