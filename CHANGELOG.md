@@ -4,6 +4,14 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- The reference graph of a large report can now be zoomed out until every
+  component is in view. Before, the zoom stopped too early above about 1,000
+  components, and with 10,000 components a third of the connected ones were
+  always outside the view. Far out, the symbols and the lines now stay large
+  enough to see.
+
 ## [1.8.0] - 2026-12-22
 
 This release raises published limits: the projects that a Workspace usage

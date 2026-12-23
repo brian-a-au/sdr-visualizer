@@ -371,6 +371,51 @@ def test_graph_hover_highlights_neighbors(browser_page, tmp_path):
     assert _node_labels(browser_page, "is-faded") == ["Dim 2", "Dim 3", "Metric 3"]
 
 
+@pytest.mark.parametrize("width", [1280, 360])
+def test_graph_zooms_out_until_every_node_shows(browser_page, tmp_path, width):
+    """A layout grows with the number of nodes, so one fixed smallest zoom cuts it off."""
+    page = browser_page.context.browser.new_page(viewport={"width": width, "height": 900})
+    try:
+        page.goto(_render_many_metrics(tmp_path, 1500, "zoom.html").as_uri() + "#view=graph")
+        page.click("#graph-render-anyway")
+        # The layout has settled when no node moves between two frames.
+        page.wait_for_function(
+            """() => {
+              const now = Array.from(document.querySelectorAll('g.graph-node'))
+                .map(n => n.getAttribute('transform')).join();
+              const same = now === window.__layout;
+              window.__layout = now;
+              return same;
+            }""",
+            polling=200,
+            timeout=20_000,
+        )
+        page.locator("#graph-canvas").scroll_into_view_if_needed()
+        box = page.locator("#graph-canvas").bounding_box()
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        for _ in range(20):
+            page.mouse.wheel(0, 200)
+        cut_off = page.evaluate(
+            """() => {
+              const canvas = document.getElementById('graph-canvas').getBoundingClientRect();
+              return Array.from(document.querySelectorAll('.graph-node-symbol')).filter(n => {
+                const box = n.getBoundingClientRect();
+                return box.left < canvas.left || box.right > canvas.right ||
+                  box.top < canvas.top || box.bottom > canvas.bottom;
+              }).length;
+            }"""
+        )
+        assert cut_off == 0
+        # A symbol or a line far below one pixel is in the view but cannot be seen.
+        smallest = page.evaluate(
+            """() => Math.min(...Array.from(document.querySelectorAll('.graph-node-symbol'))
+              .map(n => n.getBoundingClientRect().width))"""
+        )
+        assert smallest >= 1.5
+    finally:
+        page.close()
+
+
 def test_graph_search_highlights_matches(browser_page, tmp_path):
     """The graph search (debounced) highlights matches and fades the rest."""
     _open_tiny_graph(browser_page, tmp_path, "graphsearch.html")
