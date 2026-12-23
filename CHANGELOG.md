@@ -4,6 +4,13 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- An AA calculated metric or segment that names a segment by `segment_id` is now
+  linked to it in the graph, in "Used by" and in its details. Before, only
+  Anatomy had the link, and the segment could show "Used by 0". When such a part
+  also has a name, `segment_id` is now the ID in Anatomy too.
+
 ## [1.8.0] - 2026-12-22
 
 This release raises published limits: the projects that a Workspace usage
