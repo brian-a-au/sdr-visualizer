@@ -77,6 +77,16 @@ def _retry_delay(retry_after, status):
     return max(0.0, (when - datetime.now(UTC)).total_seconds())
 
 
+def _is_network_error(error):
+    """A dropped connection or a timeout. A new attempt cannot fix a bad certificate."""
+    from requests import exceptions
+
+    return isinstance(
+        error,
+        (exceptions.ConnectionError, exceptions.Timeout, exceptions.ChunkedEncodingError),
+    ) and not isinstance(error, exceptions.SSLError)
+
+
 @dataclass(frozen=True)
 class Receipt:
     status: int
@@ -189,6 +199,16 @@ class BoundedTransport:
         session.mount("https://", HTTPAdapter(max_retries=0))
         kwargs = {key: val for key, val in kwargs.items() if key in ("headers", "params", "data")}
         kwargs.update(timeout=(5, 15), verify=True, allow_redirects=False, stream=True)
+
+        def may_retry(attempt, delay):
+            # Keep room for the longest answer to the second attempt.
+            return (
+                method == "GET"
+                and attempt == 0
+                and 0 <= delay <= 5
+                and time.monotonic() + delay + 20 < self.deadline
+            )
+
         for attempt in range(2):
             if self.request_attempts >= MAX_REQUEST_ATTEMPTS or time.monotonic() >= self.deadline:
                 raise TransportError("Workspace request budget exhausted")
@@ -209,12 +229,7 @@ class BoundedTransport:
                     raise TransportError("Workspace redirects are forbidden", status=status)
                 if status == 429 or 500 <= status <= 599:
                     delay = _retry_delay(response.headers.get("Retry-After"), status)
-                    if (
-                        method == "GET"
-                        and attempt == 0
-                        and 0 <= delay <= 5
-                        and time.monotonic() + delay + 20 < self.deadline
-                    ):
+                    if may_retry(attempt, delay):
                         response.close()
                         time.sleep(delay)
                         continue
@@ -241,7 +256,9 @@ class BoundedTransport:
                 return response
             except TransportError:
                 raise
-            except Exception:
+            except Exception as error:
+                if _is_network_error(error) and may_retry(attempt, 0):
+                    continue
                 raise TransportError("Workspace transport failed") from None
             finally:
                 if response is not None:

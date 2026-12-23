@@ -6,6 +6,9 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Fixed
 
+- A Workspace usage collection sends a request once more after a dropped
+  connection or a timeout. Before, one such error while it listed the projects
+  lost every project that was not listed yet.
 - A Workspace usage collection with close to 64 MiB of project definitions is no
   longer discarded. Before, the matching could reject the full set together with
   the list of components, and the run stopped with exit code 3.
