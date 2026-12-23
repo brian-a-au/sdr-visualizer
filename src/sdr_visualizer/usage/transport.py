@@ -9,6 +9,7 @@ import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from http.cookiejar import DefaultCookiePolicy
 from urllib.parse import quote, unquote, urlsplit
 
 from sdr_visualizer.core.workspace_usage import MAX_REQUEST_ATTEMPTS
@@ -77,6 +78,16 @@ def _retry_delay(retry_after, status):
     return max(0.0, (when - datetime.now(UTC)).total_seconds())
 
 
+def _is_network_error(error):
+    """A dropped connection or a timeout. A new attempt cannot fix a bad certificate."""
+    from requests import exceptions
+
+    return isinstance(
+        error,
+        (exceptions.ConnectionError, exceptions.Timeout, exceptions.ChunkedEncodingError),
+    ) and not isinstance(error, exceptions.SSLError)
+
+
 @dataclass(frozen=True)
 class Receipt:
     status: int
@@ -95,6 +106,7 @@ class BoundedTransport:
         self.request_attempts = self.transferred_bytes = 0
         self.on_attempt = on_attempt
         self.active = False
+        self.session = None
 
     def route_url(self, kind, identifier=None):
         suffixes = {
@@ -160,6 +172,10 @@ class BoundedTransport:
 
         requests.Session.request = guarded
         self.active = True
+        # One session keeps its connection, so a request needs no new handshake.
+        self.session = requests.Session()
+        self.session.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
+        self._restrict(self.session)
         return self
 
     def __exit__(self, *_):
@@ -167,10 +183,22 @@ class BoundedTransport:
 
         requests.Session.request = self.original
         self.active = False
+        self.session.close()
 
-    def _request(self, session, method, url, **kwargs):
+    @staticmethod
+    def _restrict(session):
+        """Drop every setting that could redirect, authenticate or repeat a request."""
         from requests.adapters import HTTPAdapter
 
+        session.trust_env = False
+        session.adapters.clear()
+        session.proxies = {}
+        session.cert = None
+        session.auth = None
+        session.hooks = {"response": []}
+        session.mount("https://", HTTPAdapter(max_retries=0))
+
+    def _request(self, session, method, url, **kwargs):
         self.validate_route(method, url)
         if (
             method == "GET"
@@ -179,16 +207,21 @@ class BoundedTransport:
             and kwargs.get("headers", {}).get("x-proxy-global-company-id") != self.company_id
         ):
             raise TransportError("Company request context mismatch")
-        # Reset sessions built by SDKs (whose adapters otherwise enforce their own retries).
-        session.trust_env = False
-        session.adapters.clear()
-        session.proxies = {}
-        session.cert = None
-        session.auth = None
-        session.hooks = {"response": []}
-        session.mount("https://", HTTPAdapter(max_retries=0))
+        if session is not self.session:
+            # Sessions built by SDKs have adapters that enforce their own retries.
+            self._restrict(session)
         kwargs = {key: val for key, val in kwargs.items() if key in ("headers", "params", "data")}
         kwargs.update(timeout=(5, 15), verify=True, allow_redirects=False, stream=True)
+
+        def may_retry(attempt, delay):
+            # Keep room for the longest answer to the second attempt.
+            return (
+                method == "GET"
+                and attempt == 0
+                and 0 <= delay <= 5
+                and time.monotonic() + delay + 20 < self.deadline
+            )
+
         for attempt in range(2):
             if self.request_attempts >= MAX_REQUEST_ATTEMPTS or time.monotonic() >= self.deadline:
                 raise TransportError("Workspace request budget exhausted")
@@ -209,12 +242,7 @@ class BoundedTransport:
                     raise TransportError("Workspace redirects are forbidden", status=status)
                 if status == 429 or 500 <= status <= 599:
                     delay = _retry_delay(response.headers.get("Retry-After"), status)
-                    if (
-                        method == "GET"
-                        and attempt == 0
-                        and 0 <= delay <= 5
-                        and time.monotonic() + delay + 20 < self.deadline
-                    ):
+                    if may_retry(attempt, delay):
                         response.close()
                         time.sleep(delay)
                         continue
@@ -241,7 +269,9 @@ class BoundedTransport:
                 return response
             except TransportError:
                 raise
-            except Exception:
+            except Exception as error:
+                if _is_network_error(error) and may_retry(attempt, 0):
+                    continue
                 raise TransportError("Workspace transport failed") from None
             finally:
                 if response is not None:
@@ -249,10 +279,7 @@ class BoundedTransport:
         raise TransportError("Workspace retry budget exhausted")
 
     def get_json(self, url, headers=None, params=None):
-        import requests
-
         if not self.active:
             raise RuntimeError("Transport guard is required")
-        with requests.Session() as session:
-            response = session.get(url, headers=headers or {}, params=params)
+        response = self.session.get(url, headers=headers or {}, params=params)
         return Receipt(response.status_code, response.json(), response.workspace_received_at)

@@ -4,8 +4,27 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- A Workspace usage collection is faster. It keeps one connection to Adobe open
+  in place of a new one for each request, and it checks each project definition
+  fewer times. In a synthetic test with 1,000 projects, the checks took 8 seconds
+  of processor time in place of 59.
+
 ### Fixed
 
+- A Workspace usage collection sends a request once more after a dropped
+  connection or a timeout. Before, one such error while it listed the projects
+  lost every project that was not listed yet.
+- A Workspace usage collection with close to 64 MiB of project definitions is no
+  longer discarded. Before, the matching could reject the full set together with
+  the list of components, and the run stopped with exit code 3.
+- A Workspace usage collection that leaves out projects now prints a warning. It
+  names the limit of 1,000 projects or the limit on the size of the definitions.
+  Before, an account with more than 1,000 projects got no message on the terminal.
+- The limits in the report name the right reason. One project that Adobe does not
+  show no longer adds "index traversal was incomplete", and a full collection no
+  longer says that it was interrupted.
 - An AA calculated metric or segment that names a segment by `segment_id` is now
   linked to it in the graph, in "Used by" and in its details. Before, only
   Anatomy had the link, and the segment could show "Used by 0". When such a part
