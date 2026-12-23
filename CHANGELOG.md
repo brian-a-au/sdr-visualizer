@@ -25,6 +25,10 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 - The limits in the report name the right reason. One project that Adobe does not
   show no longer adds "index traversal was incomplete", and a full collection no
   longer says that it was interrupted.
+- An AA calculated metric or segment that names a segment by `segment_id` is now
+  linked to it in the graph, in "Used by" and in its details. Before, only
+  Anatomy had the link, and the segment could show "Used by 0". When such a part
+  also has a name, `segment_id` is now the ID in Anatomy too.
 
 ## [1.8.0] - 2026-12-22
 

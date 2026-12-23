@@ -107,8 +107,8 @@ def _walk(node: Any) -> dict[str, Any]:
     ):
         return {
             "kind": "segment_ref",
-            "segment_id": text_or_none(node.get("name"))
-            or text_or_none(node.get("segment_id"))
+            "segment_id": text_or_none(node.get("segment_id"))
+            or text_or_none(node.get("name"))
             or text_or_none(node.get("id"))
             or "",
         }

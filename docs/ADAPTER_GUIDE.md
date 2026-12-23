@@ -130,6 +130,7 @@ Reads the JSON output of [`aa_auto_sdr`](https://github.com/brian-a-au/aa_auto_s
 - AA calc-metric formulas support both legacy `args: [...]` and Adobe's named
   `col1` / `col2` / `col` operands. Typed `metric/name`, `event/name`,
   `attr/name`, and saved `segment-ref/id` nodes retain their original IDs.
+  A `segment` node names a segment by `segment_id`, or else by `name` or `id`.
   Predicate `str`, `list`, and `glob` values are literals, not references.
 - Named operands and outer formula filter context survive normalization.
   Readable formula summaries include that context, so AA formula/filter changes
@@ -261,6 +262,11 @@ with exporter inventory fields and splits comma-separated tabular strings. The
 visualizer still reads references through `_parse_ref_list` and its typed
 `reference_types`. Whether to adopt #63 is an open reference-correctness
 question, not a defensive-coercion fix.
+
+**Not yet in sdr-grader:** the AA adapter reads the segment that a `segment` node
+names by `segment_id`, `name` or `id`, as `aa_auto_sdr` does for `segment_id`.
+The grader's `_aa_node_refs` reads only `segment-ref` nodes, so it needs the same
+change.
 
 **Reviewed for 1.2.8 and not mirrored:** sdr-grader 1.7.0 also changed these
 shared paths. Each is a deliberate project difference, not a missed defensive
