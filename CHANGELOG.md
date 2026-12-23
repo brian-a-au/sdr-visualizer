@@ -4,6 +4,13 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- A Workspace usage collection is faster. It keeps one connection to Adobe open
+  in place of a new one for each request, and it checks each project definition
+  fewer times. In a synthetic test with 1,000 projects, the checks took 8 seconds
+  of processor time in place of 59.
+
 ### Fixed
 
 - A Workspace usage collection sends a request once more after a dropped
