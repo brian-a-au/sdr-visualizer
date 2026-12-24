@@ -46,6 +46,12 @@ def reference_index(impl: Implementation) -> ReferenceIndex:
                     if separator and prefix in ("variables", "dimensions"):
                         alternate = "dimensions" if prefix == "variables" else "variables"
                         aliases[scope, f"{alternate}/{suffix}"].add(component_id)
+            elif type_ == "calculated_metric":
+                # A formula of AA names a nested calculated metric with or without
+                # `metrics/`, and aa_auto_sdr keeps the ID as the formula has it.
+                bare = component_id.removeprefix("metrics/")
+                other = bare if bare != component_id else f"metrics/{component_id}"
+                aliases[scope, other].add(component_id)
         if component_id not in seen:
             seen.add(component_id)
             nodes.append({"id": component_id, "type": type_, "label": label})
@@ -77,7 +83,7 @@ def reference_index(impl: Implementation) -> ReferenceIndex:
     def resolve(ref: str, scope: str | None = None) -> tuple[str | None, str | None]:
         if ref in exact[scope]:
             return ref, None
-        targets = aliases.get((scope, ref), set()) if impl.platform == "cja" else set()
+        targets = aliases.get((scope, ref), set())
         if len(targets) != 1 or targets & ambiguous_ids:
             return None, "ambiguous" if targets else "missing"
         return next(iter(targets)), None

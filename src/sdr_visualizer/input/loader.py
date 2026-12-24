@@ -32,6 +32,17 @@ _TIMESTAMP_RE = re.compile(
     # stay a label, so the file keeps its date.
     r"|(?P<compact>(?:[01]\d|2[0-3])[0-5]\d(?:[0-5]\d)?)(?!\d)))?"
 )
+# After a space people write many things: " 2" for a copy, " 2026-04-26" for a
+# range, " 1000 rows". Only a complete clock counts there, and only when the name
+# ends after it or goes on with a word other than AM or PM. sdr-grader has the
+# same pattern.
+_CLOCK_AFTER_SPACE_RE = re.compile(
+    r" (?:[01]\d|2[0-3])"
+    r"(?:[-_:][0-5]\d(?![-_:]\d)|(?:[-_:][0-5]\d[-_:]|[0-5]\d)[0-5]\d(?:\.\d+)?"
+    r"(?:Z|[+-](?:[01]\d|2[0-3])[-_:]?[0-5]\d)?)"
+    r"(?![ _-]?[ap]m\b)(?=$| |[_-][a-z])",
+    re.IGNORECASE,
+)
 
 
 def load_snapshot(path_or_token: str, *, at: str | None = None) -> tuple[dict[str, Any], str]:
@@ -171,9 +182,13 @@ def _newest(stamped: list[tuple[Path, datetime]]) -> Path:
 
 
 def _extract_timestamp(path: Path) -> datetime | None:
-    match = _TIMESTAMP_RE.search(path.stem)
+    stem = path.stem
+    match = _TIMESTAMP_RE.search(stem)
     if not match:
         return None
+    if match.end() == match.end("day") and _CLOCK_AFTER_SPACE_RE.match(stem, match.end()):
+        stem = f"{stem[: match.end()]}T{stem[match.end() + 1 :]}"
+        match = _TIMESTAMP_RE.match(stem, match.start())
     parts = match.groupdict()
     try:
         year = int(parts["year"])
