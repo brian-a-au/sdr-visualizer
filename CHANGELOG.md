@@ -4,6 +4,18 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-23
+
+This release says what a CJA export could not fetch, and it corrects owner names,
+AA calculated metrics and the choice of a snapshot in a folder. The published
+payload schema has one new optional field, `meta.not_fetched`. No limit and no
+credential changes.
+
+- **`--compare-to` and `--trend` can now refuse or skip an export that they read
+  before.** This happens only when `cja_auto_sdr` could not fetch the metrics or the
+  dimensions.
+- **A folder can now give another snapshot** when filenames have a time after a space.
+
 ### Fixed
 
 - A time that follows the date after a space in a filename, e.g.,
@@ -1624,7 +1636,8 @@ The following are explicitly internal and may change without notice:
 - Workspace project visualization (v0.4)
 - Schema map view (v0.5)
 
-[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.8.1...HEAD
+[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.9.0
 [1.8.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.8.1
 [1.8.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.8.0
 [1.7.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.7.1

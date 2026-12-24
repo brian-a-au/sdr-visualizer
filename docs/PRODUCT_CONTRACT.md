@@ -53,6 +53,10 @@ or report suite. `--trend` likewise requires one platform and one
 implementation. `--allow-instance-mismatch` opts into a cross-instance compare
 or trend with a warning; a platform mismatch is always rejected.
 
+Both need every kind of component that `cja_auto_sdr` tried to fetch.
+`--compare-to` refuses an export with a failed fetch, and `--trend` skips it,
+because the missing components would look added or removed.
+
 Trend selection keeps at most the 60 newest usable snapshots after platform
 selection. The report records that it was capped only when a 61st usable
 selected snapshot exists.
