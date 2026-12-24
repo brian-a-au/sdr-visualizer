@@ -2,8 +2,16 @@
 
 from __future__ import annotations
 
+import json
 import math
 from typing import Any
+
+from sdr_visualizer.core.exceptions import InvalidSnapshotError
+from sdr_visualizer.core.structure_limits import (
+    validate_decoded_structure,
+    validate_unicode_scalars,
+)
+from sdr_visualizer.input.json_io import unique_object
 
 # The order that cja_auto_sdr uses when it turns an owner object into a name.
 _OWNER_FIELDS = (
@@ -27,6 +35,24 @@ def owner_text(value: Any) -> str | None:
     if isinstance(value, dict):
         return next(filter(None, (_scalar_text(value.get(key)) for key in _OWNER_FIELDS)), None)
     return _scalar_text(value)
+
+
+def cja_owner_text(value: Any) -> str | None:
+    """Return the owner of a CJA cell, which can hold the owner object as JSON text.
+
+    cja_auto_sdr writes the object of a metric or dimension in that form unless it
+    runs with --json-typed. Text that is not one readable object is shown as it is,
+    because an owner is no reason to reject a snapshot.
+    """
+    if isinstance(value, str) and value.lstrip().startswith("{"):
+        try:
+            owner = json.loads(value, object_pairs_hook=unique_object)
+            validate_decoded_structure(owner, label="owner")
+            validate_unicode_scalars(owner, label="owner")
+        except (ValueError, RecursionError, InvalidSnapshotError):
+            return value
+        return owner_text(owner)
+    return owner_text(value)
 
 
 def _scalar_text(value: Any) -> str | None:

@@ -14,7 +14,7 @@ import json
 import math
 from typing import Any
 
-from sdr_visualizer.adapters.owners import owner_text
+from sdr_visualizer.adapters.owners import cja_owner_text
 from sdr_visualizer.core.attribution import allocation_models
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.models import (
@@ -152,7 +152,7 @@ def _component_from_record(
         polarity=polarity,
         created_at=_optional_timestamp(record.get("created") or record.get("created_at")),
         modified_at=_optional_timestamp(record.get("modified") or record.get("modified_at")),
-        owner=owner_text(record.get("owner")),
+        owner=cja_owner_text(record.get("owner")),
         tags=_parse_tag_list(record.get("tags")),
         platform_specific=platform_specific,
     )
@@ -215,7 +215,7 @@ def _derived_field_from_record(record: dict[str, Any], *, index: int | None = No
         polarity=None,
         created_at=_optional_timestamp(record.get("created") or record.get("created_at")),
         modified_at=_optional_timestamp(record.get("modified") or record.get("modified_at")),
-        owner=owner_text(record.get("owner")),
+        owner=cja_owner_text(record.get("owner")),
         tags=_parse_tag_list(record.get("tags")),
         platform_specific=platform_specific,
     )
@@ -282,7 +282,7 @@ def _calc_metric_from_record(
         tags=_parse_tag_list(record.get("tags")),
         created_at=_optional_timestamp(record.get("created") or record.get("created_at")),
         modified_at=_optional_timestamp(record.get("modified") or record.get("modified_at")),
-        owner=owner_text(record.get("owner")),
+        owner=cja_owner_text(record.get("owner")),
     )
 
 
@@ -364,7 +364,7 @@ def _segment_from_record(record: dict[str, Any], *, index: int | None = None) ->
         tags=_parse_tag_list(record.get("tags")),
         created_at=_optional_timestamp(record.get("created") or record.get("created_at")),
         modified_at=_optional_timestamp(record.get("modified") or record.get("modified_at")),
-        owner=owner_text(record.get("owner")),
+        owner=cja_owner_text(record.get("owner")),
     )
 
 
