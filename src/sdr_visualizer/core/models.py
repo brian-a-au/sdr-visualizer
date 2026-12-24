@@ -92,3 +92,6 @@ class Implementation:
     # Consumers read from this when the appropriate key is present; absent
     # keys are simply skipped.
     supplementary_data: dict[str, Any] = field(default_factory=dict)
+    # Kinds of component that the exporter tried to fetch and could not, e.g.,
+    # ("segments",). Their lists are empty here, but nobody knows what exists.
+    not_fetched: tuple[str, ...] = ()

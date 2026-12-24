@@ -206,6 +206,8 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
                 source=source,
                 platform=args.platform,
             )
+            if args.compare_to:
+                _require_every_kind(impl, source=source)
             baseline = _load_baseline(args, impl) if args.compare_to else None
             contributing_impls = [impl, *([baseline] if baseline is not None else [])]
         output_path = _resolve_output_path(args.output, impl.instance_id)
@@ -260,6 +262,11 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
                 company_context=args.workspace_usage_company,
             )
         _emit_compatibility_warnings(contributing_impls)
+        if impl.not_fetched:
+            print(
+                f"sdr-visualizer: warning: {_failed_fetch(impl)}, so the report does not show them",
+                file=sys.stderr,
+            )
         payload = build_payload_with_options(
             impl,
             exclude_orphans=args.exclude_orphans,
@@ -535,6 +542,21 @@ def _paths_alias(left: Path, right: Path) -> bool:
     return alias
 
 
+def _failed_fetch(impl: Implementation) -> str:
+    names = " and the ".join(name.replace("_", " ") for name in impl.not_fetched)
+    return f"cja_auto_sdr could not fetch the {names}"
+
+
+def _require_every_kind(impl: Implementation, *, source: str = "") -> None:
+    """Refuse a snapshot whose missing components would look added or removed."""
+    if impl.not_fetched:
+        prefix = f"{visible_text(source)}: " if source else ""
+        raise InvalidSnapshotError(
+            f"{prefix}{_failed_fetch(impl)}, "
+            "so a comparison would show them as added or removed; export the snapshot again"
+        )
+
+
 def _emit_compatibility_warnings(implementations: list[Implementation]) -> None:
     """Warn once per accepted platform/version pair in caller-provided order."""
     seen: set[tuple[str, str]] = set()
@@ -617,6 +639,7 @@ def _load_baseline(args: argparse.Namespace, impl: Implementation) -> Implementa
     compare_at = args.at if Path(args.compare_to).is_dir() else None
     snapshot, source = load_snapshot(args.compare_to, at=compare_at)
     baseline = build_implementation(snapshot, source=source, platform=args.platform)
+    _require_every_kind(baseline, source=source)
     if baseline.platform != impl.platform:
         raise InvalidSnapshotError(
             f"--compare-to platform mismatch: baseline is {baseline.platform}, "
@@ -656,6 +679,7 @@ def _load_trend(args: argparse.Namespace) -> tuple[Implementation, dict, list[Im
         nonlocal newest
         try:
             impl = build_implementation(snapshot, source=source, platform=args.platform)
+            _require_every_kind(impl)
         except (InvalidSnapshotError, UnknownPlatformError, ValueError, TypeError) as exc:
             # Broad on purpose: any snapshot the adapter cannot turn into a valid
             # Implementation — a bad platform, or a scalar-coercion failure such

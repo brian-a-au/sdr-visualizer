@@ -88,6 +88,7 @@ def build_payload(impl: Implementation) -> dict[str, Any]:
             "visualizer_version": VISUALIZER_VERSION,
             "generated_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "component_count": len(components) + len(segments) + len(calc_metrics),
+            **({"not_fetched": list(impl.not_fetched)} if impl.not_fetched else {}),
         },
         "components": components,
         "segments": segments,

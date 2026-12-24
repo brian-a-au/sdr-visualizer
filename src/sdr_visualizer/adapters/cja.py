@@ -96,6 +96,7 @@ def adapt(snapshot: dict[str, Any], *, source: str = "<unknown>") -> Implementat
         calculated_metrics=calculated_metrics,
         derived_fields=derived_fields,
         raw=snapshot,
+        not_fetched=_not_fetched(snapshot),
     )
 
 
@@ -621,8 +622,48 @@ def _section_records(section: Any, records_key: str) -> list[dict[str, Any]]:
             raise InvalidSnapshotError(
                 f"section '{records_key}' must be a list, got {type(records).__name__}"
             )
-        return records
+        return [] if _inventory_status(section, records_key) else records
     raise InvalidSnapshotError(f"section must be object or list, got {type(section).__name__}")
+
+
+# Each optional inventory of an export, with the key of its records.
+_INVENTORIES = {"derived_fields": "fields", "calculated_metrics": "metrics", "segments": "segments"}
+
+
+def _inventory_status(section: Any, records_key: str) -> str | None:
+    """Return the status that cja_auto_sdr writes in place of records, or None.
+
+    An inventory that failed, or that is empty in some exports, holds one row such
+    as ``{"Status": "Segments inventory unavailable", "Data View ID": ..., "Note": ...}``.
+    """
+    records = section.get(records_key) if isinstance(section, dict) else None
+    if not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict):
+        return None
+    if set(records[0]) != {"Status", "Data View ID", "Note"}:
+        return None
+    return str(records[0]["Status"])
+
+
+def _not_fetched(snapshot: dict[str, Any]) -> tuple[str, ...]:
+    """Name the kinds of component that cja_auto_sdr tried to fetch and could not.
+
+    Their lists are empty, but that says nothing about the data view. The coverage
+    section gives the state of each kind; an inventory also has its status row.
+    """
+    coverage = snapshot.get("coverage")
+    rows = coverage.get("families") if isinstance(coverage, dict) else None
+    failed = {
+        str(row.get("family"))
+        for row in (rows if isinstance(rows, list) else [])
+        if isinstance(row, dict) and row.get("state") == "failed"
+    }
+    for name, records_key in _INVENTORIES.items():
+        if (_inventory_status(snapshot.get(name), records_key) or "").endswith("unavailable"):
+            failed.add(name)
+        elif name in failed and _section_records(snapshot.get(name) or {}, records_key):
+            failed.remove(name)
+    failed -= {name for name in ("metrics", "dimensions") if snapshot.get(name)}
+    return tuple(name for name in ("metrics", "dimensions", *_INVENTORIES) if name in failed)
 
 
 def _parse_definition_json(value: Any, *, label: str = "definition") -> dict[str, Any]:

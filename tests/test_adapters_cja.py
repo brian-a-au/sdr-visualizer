@@ -289,6 +289,70 @@ def test_adapt_rejects_non_list_metrics() -> None:
         )
 
 
+def _status_row(status: str) -> list[dict]:
+    """The one row that cja_auto_sdr writes for an inventory without records."""
+    return [{"Status": status, "Data View ID": "dv1", "Note": "see logs"}]
+
+
+@pytest.mark.parametrize(
+    ("section", "key"),
+    [("segments", "segments"), ("calculated_metrics", "metrics"), ("derived_fields", "fields")],
+)
+def test_an_inventory_that_could_not_be_fetched_is_named_and_not_read_as_a_record(section, key):
+    impl = adapt(_minimal_cja(**{section: {key: _status_row("X inventory unavailable")}}))
+    assert getattr(impl, section) == []
+    assert impl.not_fetched == (section,)
+
+
+def test_a_status_row_of_an_empty_inventory_is_no_failure():
+    impl = adapt(_minimal_cja(segments={"segments": _status_row("No segments found")}))
+    assert (impl.segments, impl.not_fetched) == ([], ())
+
+
+def test_not_fetched_come_in_one_order_and_are_empty_by_default():
+    row = _status_row("X inventory unavailable")
+    impl = adapt(_minimal_cja(segments={"segments": row}, derived_fields={"fields": row}))
+    assert impl.not_fetched == ("derived_fields", "segments")
+    assert adapt(_minimal_cja()).not_fetched == ()
+
+
+def _coverage(**states) -> dict:
+    return {"families": [{"family": name, "state": state} for name, state in states.items()]}
+
+
+def test_coverage_names_metrics_and_dimensions_that_could_not_be_fetched():
+    """cja_auto_sdr writes such an export with --allow-partial."""
+    coverage = _coverage(metrics="failed", dimensions="failed", segments="not_requested")
+    assert adapt(_minimal_cja(coverage=coverage)).not_fetched == ("metrics", "dimensions")
+
+
+@pytest.mark.parametrize("state", ["excluded", "collected_empty", "x", None, ["failed"]])
+def test_no_other_state_is_a_failed_fetch(state):
+    assert adapt(_minimal_cja(coverage=_coverage(metrics=state))).not_fetched == ()
+
+
+@pytest.mark.parametrize(
+    "junk", [None, 1, "x", [], {"families": None}, {"families": [None, 1, {}, {"family": []}]}]
+)
+def test_unreadable_coverage_says_nothing(junk):
+    assert adapt(_minimal_cja(coverage=junk)).not_fetched == ()
+
+
+def test_components_that_are_there_were_fetched():
+    metrics = [{"id": "metrics/a"}]
+    impl = adapt(_minimal_cja(metrics=metrics, coverage=_coverage(metrics="failed")))
+    assert impl.not_fetched == ()
+
+
+def test_a_record_without_an_id_is_still_rejected():
+    for record in (
+        {"Status": "x"},
+        {"Status": "x", "Data View ID": "dv1", "Note": "n", "name": "S"},
+    ):
+        with pytest.raises(InvalidSnapshotError, match="missing 'segment_id'"):
+            adapt(_minimal_cja(segments={"segments": [record]}))
+
+
 def test_absent_optional_sections_are_empty():
     impl = adapt(_minimal_cja(derived_fields=None, calculated_metrics=None, segments=None))
 

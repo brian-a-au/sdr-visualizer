@@ -26,6 +26,10 @@
         {% if meta.compared_to %}
           <span class="separator" aria-hidden="true">·</span>
           <span>Compared to {{ meta.compared_to.taken_at or meta.compared_to.source }}</span>
+        {% endif %}{% if meta.not_fetched %}
+
+          <span class="separator" aria-hidden="true">·</span>
+          <span>Not in this export: {{ meta.not_fetched | join(", ") | replace("_", " ") }} (could not be fetched)</span>
         {% endif %}
       </div>
     </div>
