@@ -492,6 +492,74 @@ def test_compare_to_platform_mismatch_exits_3(tmp_path, capsys):
     assert "platform mismatch" in capsys.readouterr().err
 
 
+def _with_failed_segments(snapshot):
+    row = {"Status": "Segments inventory unavailable", "Data View ID": "dv_cmp", "Note": "see logs"}
+    return {**snapshot, "segments": {"segments": [row]}}
+
+
+def test_a_report_says_which_inventory_the_export_could_not_fetch(tmp_path, capsys):
+    snap = _write_json(tmp_path / "snap.json", _with_failed_segments(_cja_compare_snapshot()))
+    out = tmp_path / "o.html"
+    sidecar = tmp_path / "o.json"
+    assert main([str(snap), "--output", str(out), "--json", str(sidecar), "--quiet"]) == 0
+    assert (
+        "sdr-visualizer: warning: cja_auto_sdr could not fetch the segments, "
+        "so the report does not show them"
+    ) in capsys.readouterr().err
+    assert "Not in this export: segments (could not be fetched)" in out.read_text(encoding="utf-8")
+    assert json.loads(sidecar.read_text())["meta"]["not_fetched"] == ["segments"]
+
+
+def test_a_complete_export_has_no_note_about_inventories(tmp_path, capsys):
+    snap = _write_json(tmp_path / "snap.json", _cja_compare_snapshot())
+    out = tmp_path / "o.html"
+    assert main([str(snap), "--output", str(out), "--quiet"]) == 0
+    assert capsys.readouterr().err == ""
+    html = out.read_text(encoding="utf-8")
+    assert "Not in this export" not in html and "not_fetched" not in html
+
+
+@pytest.mark.parametrize("failed", ["baseline", "primary"])
+def test_compare_to_refuses_a_snapshot_with_a_failed_inventory(tmp_path, capsys, failed):
+    """A comparison would show every segment as added or removed."""
+    good, bad = _cja_compare_snapshot(), _with_failed_segments(_cja_compare_snapshot())
+    old = _write_json(tmp_path / "old.json", bad if failed == "baseline" else good)
+    new = _write_json(tmp_path / "new.json", good if failed == "baseline" else bad)
+    out = tmp_path / "o.html"
+    assert main([str(new), "--compare-to", str(old), "--output", str(out), "--quiet"]) == 3
+    err = capsys.readouterr().err
+    assert (
+        "could not fetch the segments" in err and ("old" if failed == "baseline" else "new") in err
+    )
+    assert "segment_id" not in err
+    assert not out.exists()
+
+
+def test_compare_to_refuses_a_snapshot_whose_dimensions_could_not_be_fetched(tmp_path, capsys):
+    coverage = {"families": [{"family": "dimensions", "state": "failed"}]}
+    old = _write_json(tmp_path / "old.json", _cja_compare_snapshot())
+    new = _write_json(tmp_path / "new.json", {**_cja_compare_snapshot(), "coverage": coverage})
+    out = tmp_path / "o.html"
+    assert main([str(new), "--compare-to", str(old), "--output", str(out), "--quiet"]) == 3
+    assert "could not fetch the dimensions" in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_trend_skips_a_snapshot_with_a_failed_inventory(tmp_path, capsys):
+    series = tmp_path / "series"
+    series.mkdir()
+    for day in (1, 2, 3):
+        snapshot = _cja_compare_snapshot()
+        if day == 2:
+            snapshot = _with_failed_segments(snapshot)
+        _write_json(series / f"s_2026-04-0{day}.json", snapshot)
+    out = tmp_path / "o.html"
+    assert main([str(series), "--trend", "--output", str(out), "--quiet"]) == 0
+    err = capsys.readouterr().err
+    assert "skipping" in err and "s_2026-04-02.json" in err
+    assert "could not fetch the segments" in err and "segment_id" not in err
+
+
 def test_compare_to_rejects_stdin(tmp_path, capsys):
     snap = _write_json(tmp_path / "snap.json", _cja_compare_snapshot())
     rc = main([str(snap), "--compare-to", "-", "--output", str(tmp_path / "o.html"), "--quiet"])

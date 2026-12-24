@@ -54,6 +54,15 @@ def test_comparison_field_change_documentation_matches_schema_keys():
     assert "{field, before, after}" not in documentation
 
 
+def test_payload_with_a_failed_inventory_validates():
+    snapshot = json.loads((FIXTURES / "cja_snapshot_clean.json").read_text(encoding="utf-8"))
+    row = {"Status": "Segments inventory unavailable", "Data View ID": "dv", "Note": "see logs"}
+    snapshot["segments"] = {"segments": [row]}
+    payload = build_payload_with_options(build_implementation(snapshot, source="x"))
+    assert payload["meta"]["not_fetched"] == ["segments"]
+    _assert_valid(payload)
+
+
 @pytest.mark.parametrize("name", FIXTURE_NAMES)
 def test_fixture_payload_validates(name):
     _assert_valid(build_payload_with_options(_impl(name)))

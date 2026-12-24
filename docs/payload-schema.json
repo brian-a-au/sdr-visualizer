@@ -23,6 +23,13 @@
         "component_count": {"type": "integer", "minimum": 0},
         "exclude_orphans_default": {"type": "boolean"},
         "max_graph_nodes": {"type": "integer", "minimum": 0},
+        "not_fetched": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": ["metrics", "dimensions", "derived_fields", "calculated_metrics", "segments"]
+          }
+        },
         "compared_to": {"$ref": "#/$defs/baselineRef"}
       }
     },

@@ -6,6 +6,14 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Fixed
 
+- A CJA export in which `cja_auto_sdr` could not fetch the segments, the calculated
+  metrics or the derived fields now opens. Before, the run stopped with "segment
+  record is missing 'segment_id'".
+- When `cja_auto_sdr` could not fetch a kind of component, the report and a warning
+  now say so, and the payload has it in `meta.not_fetched`. `--compare-to` refuses
+  such an export and `--trend` skips it, with the reason. Before, an export without
+  its metrics or dimensions, which `--allow-partial` can write, showed all of them
+  as removed.
 - The owner of a CJA metric or dimension now shows as a name when the export holds
   the owner object as text, which `cja_auto_sdr` does unless it runs with
   `--json-typed`. Before, the report showed that text, e.g.,

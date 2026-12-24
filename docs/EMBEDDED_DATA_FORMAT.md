@@ -74,6 +74,7 @@ catalog only. Graph and component counts exclude Workspace projects.
   "component_count":       487,
   "exclude_orphans_default": false,
   "max_graph_nodes":       1000,       // only present when --max-graph-nodes was passed
+  "not_fetched":           ["segments"], // only present when cja_auto_sdr could not fetch something
   "compared_to": {                     // only present with --compare-to
     "source": "/path/to/baseline.json",
     "taken_at": "2026-04-20 09:14:00" | null,
