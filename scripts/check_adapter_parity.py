@@ -253,11 +253,12 @@ def _cja_owner(snapshot: Snapshot) -> None:
             if fields is None:
                 record["owner"] = _owner_name(owner)
                 continue
+            # Both tools skip an empty field, e.g., "N/A", so only these differ.
             fields = {
                 key: value
                 for key, value in fields.items()
-                if _finite(value)
-                or (_owner_name(value) and _text(value).lower() not in ("nan", "<na>"))
+                if not isinstance(value, bool)
+                and _text(value).lower() not in ("-", "unknown", "unknown user")
             }
             # JSON text stays text, so a tool that cannot read it still differs.
             record["owner"] = json.dumps(fields) if isinstance(owner, str) else fields
@@ -320,6 +321,8 @@ def _cja_sources(snapshot: Snapshot) -> None:
     """
     inventory = _inventory(snapshot)
     for section, record in _cja_consumers(snapshot):
+        # Take out unreadable places first, as they can hold a name that is listed.
+        _keep_references(record, section, lambda *_: True, lambda *_: True)
         named, listed = _cja_named(record, section), _cja_listed(record, section)
 
         def in_lists(kind: str, ref: str, listed: Any = listed) -> bool:
@@ -328,8 +331,10 @@ def _cja_sources(snapshot: Snapshot) -> None:
         def in_both(kind: str, ref: str, section: str = section, named: Any = named) -> bool:
             if ref in named[kind] or ref in {_short(one) for one in named[kind]}:
                 return True
-            # The grader does not read this one list, and it takes "-" as empty.
-            unread = section == "calculated_metrics" and kind == "dimension"
+            # The grader reads only full IDs of this one list, and it takes "-" as empty.
+            unread = (section, kind) == ("calculated_metrics", "dimension") and (
+                not ref.startswith(("variables/", "dimensions/"))
+            )
             return ref != "-" and not unread and inventory.get(ref) is not None
 
         _keep_references(record, section, in_lists, in_both)
@@ -350,6 +355,12 @@ def _cja_short_name(snapshot: Snapshot) -> None:
             }.get(section, section)
             if kind != "s":
                 kinds[component_id].add(kind)
+
+    def other_spelling(ref: str) -> bool:
+        """`dimensions/x` for `variables/x`, or the reverse, when two kinds have that ID."""
+        is_dimension = "dimensions" in kinds.get(ref, ())
+        return not is_dimension and len(kinds.get(_swap_namespace(ref), ())) > 1
+
     for section, record in _cja_consumers(snapshot):
         listed = _cja_listed(record, section)
         unclear = set()
@@ -360,10 +371,10 @@ def _cja_short_name(snapshot: Snapshot) -> None:
 
         def keep_named(kind: str, ref: str, unclear: Any = unclear, listed: Any = listed) -> bool:
             in_full = "/" in ref and {ref, _swap_namespace(ref)} & listed[kind]
-            return _short(ref) not in unclear or bool(in_full)
+            return _short(ref) not in unclear or (bool(in_full) and not other_spelling(ref))
 
         def keep_listed(kind: str, ref: str, unclear: Any = unclear) -> bool:
-            return ref not in unclear
+            return ref not in unclear and not other_spelling(ref)
 
         _keep_references(record, section, keep_named, keep_listed)
 
