@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
+from sdr_visualizer.core.terminal import say
 from sdr_visualizer.input.json_io import DuplicateJSONKeyError, unique_object
 
 STDIN_TOKEN = "-"
@@ -52,9 +53,8 @@ def load_snapshot(path_or_token: str, *, at: str | None = None) -> tuple[dict[st
     """
     if path_or_token == STDIN_TOKEN:
         if at is not None:
-            print(
+            say(
                 "sdr-visualizer: --at applies only to snapshot directories; ignoring",
-                file=sys.stderr,
             )
         return _load_stdin()
     p = Path(path_or_token)
@@ -62,9 +62,8 @@ def load_snapshot(path_or_token: str, *, at: str | None = None) -> tuple[dict[st
         return _load_from_directory(p, at=at)
     if p.is_file():
         if at is not None:
-            print(
+            say(
                 "sdr-visualizer: --at applies only to snapshot directories; ignoring",
-                file=sys.stderr,
             )
         return _load_from_file(p)
     raise InvalidSnapshotError(f"snapshot path not found: {path_or_token}")
@@ -147,10 +146,9 @@ def _pick_snapshot(candidates: list[Path], *, at: str | None) -> Path:
         # excluded from selection — with the same warning --trend emits.
         for p, ts in annotated:
             if ts is None:
-                print(
+                say(
                     f"sdr-visualizer: warning: skipping {p.name}: no filename timestamp "
                     "while other snapshots have one",
-                    file=sys.stderr,
                 )
     if not has_timestamp:
         # Fall back to filesystem mtime on the same UTC-naive clock used by
@@ -219,9 +217,8 @@ def mtime_candidates(candidates: list[Path]) -> list[tuple[Path, datetime]]:
         try:
             stamped.append((path, _mtime_timestamp(path)))
         except OSError:
-            print(
+            say(
                 f"sdr-visualizer: warning: skipping {path.name}: could not read file metadata",
-                file=sys.stderr,
             )
     return stamped
 

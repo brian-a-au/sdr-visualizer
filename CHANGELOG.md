@@ -4,6 +4,13 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- Messages on the terminal now show a control character in a filename or an option as
+  its escape, e.g., `\u001B`. Before, such a name could change the colors of the
+  terminal or add a line that looks like a message of the tool. Data view IDs were
+  already shown this way. Reports and exit codes stay the same.
+
 ## [1.9.0] - 2026-12-23
 
 This release says what a CJA export could not fetch, and it corrects owner names,

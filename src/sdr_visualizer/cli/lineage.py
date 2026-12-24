@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
 
 from sdr_visualizer import __version__
 from sdr_visualizer.adapters.cja_lineage import BIDI_CONTROLS, MAX_SCOPE_LABEL_LENGTH
 from sdr_visualizer.cli.lineage_output import validate_lineage_destination, write_lineage_output
 from sdr_visualizer.core.interrupts import interrupt_on_termination
+from sdr_visualizer.core.terminal import say
 from sdr_visualizer.input.lineage_discovery import (
     LineageDiscoveryFailure,
     acquire_live,
@@ -75,9 +75,8 @@ def main(argv: list[str] | None = None) -> int:
         path for path in (args.saved, args.binary, args.config_file) if path is not None
     )
     if validate_lineage_destination(args.output, protected) is not None:
-        print(
+        say(
             "cja-lineage: unsafe destination; choose a regular output file distinct from inputs and credentials.",
-            file=sys.stderr,
         )
         return 3
     if not args.live:
@@ -86,9 +85,8 @@ def main(argv: list[str] | None = None) -> int:
         try:
             return _run(args, label, protected)
         except KeyboardInterrupt:
-            print(
+            say(
                 "cja-lineage: live run interrupted; an existing report is unchanged or complete",
-                file=sys.stderr,
             )
             return 1
 
@@ -100,33 +98,30 @@ def _run(args: argparse.Namespace, label: str, protected: tuple[Path, ...]) -> i
             scope_label=label,
             profile=args.profile,
             config_file=args.config_file,
-            on_warning=lambda message: print(f"cja-lineage: warning: {message}", file=sys.stderr),
+            on_warning=lambda message: say(f"cja-lineage: warning: {message}"),
         )
     else:
         topology = acquire_saved(args.saved, scope_label=label)
     if isinstance(topology, LineageDiscoveryFailure):
-        print(
+        say(
             f"cja-lineage: {topology.code.value}; use CJA --list-datasets discovery JSON (not AA or component snapshots); see https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/LINEAGE.md for compatibility and recovery.",
-            file=sys.stderr,
         )
         return 3
     try:
         html = render(topology, title=label, color_pack=args.color_pack)
     except Exception:
-        print(
+        say(
             "cja-lineage: rendering failed; check discovery structure and report limits.",
-            file=sys.stderr,
         )
         return 1
     failure = write_lineage_output(args.output, html, protected_paths=protected)
     if failure is not None:
-        print(
+        say(
             f"cja-lineage: {failure.code.value}; check output directory permissions and destination identity.",
-            file=sys.stderr,
         )
         return 1
     if not args.quiet:
-        print("cja-lineage: generated offline lineage report", file=sys.stderr)
+        say("cja-lineage: generated offline lineage report")
     return 0
 
 

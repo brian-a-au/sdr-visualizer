@@ -14,7 +14,6 @@ import json
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import unicodedata
 from pathlib import Path
@@ -22,6 +21,7 @@ from typing import Any
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.interrupts import run_child
+from sdr_visualizer.core.terminal import say
 from sdr_visualizer.input.json_io import DuplicateJSONKeyError, unique_object
 
 SHELL_OUT_TIMEOUT_SECONDS = 600
@@ -129,12 +129,11 @@ def _pass_child_lines(
         stderr = stderr[: stderr.rfind("\n") + 1]
     lines = _child_lines(stderr)
     for line in lines[:MAX_CHILD_LINES]:
-        print(line, file=sys.stderr)
+        say(line)
     if len(lines) > MAX_CHILD_LINES:
-        print(
+        say(
             f"sdr-visualizer: warning: {tool} printed more notice and error lines; "
             f"{len(lines) - MAX_CHILD_LINES} not shown",
-            file=sys.stderr,
         )
 
 
