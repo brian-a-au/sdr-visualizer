@@ -249,15 +249,18 @@ def _cja_owner(snapshot: Snapshot) -> None:
     for section in _CJA_SECTIONS:
         for record in _records(snapshot, section):
             owner = record.get("owner")
-            if isinstance(owner, dict):
-                record["owner"] = {
-                    key: value
-                    for key, value in owner.items()
-                    if _finite(value)
-                    or (_owner_name(value) and _text(value).lower() not in ("nan", "<na>"))
-                }
-            else:
+            fields = _decoded(owner, dict)
+            if fields is None:
                 record["owner"] = _owner_name(owner)
+                continue
+            fields = {
+                key: value
+                for key, value in fields.items()
+                if _finite(value)
+                or (_owner_name(value) and _text(value).lower() not in ("nan", "<na>"))
+            }
+            # JSON text stays text, so a tool that cannot read it still differs.
+            record["owner"] = json.dumps(fields) if isinstance(owner, str) else fields
 
 
 def _cja_joined_rows(snapshot: Snapshot) -> None:
@@ -282,7 +285,8 @@ def _has_tags(value: Any) -> bool:
 
 
 def _names_an_owner(value: Any) -> bool:
-    return bool(value) if isinstance(value, dict) else bool(_owner_name(value))
+    owner = _decoded(value, dict)
+    return bool(_owner_name(value)) if owner is None else bool(owner)
 
 
 def _date(record: Snapshot, key: str) -> str | None:
@@ -583,6 +587,7 @@ def _describe(seen: tuple[dict[str, Any], dict[str, Any]], part: str) -> str:
 _ODD_VALUES = (
     *(None, "", " ", 0, 1, 7.5, float("nan"), True, False, [], {}, "x", "-", "NaN", "a, b"),
     *(["a"], {"id": "z"}, {"name": "n"}, ["metrics/orders", None, 3], '["metrics/orders"]'),
+    *('{"id": "z"}', '{"name": "n/a", "login": "x"}', '{"name": "-"}', "{x}"),
 )
 
 

@@ -4,6 +4,13 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- The owner of a CJA metric or dimension now shows as a name when the export holds
+  the owner object as text, which `cja_auto_sdr` does unless it runs with
+  `--json-typed`. Before, the report showed that text, e.g.,
+  `{"id": 7, "name": "A. Person"}`.
+
 ## [1.8.1] - 2026-12-23
 
 This release fixes Workspace usage collection, AA segment links and the zoom of
