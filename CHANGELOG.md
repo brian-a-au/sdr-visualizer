@@ -6,6 +6,15 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Fixed
 
+- A time that follows the date after a space in a filename, e.g.,
+  `snapshot_2026-04-25 18-30-00.json`, now counts. Before, the time was dropped with
+  no message, so a folder with several snapshots of one day could give the wrong
+  one, and a trend could show them in the wrong order.
+- An AA calculated metric that names another one as `metrics/<id>` is now linked to
+  it in the graph, in "Used by" and in its details. `aa_auto_sdr` keeps the ID as the
+  formula has it, with or without `metrics/`.
+- An AA calculated metric now shows the attribution model that its formula holds as
+  `allocation-model`, as a CJA one does.
 - A CJA export in which `cja_auto_sdr` could not fetch the segments, the calculated
   metrics or the derived fields now opens. Before, the run stopped with "segment
   record is missing 'segment_id'".

@@ -35,7 +35,7 @@ Reads the JSON output of [`cja_auto_sdr`](https://github.com/brian-a-au/cja_auto
 - Calc metric `definition_json` is a JSON-encoded string in the upstream output; the adapter parses it into a dict so `analysis/formula_tree.py` can walk it.
 - Segment `container_types` is computed by walking the definition tree and collecting distinct `func: "container"` `context` values (in CJA: `event` / `session` / `person`).
 - Calc metrics ship `metric_references` and `segment_references` arrays, and in newer `cja_auto_sdr` versions also `dimension_references`; the adapter merges these and de-dupes.
-- Attribution comes from the `allocation-model` on each metric of the formula. The model name drops its `allocation-` prefix, and `allocation` holds the container and the lookback window. Distinct values are joined with `; `. Mirrored in the grader's `_extract_attribution`.
+- Attribution comes from the `allocation-model` on each metric of the formula, in CJA and, when the record has no attribution field, in AA. The model name drops its `allocation-` prefix, and `allocation` holds the container and the lookback window. Distinct values are joined with `; `. Mirrored in the grader's `_extract_attribution`.
 - Derived fields appear only in CJA — there's no AA equivalent.
 
 ### CJA generator version provenance
@@ -287,6 +287,14 @@ fix:
   its own project, so a change in one does not change the other.
 
 **Grader-only (do not port — evaluative, not descriptive):** the grader carries logic that exists only to serve its grading rules — governance signals (`_governance_approved`, `_governance_shared_to_count`, `_normalize_owner`, `_aa_governance_signals`) and inline-echo de-duplication (`_echoes_derived_field`, which drops a metric/dimension that merely re-declares a derived field so rule SCH-001 doesn't false-fire on the duplicate name). The visualizer describes rather than grades: it keeps such echoes, so it never adopts these helpers. It does not warn about an echo, which is one derived field and the one metric or dimension row with the same ID. It warns on every other duplicate component id (last-writer-wins for anatomy).
+
+**Nested AA calculated metrics:** a formula can name another calculated metric with or
+without `metrics/`, and `aa_auto_sdr` keeps the ID as the formula has it. Both tools
+resolve the two spellings: the visualizer in `analysis/references.py`, the grader in
+`reference_aliases` of its AA adapter. An exported ID always wins.
+
+**Filename times:** both loaders read a time that follows the date after a space, with
+the same `_CLOCK_AFTER_SPACE_RE`. Change it in both.
 
 **Owner names:** `adapters/owners.py` shows the name inside an owner object, with
 the field order that `cja_auto_sdr` uses. Like the exporter, it skips a blank field

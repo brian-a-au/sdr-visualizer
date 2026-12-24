@@ -205,6 +205,28 @@ def _aa_wrong_kind(snapshot: Snapshot) -> None:
                     ]
 
 
+def _aa_other_spelling(snapshot: Snapshot) -> None:
+    """Drop `metrics/x` for the calculated metric `x`, or the reverse, when two kinds have it.
+
+    A link of the visualizer names only an ID, so a second spelling must not lead there.
+    """
+    kinds = _inventory(snapshot)
+
+    def is_shared(ref: Any) -> bool:
+        if not isinstance(ref, str) or ref in kinds:
+            return False
+        other = ref.removeprefix("metrics/") if ref.startswith("metrics/") else f"metrics/{ref}"
+        return len(kinds.get(other, ())) > 1
+
+    for section in ("segments", "calculated_metrics"):
+        for record in _records(snapshot, section):
+            for node in _nodes(record.get("definition")):
+                if is_shared(node.get("name")):
+                    del node["name"]
+                if isinstance(node.get("args"), list):
+                    node["args"] = [arg for arg in node["args"] if not is_shared(arg)]
+
+
 def _aa_segment_node(snapshot: Snapshot) -> None:
     for section in ("segments", "calculated_metrics"):
         for record in _records(snapshot, section):
@@ -492,6 +514,7 @@ KNOWN_CAUSES = (
     Cause("an AA attribution that is not text", ("aa",), ("accepted",), _aa_attribution),
     Cause("two segments with one ID", ("aa", "cja"), PARTS, _repeated_segments),
     Cause("an AA reference to the wrong kind", ("aa",), ("links",), _aa_wrong_kind),
+    Cause("an AA ID of two kinds in another spelling", ("aa",), ("links",), _aa_other_spelling),
     Cause("an AA segment node with a name or a blank ID", ("aa",), ("links",), _aa_segment_node),
     Cause("AA args that are not a list, or in a segment", ("aa",), ("links",), _aa_args),
     Cause("an AA container without a context", ("aa",), ("fields",), _aa_container_context),

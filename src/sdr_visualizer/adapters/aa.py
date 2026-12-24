@@ -13,6 +13,7 @@ import re
 from typing import Any
 
 from sdr_visualizer.adapters.owners import owner_text
+from sdr_visualizer.core.attribution import allocation_models
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.models import (
     CalculatedMetric,
@@ -253,16 +254,20 @@ def _calc_from_record(record: Any, *, index: int | None = None) -> CalculatedMet
     validate_definition_structure(definition, label=f"calculated metric definition {metric_id!r}")
     references, reference_types = _extract_aa_references(definition, include_args=True)
 
+    attribution_model = _str_or_none(record.get("attribution") or record.get("attribution_model"))
+    allocation = _str_or_none(record.get("allocation"))
+    if not attribution_model and not allocation:
+        # aa_auto_sdr writes neither field. It keeps the formula as Adobe returns it.
+        attribution_model, allocation = allocation_models(formula)
+
     return CalculatedMetric(
         id=str(metric_id),
         name=str(name),
         description=description,
         formula=formula if isinstance(formula, dict) else {},
         formula_text=formula_text,
-        attribution_model=_str_or_none(
-            record.get("attribution") or record.get("attribution_model")
-        ),
-        allocation=_str_or_none(record.get("allocation")),
+        attribution_model=attribution_model,
+        allocation=allocation,
         complexity_score=_as_float(record.get("complexity_score")),
         references=references,
         reference_types=reference_types,
