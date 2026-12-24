@@ -8,12 +8,12 @@ single-snapshot directory mode without modifying the vendored file.
 
 from __future__ import annotations
 
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeVar, overload
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
+from sdr_visualizer.core.terminal import say
 from sdr_visualizer.input.loader import (
     STDIN_TOKEN,
     _extract_timestamp,
@@ -83,10 +83,9 @@ def list_snapshot_series(
     if stamped and len(stamped) < len(annotated):
         for p, ts in annotated:
             if ts is None:
-                print(
+                say(
                     f"sdr-visualizer: warning: skipping {p.name}: no filename timestamp "
                     "while other snapshots have one",
-                    file=sys.stderr,
                 )
     if not stamped:
         stamped = mtime_candidates(candidates)
@@ -119,7 +118,7 @@ def list_snapshot_series(
         try:
             snapshot, source = _load_from_file(path)
         except (InvalidSnapshotError, ValueError) as exc:
-            print(f"sdr-visualizer: warning: skipping {path.name}: {exc}", file=sys.stderr)
+            say(f"sdr-visualizer: warning: skipping {path.name}: {exc}")
             continue
         selected = (snapshot, source) if transform is None else transform(snapshot, source)
         if selected is None:
@@ -131,10 +130,9 @@ def list_snapshot_series(
     entries.reverse()  # restore oldest-to-newest ordering
 
     if capped:
-        print(
+        say(
             f"sdr-visualizer: warning: trend window capped at {cap} snapshots; "
             "older history omitted",
-            file=sys.stderr,
         )
 
     if len(entries) < 2:

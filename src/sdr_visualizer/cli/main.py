@@ -35,7 +35,7 @@ from sdr_visualizer.core.exceptions import (
 )
 from sdr_visualizer.core.interrupts import interrupt_on_termination
 from sdr_visualizer.core.models import Implementation
-from sdr_visualizer.core.terminal import visible_text
+from sdr_visualizer.core.terminal import say
 from sdr_visualizer.core.visualizer import build_implementation
 from sdr_visualizer.input.loader import STDIN_TOKEN, list_snapshot_candidates, load_snapshot
 from sdr_visualizer.input.series import list_snapshot_series
@@ -85,7 +85,7 @@ class _ArgumentParser(argparse.ArgumentParser):
 
     def error(self, message: str) -> None:  # type: ignore[override]
         self.print_usage(sys.stderr)
-        print(f"{self.prog}: error: {message}", file=sys.stderr)
+        say(f"{self.prog}: error: {message}")
         raise SystemExit(INPUT_VALIDATION_ERROR)
 
 
@@ -121,10 +121,9 @@ def main(argv: list[str] | None = None) -> int:
         # Mode 3 already fixes the platform (--dataview -> CJA, --rsid -> AA);
         # honoring --platform here could force a mismatched adapter. Ignore it
         # with a warning, mirroring how --at is handled for these modes.
-        print(
+        say(
             "sdr-visualizer: --platform does not apply to --dataview / --rsid "
             "(the mode selects the platform); ignoring",
-            file=sys.stderr,
         )
         args.platform = None
 
@@ -137,10 +136,9 @@ def main(argv: list[str] | None = None) -> int:
         try:
             return _run(args, usage_enabled=usage_enabled, live=live)
         except KeyboardInterrupt:
-            print(
+            say(
                 "sdr-visualizer: interrupted while writing; a file that was already "
                 "replaced is complete",
-                file=sys.stderr,
             )
             return RUNTIME_ERROR
 
@@ -152,9 +150,8 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
         for value in (args.output, args.json):
             if value and not Path(value).parent.is_dir():
                 # The same exit code as a failed write, but before the export.
-                print(
+                say(
                     f"sdr-visualizer: could not write {value}: its folder does not exist",
-                    file=sys.stderr,
                 )
                 return RUNTIME_ERROR
     try:
@@ -231,7 +228,7 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
                 if kind == "info" and args.quiet:
                     return
                 prefix = "" if kind == "info" else f"{kind}: "
-                print(f"sdr-visualizer: {prefix}{visible_text(text)}", file=sys.stderr)
+                say(f"sdr-visualizer: {prefix}{text}")
 
             bound = collect_workspace_usage(
                 impl,
@@ -246,11 +243,10 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
                 # The failure is a fixed category and the count is a number, so
                 # neither can hold terminal control text.
                 attempts = usage["collection"].get("retrieval", {}).get("request_attempts", 0)
-                print(
+                say(
                     "sdr-visualizer: warning: Workspace lookup failed "
                     f"({usage['collection']['failure']}, {attempts} requests); "
                     "retaining available evidence",
-                    file=sys.stderr,
                 )
         elif usage is not None:
             from sdr_visualizer.core.workspace_usage import bind_workspace_usage
@@ -263,9 +259,8 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
             )
         _emit_compatibility_warnings(contributing_impls)
         if impl.not_fetched:
-            print(
+            say(
                 f"sdr-visualizer: warning: {_failed_fetch(impl)}, so the report does not show them",
-                file=sys.stderr,
             )
         payload = build_payload_with_options(
             impl,
@@ -279,11 +274,10 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
             payload["trend"] = trend
         count = payload["meta"]["component_count"]
         if count > EXTREME_SIZE_WARNING:
-            print(
+            say(
                 f"sdr-visualizer: warning: {count:,} components — the report is "
                 "valid but degrades at this size; the graph view stays behind its "
                 "opt-in (--max-graph-nodes)",
-                file=sys.stderr,
             )
         if args.collect_workspace_usage:
             usage, html, json_text = _render_collected(args, impl, payload, usage, report)
@@ -295,7 +289,7 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
             _protected_input_paths(args),
         )
     except (InvalidSnapshotError, UnknownPlatformError) as exc:
-        print(f"sdr-visualizer: {exc}", file=sys.stderr)
+        say(f"sdr-visualizer: {exc}")
         if usage_output_path is not None and usage is not None:
             return _keep_evidence_after_size_refusal(exc, usage, usage_output_path)
         return INPUT_VALIDATION_ERROR
@@ -303,10 +297,10 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
         if not usage_enabled and not live:
             raise
         what = "Workspace generation" if usage_enabled else "live export"
-        print(f"sdr-visualizer: {what} interrupted; no artifacts written", file=sys.stderr)
+        say(f"sdr-visualizer: {what} interrupted; no artifacts written")
         return RUNTIME_ERROR
     except Exception as exc:
-        print(f"sdr-visualizer: unexpected error: {exc}", file=sys.stderr)
+        say(f"sdr-visualizer: unexpected error: {exc}")
         return RUNTIME_ERROR
 
     if usage_enabled:
@@ -318,14 +312,14 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
         try:
             usage_cli.write_artifacts(artifacts)
         except KeyboardInterrupt:
-            print("sdr-visualizer: Workspace artifact writing interrupted", file=sys.stderr)
+            say("sdr-visualizer: Workspace artifact writing interrupted")
             return RUNTIME_ERROR
         except OSError as exc:
-            print(f"sdr-visualizer: {exc}", file=sys.stderr)
+            say(f"sdr-visualizer: {exc}")
             return RUNTIME_ERROR
         if not args.quiet:
             for path, _, _ in artifacts:
-                print(f"sdr-visualizer: wrote {path}", file=sys.stderr)
+                say(f"sdr-visualizer: wrote {path}")
         return SUCCESS
 
     from sdr_visualizer.cli.workspace_usage import write_report
@@ -333,28 +327,27 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
     try:
         write_report(output_path, html)
     except OSError as exc:
-        print(f"sdr-visualizer: could not write {output_path}: {exc}", file=sys.stderr)
+        say(f"sdr-visualizer: could not write {output_path}: {exc}")
         return RUNTIME_ERROR
     if not args.quiet:
-        print(f"sdr-visualizer: wrote {output_path}", file=sys.stderr)
+        say(f"sdr-visualizer: wrote {output_path}")
 
     if args.json:
         if json_text is None:
             try:
                 json_text = json.dumps(payload, indent=2, allow_nan=False)
             except ValueError:
-                print(
+                say(
                     "sdr-visualizer: payload contains NaN or Infinity; cannot write --json",
-                    file=sys.stderr,
                 )
                 return INPUT_VALIDATION_ERROR
         try:
             write_report(json_output_path, json_text)
         except OSError as exc:
-            print(f"sdr-visualizer: could not write {args.json}: {exc}", file=sys.stderr)
+            say(f"sdr-visualizer: could not write {args.json}: {exc}")
             return RUNTIME_ERROR
         if not args.quiet:
-            print(f"sdr-visualizer: wrote {args.json}", file=sys.stderr)
+            say(f"sdr-visualizer: wrote {args.json}")
 
     return SUCCESS
 
@@ -432,15 +425,14 @@ def _keep_evidence_after_size_refusal(exc, usage, usage_output_path) -> int:
     try:
         usage_cli.write_artifacts([(usage_output_path, _evidence_text(usage), True)])
     except KeyboardInterrupt:
-        print("sdr-visualizer: Workspace artifact writing interrupted", file=sys.stderr)
+        say("sdr-visualizer: Workspace artifact writing interrupted")
         return RUNTIME_ERROR
     except OSError as error:
-        print(f"sdr-visualizer: {error}", file=sys.stderr)
+        say(f"sdr-visualizer: {error}")
         return RUNTIME_ERROR
-    print(
+    say(
         f"sdr-visualizer: kept the collected Workspace usage in {usage_output_path}; "
         "no report was written",
-        file=sys.stderr,
     )
     return INPUT_VALIDATION_ERROR
 
@@ -550,7 +542,7 @@ def _failed_fetch(impl: Implementation) -> str:
 def _require_every_kind(impl: Implementation, *, source: str = "") -> None:
     """Refuse a snapshot whose missing components would look added or removed."""
     if impl.not_fetched:
-        prefix = f"{visible_text(source)}: " if source else ""
+        prefix = f"{source}: " if source else ""
         raise InvalidSnapshotError(
             f"{prefix}{_failed_fetch(impl)}, "
             "so a comparison would show them as added or removed; export the snapshot again"
@@ -568,9 +560,8 @@ def _emit_compatibility_warnings(implementations: list[Implementation]) -> None:
         adapter = cja_adapter if implementation.platform == "cja" else aa_adapter
         warning = adapter.generator_version_warning(implementation.adapter_version)
         if warning:
-            print(
-                f"sdr-visualizer: warning: {visible_text(warning)}",
-                file=sys.stderr,
+            say(
+                f"sdr-visualizer: warning: {warning}",
             )
 
 
@@ -607,9 +598,8 @@ def _load(args: argparse.Namespace) -> tuple[dict, str]:
             return shell(identifier)
         # The generator reads the profile itself. Only its name is passed on.
         if not args.quiet:
-            print(
+            say(
                 f"sdr-visualizer: {tool} credential source: profile {args.profile}",
-                file=sys.stderr,
             )
         return shell(identifier, profile=args.profile)
     if args.at is not None and not Path(args.path).is_dir():
@@ -620,10 +610,9 @@ def _load(args: argparse.Namespace) -> tuple[dict, str]:
 
 def _report_unused_at(args: argparse.Namespace) -> None:
     baseline_directory = args.compare_to and Path(args.compare_to).is_dir()
-    print(
+    say(
         "sdr-visualizer: --at applies only to snapshot directories; "
         + ("using it only for --compare-to" if baseline_directory else "ignoring"),
-        file=sys.stderr,
     )
 
 
@@ -649,15 +638,14 @@ def _load_baseline(args: argparse.Namespace, impl: Implementation) -> Implementa
         if not args.allow_instance_mismatch:
             raise InvalidSnapshotError(
                 "--compare-to instance mismatch: baseline is "
-                f"{visible_text(baseline.instance_id)}, primary snapshot is "
-                f"{visible_text(impl.instance_id)}; compare snapshots of the same "
+                f"{baseline.instance_id}, primary snapshot is "
+                f"{impl.instance_id}; compare snapshots of the same "
                 "data view / report suite (or pass --allow-instance-mismatch)"
             )
-        print(
+        say(
             "sdr-visualizer: warning: comparing different instances "
-            f"({visible_text(baseline.instance_id)} vs "
-            f"{visible_text(impl.instance_id)}); --allow-instance-mismatch set",
-            file=sys.stderr,
+            f"({baseline.instance_id} vs "
+            f"{impl.instance_id}); --allow-instance-mismatch set",
         )
     return baseline
 
@@ -686,7 +674,7 @@ def _load_trend(args: argparse.Namespace) -> tuple[Implementation, dict, list[Im
             # as a non-numeric nesting_depth surfacing as ValueError/TypeError —
             # is a skippable unusable snapshot, not a reason to abort the whole
             # trend. The stderr warning keeps a genuine adapter regression visible.
-            print(f"sdr-visualizer: warning: skipping {source}: {exc}", file=sys.stderr)
+            say(f"sdr-visualizer: warning: skipping {source}: {exc}")
             return None
         if newest is None:
             newest = impl
@@ -716,17 +704,16 @@ def _load_trend(args: argparse.Namespace) -> tuple[Implementation, dict, list[Im
         )
     instances = sorted({i.instance_id for i in impls})
     if len(instances) > 1:
-        visible_instances = ", ".join(visible_text(value) for value in instances)
+        visible_instances = ", ".join(instances)
         if not args.allow_instance_mismatch:
             raise InvalidSnapshotError(
                 "--trend directory mixes data views / report suites "
                 f"({visible_instances}); use snapshots of a single implementation "
                 "(or pass --allow-instance-mismatch)"
             )
-        print(
+        say(
             "sdr-visualizer: warning: --trend directory mixes data views / report "
             f"suites ({visible_instances}); --allow-instance-mismatch set",
-            file=sys.stderr,
         )
     # A snapshot past the cap was compared before the series ended, so count it out.
     return impls[-1], builder.build(capped=capped, count=len(impls)), impls
