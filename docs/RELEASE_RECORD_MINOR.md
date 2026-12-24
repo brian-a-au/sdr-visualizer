@@ -18,7 +18,7 @@ Previous release record: <link>
 
 Triggers:
 - Input: applied or did not apply; fresh snapshots, private corpus aggregate and upstream freshness: <result and link>
-- Shared code: applied or did not apply; sibling parity review and color pack comparator: <result and link>
+- Shared code: applied or did not apply; sibling parity review and adapter or color pack comparator: <result and link>
 - Adobe: applied or did not apply; live check by the owner: <result and link>
 - Dependencies: applied or did not apply; runtime dependency export and audit: <result and link>
 - Sharing: applied or did not apply; README sharing review: <result and link>
