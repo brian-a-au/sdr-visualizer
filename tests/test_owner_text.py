@@ -22,6 +22,12 @@ FIXTURES = Path(__file__).parent / "fixtures"
         ({"id": 200012}, "200012"),
         ({"id": {"nested": True}}, None),
         ({"name": float("nan")}, None),
+        # Text that cja_auto_sdr takes as an empty field, so the next field counts.
+        ({"name": "N/A", "email": "owner@example.com"}, "owner@example.com"),
+        ({"name": " null ", "login": "NaN", "id": 7}, "7"),
+        ({"name": "None", "fullName": "<NA>"}, None),
+        ({"name": "  ", "login": " ap "}, "ap"),
+        ({"name": "Unknown User", "id": 7}, "Unknown User"),
         ({}, None),
         (["A. Person"], None),
         ("", None),

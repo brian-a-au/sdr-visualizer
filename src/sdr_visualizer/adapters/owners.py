@@ -25,15 +25,19 @@ _OWNER_FIELDS = (
     "id",
 )
 
+# Text that cja_auto_sdr reads as an empty field of an owner object.
+_OWNER_EMPTY_FIELDS = frozenset({"", "<na>", "n/a", "nan", "none", "null"})
+
 
 def owner_text(value: Any) -> str | None:
     """Return the owner as text, or None when the cell names nobody.
 
     An export can hold the owner object of the Adobe API, e.g.,
-    ``{"id": 1, "name": "A. Person"}``, instead of a name.
+    ``{"id": 1, "name": "A. Person"}``, instead of a name. Its first filled field
+    names the owner.
     """
     if isinstance(value, dict):
-        return next(filter(None, (_scalar_text(value.get(key)) for key in _OWNER_FIELDS)), None)
+        return next(filter(None, (_field_text(value.get(key)) for key in _OWNER_FIELDS)), None)
     return _scalar_text(value)
 
 
@@ -53,6 +57,11 @@ def cja_owner_text(value: Any) -> str | None:
             return value
         return owner_text(owner)
     return owner_text(value)
+
+
+def _field_text(value: Any) -> str | None:
+    text = (_scalar_text(value) or "").strip()
+    return None if text.lower() in _OWNER_EMPTY_FIELDS else text
 
 
 def _scalar_text(value: Any) -> str | None:

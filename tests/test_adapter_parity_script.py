@@ -243,6 +243,23 @@ def test_an_error_on_a_private_snapshot_shows_only_its_type(script, tmp_path, mo
     assert "secret" not in shown
 
 
+def test_a_repair_leaves_the_lists_and_the_definition_with_the_same_names(script):
+    """A name inside the ID of another node goes with that node, so its list entry must go too."""
+    record = {
+        "metric_id": "c1",
+        "metric_references": ["orders"],
+        "segment_references": [],
+        "definition_json": {
+            "func": "segment",
+            "segment_id": {"func": "metric", "name": "metrics/orders"},
+        },
+    }
+    snapshot = {"metadata": {}, "calculated_metrics": {"metrics": [record]}}
+    script._cja_sources(snapshot)
+    assert record["definition_json"] == {"func": "segment"}
+    assert record["metric_references"] == []
+
+
 def test_the_same_seed_makes_the_same_damage(script):
     def damaged(seed: int) -> str:
         snapshot = json.loads(json.dumps(CASES["bases"]["aa"]))

@@ -289,12 +289,13 @@ fix:
 **Grader-only (do not port — evaluative, not descriptive):** the grader carries logic that exists only to serve its grading rules — governance signals (`_governance_approved`, `_governance_shared_to_count`, `_normalize_owner`, `_aa_governance_signals`) and inline-echo de-duplication (`_echoes_derived_field`, which drops a metric/dimension that merely re-declares a derived field so rule SCH-001 doesn't false-fire on the duplicate name). The visualizer describes rather than grades: it keeps such echoes, so it never adopts these helpers. It does not warn about an echo, which is one derived field and the one metric or dimension row with the same ID. It warns on every other duplicate component id (last-writer-wins for anatomy).
 
 **Owner names:** `adapters/owners.py` shows the name inside an owner object, with
-the field order that `cja_auto_sdr` uses. In a CJA snapshot the object can also be
-JSON text, because `cja_auto_sdr` writes it so unless it runs with `--json-typed`.
-Text that is not one readable object is shown as it is: an owner is no reason to
-reject a snapshot. The grader reads a CJA owner object in both forms and in the
-same order through its own `_normalize_owner`, but there a placeholder such as
-"Unknown User" and a bare number are no owner.
+the field order that `cja_auto_sdr` uses. Like the exporter, it skips a blank field
+and a text such as "N/A" or "null", and tries the next field. In a CJA snapshot the
+object can also be JSON text, because `cja_auto_sdr` writes it so unless it runs
+with `--json-typed`. Text that is not one readable object is shown as it is: an
+owner is no reason to reject a snapshot. The grader reads a CJA owner object in
+both forms and in the same order through its own `_normalize_owner`, but there a
+placeholder such as "Unknown User" and a bare number are no owner.
 
 **Visualizer-only numeric coercion — intentional divergence, do NOT reconcile to the grader:** `_as_float` / `_as_int` are the visualizer's variant of the grader's tolerant `_safe_float` / `_safe_int`. Two deltas, both driven by visualizer-only features:
 

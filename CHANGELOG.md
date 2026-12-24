@@ -10,6 +10,9 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   the owner object as text, which `cja_auto_sdr` does unless it runs with
   `--json-typed`. Before, the report showed that text, e.g.,
   `{"id": 7, "name": "A. Person"}`.
+- An owner object with a name such as "N/A" or "null" now shows its next filled
+  field, e.g., the email address, as `cja_auto_sdr` does. Before, the report showed
+  "N/A" as the owner.
 
 ## [1.8.1] - 2026-12-23
 
