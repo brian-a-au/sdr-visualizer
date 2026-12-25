@@ -196,13 +196,27 @@ def test_pages_landing_exposes_install_examples_and_authoritative_routes():
 
 def test_pages_publishes_and_links_every_committed_example():
     pages = (REPO / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
-    copied = re.search(r"^\s*cp ((?:examples/\S+ )+)_site/$", pages, re.M)
+    readme = (REPO / "README.md").read_text(encoding="utf-8")
     examples = {path.name for path in (REPO / "examples").glob("*.html")}
 
-    assert copied is not None
-    assert {Path(name).name for name in copied[1].split()} == examples
+    assert re.search(r"^\s*cp examples/\*\.html _site/$", pages, re.M)
+    assert examples
     for name in examples:
         assert f'href="{name}"' in pages
+        assert f"(https://brian-a-au.github.io/sdr-visualizer/{name})" in readme
+
+
+def test_pages_landing_has_a_link_preview_and_an_icon():
+    pages = (REPO / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    image = (REPO / "docs" / "screenshot-catalog.png").read_bytes()
+    width, height = (int.from_bytes(image[start : start + 4], "big") for start in (16, 20))
+
+    assert "cp docs/screenshot-catalog.png _site/preview.png" in pages
+    assert 'content="https://brian-a-au.github.io/sdr-visualizer/preview.png"' in pages
+    assert f'property="og:image:width" content="{width}"' in pages
+    assert f'property="og:image:height" content="{height}"' in pages
+    assert "cat > _site/icon.svg" in pages
+    assert 'rel="icon" type="image/svg+xml" href="icon.svg"' in pages
 
 
 def test_derived_kind_public_documentation_matches_sparse_contract():
@@ -494,7 +508,7 @@ def test_generated_examples_embed_the_current_project_version():
     project = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
     version = project["project"]["version"]
 
-    for name in ("cja-typical.html", "aa-typical.html"):
+    for name in ("cja-typical.html", "aa-typical.html", "cja-changes.html", "cja-trend.html"):
         html = (REPO / "examples" / name).read_text(encoding="utf-8")
         assert extract_payload(html)["meta"]["visualizer_version"] == version, name
 
