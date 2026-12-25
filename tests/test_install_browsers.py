@@ -11,7 +11,7 @@ SCRIPT = Path(__file__).parents[1] / "scripts" / "install_browsers.sh"
 pytestmark = pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
 
 
-def _run(tmp_path, outcomes, mirrors):
+def _run(tmp_path, outcomes, mirrors, **variables):
     """Run the script with stub commands. ``outcomes`` are the exits of the attempts."""
     folder = tmp_path / "bin"
     folder.mkdir()
@@ -21,7 +21,7 @@ def _run(tmp_path, outcomes, mirrors):
     listing = tmp_path / "mirrors.txt"
     listing.write_text(mirrors, encoding="utf-8")
     stubs = {
-        "timeout": f'echo "install" >> "{log}"\ncode=$(head -1 "{codes}")\n'
+        "timeout": f'echo "install" >> "{log}"\necho "$*" >> "{tmp_path}/commands"\ncode=$(head -1 "{codes}")\n'
         f'tail -n +2 "{codes}" > "{codes}.next"; mv "{codes}.next" "{codes}"\nexit "$code"\n',
         # Only the change of the mirror list runs. The rest is recorded.
         "sudo": f'echo "$*" >> "{log}"\nif [ "$1" = sed ]; then shift; exec sed "$@"; fi\n',
@@ -37,6 +37,7 @@ def _run(tmp_path, outcomes, mirrors):
         **os.environ,
         "PATH": f"{folder}{os.pathsep}{os.environ['PATH']}",
         "APT_MIRROR_LIST": str(listing),
+        **variables,
     }
     done = subprocess.run(
         ["bash", str(SCRIPT), "--locked"], env=environment, capture_output=True, text=True
@@ -58,7 +59,7 @@ def test_a_stalled_attempt_frees_the_package_lock_and_changes_the_mirror(tmp_pat
         "dpkg --configure -a",
     ]
     assert mirrors == OTHER
-    assert "attempt 1 of 2 timed out after 300s" in done.stdout
+    assert "attempt 1 of 2 timed out after 150s" in done.stdout
 
 
 def test_the_only_mirror_is_kept(tmp_path):
@@ -77,3 +78,14 @@ def test_two_failures_stop_the_job(tmp_path):
     assert done.returncode == 1
     assert log.count("install") == 2
     assert "did not finish after 2 attempts" in done.stdout
+
+
+@pytest.mark.parametrize(
+    ("variables", "browsers"), [({}, "chromium webkit"), ({"BROWSERS": "webkit"}, "webkit")]
+)
+def test_a_job_can_install_one_browser(tmp_path, monkeypatch, variables, browsers):
+    monkeypatch.delenv("BROWSERS", raising=False)
+    done, _, _ = _run(tmp_path, [0], NEAR, **variables)
+    assert done.returncode == 0, done.stderr
+    command = (tmp_path / "commands").read_text(encoding="utf-8").strip()
+    assert command.endswith(f"150 uv run --locked playwright install --with-deps {browsers}")

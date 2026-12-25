@@ -74,9 +74,9 @@ def test_component_count_mismatch_fails_case():
 
 
 def test_browser_jobs_generate_small_and_medium_fixtures():
-    for workflow_name in ("test.yml", "release.yml"):
+    for workflow_name, job in (("test.yml", "browser"), ("release.yml", "browser-perf")):
         workflow = (REPO / ".github" / "workflows" / workflow_name).read_text(encoding="utf-8")
-        browser_job = workflow.split("  browser-perf:", 1)[1]
+        browser_job = workflow.split(f"\n  {job}:\n", 1)[1]
         if "\n  build:" in browser_job:
             browser_job = browser_job.split("\n  build:", 1)[0]
 

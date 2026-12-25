@@ -241,8 +241,11 @@ uv run playwright install chromium
 uv run python scripts/perf_browser_check.py
 ```
 
-CI runs `perf_check.py` after `pytest` in the test job. The browser gate runs in
-the separate `browser-perf` job after browser functional tests. A regression
+CI runs `perf_check.py` after `pytest` in the test job. On a pull request, the browser
+gate runs in the `browser (chromium)` job after the browser functional tests, while
+`browser (webkit)` runs the same tests on WebKit. The required check `browser-perf`
+passes only when both jobs pass. The release workflow does all of this in one
+`browser-perf` job. A regression
 that exceeds any budget fails the build. `perf_check.py` fails when any tier
 fixture is missing and prints a non-failing warning when an HTML size reaches
 90% of its budget.

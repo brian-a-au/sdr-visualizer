@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 from itertools import count
 from pathlib import Path
 
@@ -148,14 +150,39 @@ def test_synthetic_timing_gate_rejects_median_at_or_above_budget(monkeypatch, se
 def test_real_lineage_timing_remains_a_blocking_standalone_gate(workflow_name):
     workflow_path = Path(__file__).resolve().parents[1] / ".github/workflows" / workflow_name
     workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))
-    job = workflow["jobs"]["browser-perf"]
+    pull_request = workflow_name == "test.yml"
+    job = workflow["jobs"]["browser" if pull_request else "browser-perf"]
     gates = [step for step in job["steps"] if step.get("name") == "Lineage performance gate"]
 
     assert len(gates) == 1
-    lock_flag = "--locked " if workflow_name == "test.yml" else ""
+    lock_flag = "--locked " if pull_request else ""
     assert gates[0]["run"] == f"uv run {lock_flag}python scripts/perf_lineage_poc.py"
     for settings in (job, gates[0]):
         assert settings.get("continue-on-error", False) is False
-        assert "if" not in settings
-    if workflow_name == "release.yml":
+    assert "if" not in job
+    if pull_request:
+        assert gates[0]["if"] == "${{ matrix.engine == 'chromium' }}"
+        assert "chromium" in [row["engine"] for row in job["strategy"]["matrix"]["include"]]
+    else:
+        assert "if" not in gates[0]
         assert workflow["jobs"]["gates"]["needs"] == "browser-perf"
+
+
+def test_the_required_browser_check_fails_unless_every_engine_passed():
+    """A skipped check counts as passed on GitHub, so this one must always run."""
+    workflow_path = Path(__file__).resolve().parents[1] / ".github/workflows/test.yml"
+    jobs = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))["jobs"]
+    rows = jobs["browser"]["strategy"]["matrix"]["include"]
+    assert rows == [
+        {"engine": "chromium", "filter": "not webkit"},
+        {"engine": "webkit", "filter": "webkit"},
+    ]
+    check = jobs["browser-perf"]
+    assert (check["needs"], check["if"]) == ("browser", "${{ always() }}")
+    (step,) = check["steps"]
+    assert step["env"] == {"RESULT": "${{ needs.browser.result }}"}
+    assert "if" not in step and "continue-on-error" not in step
+    for result, code in (("success", 0), ("failure", 1), ("cancelled", 1), ("skipped", 1)):
+        environment = {**os.environ, "RESULT": result}
+        done = subprocess.run(["bash", "-e", "-c", step["run"]], env=environment, check=False)
+        assert done.returncode == code
