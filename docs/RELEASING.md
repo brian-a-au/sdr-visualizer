@@ -635,7 +635,7 @@ checklist remains authoritative.
 | R32 non-drifting test status | live workflow badge and fixed-count absence test | every tier (workflow) | pending |
 | R33 one frozen announcement candidate | exact-SHA matrix, three decisions, public verification, and reopen rule | full; the announcement is a separate decision in every tier | pending |
 | R34 portable built/public package metadata | wheel and source distribution long descriptions, Warehouse-rendered long description, and project URLs | minor when the public pages trigger applies; full | pending |
-| R35 Pages content and provenance | required landing links, examples track current `main` disclosure, Pages deployment SHA, and both embedded example versions | minor when the public pages trigger applies; full | pending |
+| R35 Pages content and provenance | required landing links, examples track current `main` disclosure, Pages deployment SHA, and the versions of all three examples | minor when the public pages trigger applies; full | pending |
 | R36 synchronized current release identity | project/module/lock/changelog/example version checks derived from the current candidate version | every tier (workflow) | pending |
 | R37 reusable patch-release policy | generic release-language regression, upstream-freshness check, and diff-backed sibling-parity applicability | every tier (workflow) for the language test; minor when the input trigger applies, for the freshness part, and when the shared code trigger applies, for the sibling part; full | pending |
 
@@ -735,7 +735,7 @@ and confirm the GitHub `SHA256SUMS` asset matches that manifest byte-for-byte.
 Inspect the Warehouse-rendered long description and every published project
 URL, not only the source README and local metadata. Record the Pages deployment
 SHA, verify the landing's current-`main` disclosure and destinations, and
-confirm both deployed examples embed the expected visualizer version. If Pages
+confirm all three deployed examples show the expected visualizer version. If Pages
 deploys again before announcement GO, repeat those checks against the newer
 deployment SHA.
 
