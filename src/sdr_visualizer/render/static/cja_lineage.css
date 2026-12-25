@@ -215,7 +215,8 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
 .lineage-node .lineage-node-kind { fill: var(--node-color); font: 500 9px/1 "Söhne", "Inter", system-ui, sans-serif; letter-spacing: 1.05px; }
 .lineage-node text { pointer-events: none; }
 .lineage-node.is-journey-node .lineage-node-shape { filter: url(#lineage-node-glow); stroke-width: 3.5; animation: lineage-node-pulse 2.6s ease-in-out infinite; }
-.stage.is-flow-paused .lineage-node.is-journey-node .lineage-node-shape { animation-play-state: paused; }
+.stage.is-flow-paused .lineage-node.is-journey-node .lineage-node-shape,
+.stage.is-offscreen .lineage-node.is-journey-node .lineage-node-shape { animation-play-state: paused; }
 .lineage-node.is-selected .lineage-node-shape { fill: color-mix(in srgb, var(--sdr-accent-secondary) 13%, var(--sdr-surface-panel)); stroke: var(--sdr-accent-secondary); stroke-width: 4.5; stroke-dasharray: none; }
 .route-marker { fill: var(--sdr-accent-secondary); stroke: var(--sdr-surface-panel); stroke-width: 3; filter: url(#lineage-comet-glow); }
 @keyframes lineage-node-pulse {

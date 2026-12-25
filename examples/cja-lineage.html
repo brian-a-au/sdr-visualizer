@@ -306,6 +306,8 @@ h1 {
   width: 100%;
   border-collapse: collapse;
   font-size: 14px;
+  /* Filtering keeps the rows that still match. They must not move the page. */
+  overflow-anchor: none;
 }
 .catalog-table thead th {
   font-family: "Söhne", "Inter", system-ui, sans-serif;
@@ -1321,7 +1323,8 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
 .lineage-node .lineage-node-kind { fill: var(--node-color); font: 500 9px/1 "Söhne", "Inter", system-ui, sans-serif; letter-spacing: 1.05px; }
 .lineage-node text { pointer-events: none; }
 .lineage-node.is-journey-node .lineage-node-shape { filter: url(#lineage-node-glow); stroke-width: 3.5; animation: lineage-node-pulse 2.6s ease-in-out infinite; }
-.stage.is-flow-paused .lineage-node.is-journey-node .lineage-node-shape { animation-play-state: paused; }
+.stage.is-flow-paused .lineage-node.is-journey-node .lineage-node-shape,
+.stage.is-offscreen .lineage-node.is-journey-node .lineage-node-shape { animation-play-state: paused; }
 .lineage-node.is-selected .lineage-node-shape { fill: color-mix(in srgb, var(--sdr-accent-secondary) 13%, var(--sdr-surface-panel)); stroke: var(--sdr-accent-secondary); stroke-width: 4.5; stroke-dasharray: none; }
 .route-marker { fill: var(--sdr-accent-secondary); stroke: var(--sdr-surface-panel); stroke-width: 3; filter: url(#lineage-comet-glow); }
 @keyframes lineage-node-pulse {
@@ -1993,7 +1996,6 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
           motion.setAttribute("repeatCount", "indefinite");
           marker.appendChild(motion);
           svg.appendChild(marker);
-          if (state.paused) svg.pauseAnimations();
         }
       }
       return { svg, journeys };
@@ -2076,7 +2078,17 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
       state.initialCamera = initialCamera(canvas, focusRefs);
       state.camera = { ...(camera || state.initialCamera) };
       applyCamera();
+      syncMotion();
       configureDiagramControls(built.journeys);
+    }
+
+    // The one rule for motion: it runs while someone can see it and has not paused it.
+    function syncMotion() {
+      const svg = stage.querySelector("svg");
+      if (!svg) return;
+      const paused = state.fullGraph ? state.flowPaused : state.paused;
+      if (paused || state.offscreen) svg.pauseAnimations();
+      else svg.unpauseAnimations();
     }
 
     function clearPan() {
@@ -2204,7 +2216,6 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
         ? [`dataset:${state.activeDatasetId}`, `connection:${view.connection_id}`, `data-view:${view.id}`]
         : built.journeys.length ? built.journeys[0].refs : [];
       mountSvg(canvas, built, focusRefs, camera);
-      if (state.flowPaused) built.svg.pauseAnimations();
       if (selectedView()) renderRouteControls(selectedView());
       setStatus(`Full topology drawn: ${canvas.nodes.length} nodes and ${canvas.edges.length} relationships. The camera opens at readable scale; pan or use the navigation controls to inspect the complete graph.`);
     }
@@ -2217,6 +2228,7 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
       panCamera,
       renderLocalGraph,
       stageDimensions,
+      syncMotion,
       zoomCamera,
     });
   }
@@ -2458,7 +2470,7 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
     globalRoleFilter: "all",
     siblingLimit: BATCH_SIZE,
     siblingQuery: "",
-    fullGraph: false, flowPaused: false,
+    fullGraph: false, flowPaused: false, offscreen: false,
     camera: null, initialCamera: null, activeCanvas: null, pointer: null,
     theme: darkMode.matches ? "dark" : "light",
     themeOverridden: false,
@@ -3536,6 +3548,7 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
     panCamera,
     renderLocalGraph,
     stageDimensions,
+    syncMotion,
     zoomCamera,
   } = window.SdrCjaLineageGraph.create({
     addText,
@@ -3598,8 +3611,7 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
     if (state.fullGraph) state.flowPaused = !state.flowPaused;
     else state.paused = !state.paused;
     const paused = state.fullGraph ? state.flowPaused : state.paused;
-    if (paused) svg.pauseAnimations();
-    else svg.unpauseAnimations();
+    syncMotion();
     stage.classList.toggle("is-flow-paused", paused);
     el.flowPause.setAttribute("aria-pressed", String(paused));
     el.flowPause.textContent = paused ? "Resume flow" : "Pause flow";
@@ -3607,6 +3619,12 @@ button:disabled { color: var(--sdr-text-muted); cursor: not-allowed; }
       ? "Lineage motion paused; static highlighted routes remain visible."
       : "Lineage motion resumed; motion indicates lineage direction only.");
   });
+  // Motion that nobody can see still redraws the whole diagram on every frame.
+  new IntersectionObserver((entries) => {
+    state.offscreen = !entries[entries.length - 1].isIntersecting;
+    stage.classList.toggle("is-offscreen", state.offscreen);
+    syncMotion();
+  }).observe(stage);
   const applyTheme = (theme) => {
     const root = document.documentElement;
     root.classList.add("is-theme-switching");

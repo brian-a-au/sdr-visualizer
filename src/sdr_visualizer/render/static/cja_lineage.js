@@ -63,7 +63,7 @@
     globalRoleFilter: "all",
     siblingLimit: BATCH_SIZE,
     siblingQuery: "",
-    fullGraph: false, flowPaused: false,
+    fullGraph: false, flowPaused: false, offscreen: false,
     camera: null, initialCamera: null, activeCanvas: null, pointer: null,
     theme: darkMode.matches ? "dark" : "light",
     themeOverridden: false,
@@ -1141,6 +1141,7 @@
     panCamera,
     renderLocalGraph,
     stageDimensions,
+    syncMotion,
     zoomCamera,
   } = window.SdrCjaLineageGraph.create({
     addText,
@@ -1203,8 +1204,7 @@
     if (state.fullGraph) state.flowPaused = !state.flowPaused;
     else state.paused = !state.paused;
     const paused = state.fullGraph ? state.flowPaused : state.paused;
-    if (paused) svg.pauseAnimations();
-    else svg.unpauseAnimations();
+    syncMotion();
     stage.classList.toggle("is-flow-paused", paused);
     el.flowPause.setAttribute("aria-pressed", String(paused));
     el.flowPause.textContent = paused ? "Resume flow" : "Pause flow";
@@ -1212,6 +1212,12 @@
       ? "Lineage motion paused; static highlighted routes remain visible."
       : "Lineage motion resumed; motion indicates lineage direction only.");
   });
+  // Motion that nobody can see still redraws the whole diagram on every frame.
+  new IntersectionObserver((entries) => {
+    state.offscreen = !entries[entries.length - 1].isIntersecting;
+    stage.classList.toggle("is-offscreen", state.offscreen);
+    syncMotion();
+  }).observe(stage);
   const applyTheme = (theme) => {
     const root = document.documentElement;
     root.classList.add("is-theme-switching");

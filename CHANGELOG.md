@@ -10,7 +10,14 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   builds about 4 times as fast and with less memory, a `--trend` over snapshots of
   10,000 components about 1.5 times as fast, and a `--compare-to` at that size about
   1.4 times as fast. A small report gains little, because the start of Python takes
-  most of its time. Reports, messages, limits and exit codes stay the same.
+  most of its time. The report data, messages, limits and exit codes stay the same.
+- The catalog table keeps the rows that still match when a filter changes. A search
+  that changes few of the rows on screen now takes about 10 ms of browser work, and
+  it took about 100 ms before.
+- The graph of a large report settles sooner, e.g., in about half the time for 1,000
+  nodes and 7,900 edges. The final layout stays the same.
+- The motion of a lineage diagram stops while the diagram is out of view, so the page
+  no longer keeps the browser busy while you read the details below it.
 
 ### Fixed
 

@@ -299,6 +299,8 @@ h1 {
   width: 100%;
   border-collapse: collapse;
   font-size: 14px;
+  /* Filtering keeps the rows that still match. They must not move the page. */
+  overflow-anchor: none;
 }
 .catalog-table thead th {
   font-family: "Söhne", "Inter", system-ui, sans-serif;

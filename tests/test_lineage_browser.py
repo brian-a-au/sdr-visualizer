@@ -1512,3 +1512,43 @@ def test_a_connection_without_a_name_still_shows_its_datasets(lineage_page, tmp_
     assert "Connection name unavailable" in lineage_page.locator("#lineage-parent").inner_text()
     assert "Orders" in lineage_page.locator("#lineage-datasets").inner_text()
     assert lineage_page.locator(".lineage-edge").count() == 2
+
+
+def test_motion_stops_out_of_view_and_keeps_a_chosen_pause(lineage_page, tmp_path):
+    lineage_page.set_viewport_size({"width": 1280, "height": 500})
+    try:
+        lineage_page.goto(_render_to(tmp_path, "cja_lineage_enriched.json").as_uri())
+        lineage_page.locator("#lineage-full-graph").click()
+        lineage_page.add_style_tag(content="body { padding-bottom: 3000px; }")
+        shown = "document.getElementById('lineage-stage').scrollIntoView()"
+        hidden = "window.scrollTo(0, document.documentElement.scrollHeight)"
+
+        def wait_for_pause(paused):
+            lineage_page.wait_for_function(
+                """paused => document.querySelector('#lineage-stage svg.lineage-svg')
+                    .animationsPaused() === paused""",
+                arg=paused,
+                timeout=5_000,
+            )
+
+        lineage_page.evaluate(shown)
+        wait_for_pause(False)
+        lineage_page.evaluate(hidden)
+        wait_for_pause(True)
+        # Nobody pressed the button, so it still offers to pause.
+        assert lineage_page.locator("#lineage-flow-pause").inner_text() == "Pause flow"
+        lineage_page.evaluate(shown)
+        wait_for_pause(False)
+
+        lineage_page.locator("#lineage-flow-pause").click()
+        for place in (hidden, shown):
+            lineage_page.evaluate(place)
+            lineage_page.wait_for_function(
+                """offscreen => document.getElementById('lineage-stage')
+                    .classList.contains('is-offscreen') === offscreen""",
+                arg=place == hidden,
+                timeout=5_000,
+            )
+            wait_for_pause(True)
+    finally:
+        lineage_page.set_viewport_size({"width": 1280, "height": 720})

@@ -2398,3 +2398,80 @@ def test_segment_tags_show_in_the_catalog_and_in_search(browser_page, tmp_path):
     assert row.locator(".tag").inner_text() == "Checkout <b>team</b>"
     row.locator(".row-open").click()
     assert "Checkout <b>team</b>" in browser_page.locator("#detail-body").inner_text()
+
+
+def test_filtering_in_place_gives_the_same_table_as_a_new_page(browser_page, tmp_path):
+    """The table keeps rows that still match, so its content must not drift."""
+    out = _render_to(tmp_path, "cja_snapshot_large.json")
+    table = """() => [document.getElementById('catalog-body').innerHTML,
+        document.getElementById('result-count').textContent]"""
+    browser_page.goto(out.as_uri())
+    # Unchanged, narrower, wider, disjoint, empty, and back over the 1,000-row cap.
+    steps = ["", "metric", "metric 1", "metric 10", "metric 1", "segment", "zzz", "seg", "m", ""]
+    tables = []
+    for query in steps:
+        browser_page.evaluate("(query) => window.__sdrPerf.timeFilter(query)", query)
+        tables.append(browser_page.evaluate(table))
+    # A new sort draws every row again, and the next filter starts from that order.
+    browser_page.locator('th[data-sort="in_degree"] button').click()
+    browser_page.evaluate("window.__sdrPerf.timeFilter('m')")
+    tables.append(browser_page.evaluate(table))
+    order = browser_page.locator('th[data-sort="in_degree"]').get_attribute("aria-sort")
+
+    assert ["catalog-truncated" in html for html, _ in tables].count(True) >= 2
+    assert len({html for html, _ in tables}) > 4
+    urls = [f"{out.as_uri()}#q={quote(query)}" for query in steps]
+    urls.append(f"{out.as_uri()}#q=m&sort=in_degree&dir={order.removesuffix('ending')}")
+    for url, expected in zip(urls, tables, strict=True):
+        browser_page.goto("about:blank")
+        browser_page.goto(url)
+        assert browser_page.evaluate(table) == expected, url
+
+
+def test_filtering_keeps_the_rows_that_still_match(browser_page, tmp_path):
+    browser_page.goto(_render_to(tmp_path, "cja_snapshot_clean.json").as_uri())
+    browser_page.evaluate("""() => {
+        document.querySelectorAll('#catalog-body tr').forEach(row => { row.kept = true; });
+        document.querySelector('#type-filter input[value="segment"]').click();
+    }""")
+    kept = "Array.from(document.querySelectorAll('#catalog-body tr')).map(row => row.kept === true)"
+    browser_page.wait_for_function(
+        "!document.querySelector('#catalog-body tr[data-type=\"segment\"]')"
+    )
+    assert all(browser_page.evaluate(kept))
+    # The rows that come back are new, and the others stay as they are.
+    browser_page.evaluate(
+        """document.querySelector('#type-filter input[value="segment"]').click()"""
+    )
+    browser_page.wait_for_selector('#catalog-body tr[data-type="segment"]', state="attached")
+    assert set(browser_page.evaluate(kept)) == {True, False}
+
+
+def test_slow_frames_do_not_change_the_final_graph(browser_page, tmp_path):
+    """Ticks that catch up on slow frames keep their sequence, so the layout stays."""
+    out = _render_to(tmp_path, "cja_snapshot_clean.json")
+    settle = """(blockMs) => new Promise(resolve => {
+        let last = '', same = 0, frames = 0;
+        document.querySelector('.view-button[data-view="graph"]').click();
+        const read = () => Array.from(document.querySelectorAll('#graph-canvas g.graph-node'))
+            .map(node => node.getAttribute('transform')).join('|');
+        const step = () => {
+            const until = performance.now() + blockMs;
+            while (performance.now() < until);
+            const now = read();
+            if (now === last) same++; else { same = 0; frames++; }
+            last = now;
+            if (same > 20) resolve({ layout: now, frames }); else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+    })"""
+    results = []
+    for block_ms in (0, 60):
+        browser_page.goto("about:blank")
+        browser_page.goto(out.as_uri())
+        results.append(browser_page.evaluate(settle, block_ms))
+
+    fast, slow = results
+    assert "translate(" in fast["layout"]
+    assert slow["layout"] == fast["layout"]
+    assert 1 < slow["frames"] < fast["frames"]
