@@ -4,6 +4,8 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-25
+
 ### Changed
 
 - Large reports now build faster. On synthetic files, a 43 MB CJA lineage discovery
@@ -18,6 +20,8 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   nodes and 7,900 edges. The final layout stays the same.
 - The motion of a lineage diagram stops while the diagram is out of view, so the page
   no longer keeps the browser busy while you read the details below it.
+- The newest tested exporter versions are now `cja_auto_sdr` 3.18.0 and `aa_auto_sdr`
+  1.29.1, for snapshots and for `cja-lineage --live`.
 
 ### Fixed
 
@@ -1659,7 +1663,8 @@ The following are explicitly internal and may change without notice:
 - Workspace project visualization (v0.4)
 - Schema map view (v0.5)
 
-[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.9.1...HEAD
+[1.9.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.9.1
 [1.9.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.9.0
 [1.8.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.8.1
 [1.8.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.8.0
