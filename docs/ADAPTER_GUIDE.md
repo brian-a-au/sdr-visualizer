@@ -296,6 +296,11 @@ resolve the two spellings: the visualizer in `analysis/references.py`, the grade
 **Filename times:** both loaders read a time that follows the date after a space, with
 the same `_CLOCK_AFTER_SPACE_RE`. Change it in both.
 
+**Terminal messages:** both tools write the same characters as an escape: every
+character that Python calls unprintable, except a space of any kind. The visualizer
+does it in `core/terminal.py`, the grader in `cli/terminal.py`. The form of the escape
+differs, e.g., `\u001B` here and `\x1b` there.
+
 **Owner names:** `adapters/owners.py` shows the name inside an owner object, with
 the field order that `cja_auto_sdr` uses. Like the exporter, it skips a blank field
 and a text such as "N/A" or "null", and tries the next field. In a CJA snapshot the

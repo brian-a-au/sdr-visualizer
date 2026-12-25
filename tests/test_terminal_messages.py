@@ -13,11 +13,13 @@ import pytest
 import sdr_visualizer
 from sdr_visualizer.cli.exit_codes import INPUT_VALIDATION_ERROR, RUNTIME_ERROR, SUCCESS
 from sdr_visualizer.cli.main import main
+from sdr_visualizer.core.terminal import visible_text
 
 CLEAN = (Path(__file__).parent / "fixtures" / "cja_snapshot_clean.json").read_text(encoding="utf-8")
-# A color code, a line that looks like one of ours, and a code above U+007F.
-BAD = "\x1b[31m\nsdr-visualizer: wrote fake\x9b2J"
-SHOWN = "\\u001B[31m\\u000Asdr-visualizer: wrote fake\\u009B2J"
+# A color code, a line that looks like one of ours, a code above U+007F, and a mark
+# that turns the direction of the text after it.
+BAD = "\x1b[31m\nsdr-visualizer: wrote fake\x9b2J\u202e"
+SHOWN = "\\u001B[31m\\u000Asdr-visualizer: wrote fake\\u009B2J\\u202E"
 
 
 def _write(name: str, text: str) -> str:
@@ -117,6 +119,26 @@ def test_a_filename_cannot_control_the_terminal(
     code, err = _run(prepare(), capsys)
     assert code == expected
     _assert_harmless(err)
+
+
+@pytest.mark.parametrize(
+    ("character", "shown"),
+    [
+        ("\u202e", "\\u202E"),
+        ("\u2066", "\\u2066"),
+        ("\u200b", "\\u200B"),
+        ("\u2028", "\\u2028"),
+        ("\ud800", "\\uD800"),
+        ("\U000e0001", "\\U000E0001"),
+    ],
+)
+def test_a_character_that_nobody_can_see_is_written_as_its_escape(character, shown):
+    assert visible_text(f"a{character}b") == f"a{shown}b"
+
+
+def test_an_ordinary_name_is_shown_as_it_is():
+    text = "C:\\data\\Übersicht 売上\u3000日次 é\u00a0x 3.04\u202fPM 🙂.json"
+    assert visible_text(text) == text
 
 
 def test_every_message_goes_through_the_same_function():
