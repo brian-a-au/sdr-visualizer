@@ -4,6 +4,14 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- Large reports now build faster. On synthetic files, a 43 MB CJA lineage discovery
+  builds about 4 times as fast and with less memory, a `--trend` over snapshots of
+  10,000 components about 1.5 times as fast, and a `--compare-to` at that size about
+  1.4 times as fast. A small report gains little, because the start of Python takes
+  most of its time. Reports, messages, limits and exit codes stay the same.
+
 ### Fixed
 
 - Messages on the terminal now show a control character in a filename or an option as

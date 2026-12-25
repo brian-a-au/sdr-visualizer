@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-import json
 from functools import cache
 from importlib import resources
 from typing import Any
-
-from jinja2 import Environment, PackageLoader
 
 from sdr_visualizer import __version__ as VISUALIZER_VERSION
 from sdr_visualizer.analysis.lineage_layout import LineageLayoutError
@@ -15,9 +12,9 @@ from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.lineage import LineageTopology
 from sdr_visualizer.core.structure_limits import validate_unicode_scalars
 from sdr_visualizer.render.color_packs import resolve_color_pack, serialize_color_pack_css
+from sdr_visualizer.render.document import embedded_json, template_environment
 from sdr_visualizer.render.lineage_payload import build_payload
 
-_env = Environment(loader=PackageLoader("sdr_visualizer.render", "templates"), autoescape=True)
 _DEFAULT_TITLE = "CJA Dataset Lineage"
 _MAX_TITLE_LENGTH = 512
 _BIDI_CONTROLS = frozenset(
@@ -38,16 +35,11 @@ def render_payload(
     """Render a prepared payload, retaining the same defensive boundary."""
     pack = resolve_color_pack(color_pack)
     document_title = _validated_title(title)
-    validate_unicode_scalars(payload, label="CJA lineage render payload")
     try:
-        payload_json = json.dumps(
-            payload,
-            ensure_ascii=False,
-            allow_nan=False,
-            separators=(",", ":"),
-            sort_keys=False,
-        ).replace("<", "\\u003c")
-        template = _env.get_template("cja_lineage.html.j2")
+        payload_json = embedded_json(payload, label="CJA lineage render payload").replace(
+            "<", "\\u003c"
+        )
+        template = template_environment().get_template("cja_lineage.html.j2")
         return template.render(
             title=document_title,
             base_css=_read_static("visualizer.css"),

@@ -103,9 +103,10 @@ def adapt(snapshot: Mapping[str, Any], *, scope_label: str) -> LineageTopology:
     data_view_claims: dict[str, tuple[str | None, Availability, Availability]] = {}
     data_view_sources: dict[str, set[int]] = {}
     dataset_connection_sources: dict[tuple[str, str], set[int]] = {}
-    dataset_connection_metadata: dict[tuple[str, str], list[DatasetConnectionMetadata]] = {}
+    dataset_connection_metadata: dict[tuple[str, str], dict[DatasetConnectionMetadata, None]] = {}
     connection_data_view_sources: dict[tuple[str, str], set[int]] = {}
 
+    parsed_by_text: dict[str, DatasetConnectionMetadata | None] = {}
     has_unavailable_real_connection = False
     connections_missing_dataset_ids: set[str] = set()
     for index, raw_record in enumerate(records):
@@ -194,11 +195,15 @@ def adapt(snapshot: Mapping[str, Any], *, scope_label: str) -> LineageTopology:
                         index
                     )
                     relationship = (dataset_id, connection_id)
-                    parsed_metadata = _parse_connection_metadata(
-                        raw_dataset.get("connectionMetadata", _MISSING)
-                    )
+                    raw_metadata = raw_dataset.get("connectionMetadata", _MISSING)
+                    # Discovery repeats this object for every data view. Its text
+                    # tells 1 from true, which compare equal.
+                    metadata_text = repr(raw_metadata)
+                    if metadata_text not in parsed_by_text:
+                        parsed_by_text[metadata_text] = _parse_connection_metadata(raw_metadata)
+                    parsed_metadata = parsed_by_text[metadata_text]
                     if parsed_metadata is not None:
-                        dataset_connection_metadata.setdefault(relationship, []).append(
+                        dataset_connection_metadata.setdefault(relationship, {}).setdefault(
                             parsed_metadata
                         )
                 dataset_ids = frozenset(current_dataset_ids)
@@ -464,6 +469,8 @@ def _merge_metadata_groups(*groups):
     if not groups:
         return None
     first = groups[0]
+    if all(group == first for group in groups[1:]):
+        return first
     if not all(is_dataclass(group) and type(group) is type(first) for group in groups):
         return first if all(group == first for group in groups[1:]) else None
     values = {
@@ -548,6 +555,8 @@ def _clean_name(value: str, *, label: str) -> str:
     whole file, and it must not change how the report shows other text. An ID
     with such a character is still an error, because it identifies the object.
     """
+    if len(value) <= MAX_NAME_LENGTH and value.isprintable():
+        return value.strip()
     validate_unicode_scalars(value, label=label)
     if len(value) > MAX_NAME_LENGTH:
         raise InvalidSnapshotError(f"{label} exceeds the maximum length of {MAX_NAME_LENGTH:,}")
@@ -568,6 +577,9 @@ def _required_text(value: Any, *, label: str, maximum: int) -> str:
 
 
 def _validate_text(value: str, *, label: str, maximum: int) -> None:
+    # A printable string holds no surrogate, control or direction character.
+    if len(value) <= maximum and value.isprintable():
+        return
     validate_unicode_scalars(value, label=label)
     if len(value) > maximum:
         raise InvalidSnapshotError(f"{label} exceeds the maximum length of {maximum:,}")

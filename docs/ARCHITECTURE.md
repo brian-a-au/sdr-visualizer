@@ -57,6 +57,7 @@ src/sdr_visualizer/
 │   ├── models.py             # normalized Implementation and component models
 │   ├── visualizer.py         # detect/adapt and ordinary visualization entry points
 │   ├── structure_limits.py   # iterative hostile-input depth/node budgets
+│   ├── collection_pause.py   # no garbage-collector passes in an offline build
 │   └── exceptions.py
 ├── input/
 │   ├── loader.py             # file, directory, stdin, and cutoff selection
@@ -77,7 +78,8 @@ src/sdr_visualizer/
     ├── data_payload.py       # sparse public payload
     ├── trend_charts.py       # precomputed trend SVG geometry
     ├── color_packs.py        # immutable semantic HTML color registry
-    ├── renderer.py           # JSON guard, templates, and self-contained HTML
+    ├── document.py           # JSON guard and templates of both HTML reports
+    ├── renderer.py           # self-contained catalog HTML
     ├── templates/
     │   ├── index.html.j2
     │   ├── catalog.html.j2

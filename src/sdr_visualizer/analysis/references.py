@@ -28,30 +28,16 @@ def reference_index(impl: Implementation) -> ReferenceIndex:
     """Build one snapshot-local resolver shared by graph and anatomy links."""
     nodes: list[dict[str, Any]] = []
     seen: set[str] = set()
-    identity_types: dict[str, set[str]] = defaultdict(set)
-    exact: dict[str | None, set[str]] = defaultdict(set)
-    aliases: dict[tuple[str | None, str], set[str]] = defaultdict(set)
+    typed: dict[str, set[str]] = {
+        "metric": set(),
+        "dimension": set(),
+        "derived_field": set(),
+        "segment": set(),
+    }
+    legacy_derived: set[str] = set()
 
     def add_node(component_id: str, type_: str, label: str, reference_type: str) -> None:
-        identity_types[component_id].add(reference_type)
-        for scope in (None, reference_type):
-            exact[scope].add(component_id)
-            if impl.platform == "cja":
-                aliases[scope, _short_id(component_id)].add(component_id)
-                if reference_type == "dimension" or (
-                    reference_type == "derived_field"
-                    and component_id.startswith(("variables/", "dimensions/"))
-                ):
-                    prefix, separator, suffix = component_id.partition("/")
-                    if separator and prefix in ("variables", "dimensions"):
-                        alternate = "dimensions" if prefix == "variables" else "variables"
-                        aliases[scope, f"{alternate}/{suffix}"].add(component_id)
-            elif type_ == "calculated_metric":
-                # A formula of AA names a nested calculated metric with or without
-                # `metrics/`, and aa_auto_sdr keeps the ID as the formula has it.
-                bare = component_id.removeprefix("metrics/")
-                other = bare if bare != component_id else f"metrics/{component_id}"
-                aliases[scope, other].add(component_id)
+        typed[reference_type].add(component_id)
         if component_id not in seen:
             seen.add(component_id)
             nodes.append({"id": component_id, "type": type_, "label": label})
@@ -65,10 +51,7 @@ def reference_index(impl: Implementation) -> ReferenceIndex:
         scope = declared if declared in ("metric", "dimension") else "derived_field"
         add_node(df.id, "derived_field", df.name, scope)
         if scope == "derived_field":
-            # Legacy inventories omit functional kind. Preserve exact links,
-            # but do not make their shortened IDs eligible for typed matching.
-            exact["metric"].add(df.id)
-            exact["dimension"].add(df.id)
+            legacy_derived.add(df.id)
     for s in impl.segments:
         add_node(s.id, "segment", s.name, "segment")
     for cm in impl.calculated_metrics:
@@ -76,19 +59,54 @@ def reference_index(impl: Implementation) -> ReferenceIndex:
 
     # The browser addresses nodes by ID alone. A new alias must not point at
     # an ID shared by incompatible kinds; derived echoes may share one kind.
-    ambiguous_ids = {
-        id_ for id_, kinds in identity_types.items() if len(kinds - {"derived_field"}) > 1
+    metrics, dimensions, segments = typed["metric"], typed["dimension"], typed["segment"]
+    ambiguous_ids = (metrics & dimensions) | (metrics & segments) | (dimensions & segments)
+    # Legacy inventories omit functional kind. Preserve exact links,
+    # but do not make their shortened IDs eligible for typed matching.
+    exact: dict[str | None, set[str]] = {
+        **typed,
+        None: seen,
+        "metric": metrics | legacy_derived,
+        "dimension": dimensions | legacy_derived,
     }
+    aliases: dict[str, list[tuple[str, str]]] | None = None
 
     def resolve(ref: str, scope: str | None = None) -> tuple[str | None, str | None]:
-        if ref in exact[scope]:
+        nonlocal aliases
+        if ref in exact.get(scope, ()):
             return ref, None
-        targets = aliases.get((scope, ref), set())
+        if aliases is None:
+            aliases = _aliases(impl, typed)
+        targets = {id_ for kind, id_ in aliases.get(ref, ()) if scope is None or kind == scope}
         if len(targets) != 1 or targets & ambiguous_ids:
             return None, "ambiguous" if targets else "missing"
         return next(iter(targets)), None
 
     return ReferenceIndex(nodes, resolve)
+
+
+def _aliases(impl: Implementation, typed: dict[str, set[str]]) -> dict[str, list[tuple[str, str]]]:
+    """Map every other spelling of an inventory ID to its ``(kind, id)`` pairs."""
+    aliases: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    if impl.platform != "cja":
+        for metric in impl.calculated_metrics:
+            # A formula of AA names a nested calculated metric with or without
+            # `metrics/`, and aa_auto_sdr keeps the ID as the formula has it.
+            bare = metric.id.removeprefix("metrics/")
+            other = bare if bare != metric.id else f"metrics/{metric.id}"
+            aliases[other].append(("metric", metric.id))
+        return aliases
+    for kind, ids in typed.items():
+        for id_ in ids:
+            aliases[_short_id(id_)].append((kind, id_))
+            if kind == "dimension" or (
+                kind == "derived_field" and id_.startswith(("variables/", "dimensions/"))
+            ):
+                prefix, separator, suffix = id_.partition("/")
+                if separator and prefix in ("variables", "dimensions"):
+                    alternate = "dimensions" if prefix == "variables" else "variables"
+                    aliases[f"{alternate}/{suffix}"].append((kind, id_))
+    return aliases
 
 
 def build_reference_graph(
