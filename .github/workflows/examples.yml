@@ -36,10 +36,9 @@ jobs:
 
       - name: Verify examples render
         run: |
-          test -s examples/cja-typical.html
-          test -s examples/aa-typical.html
-          grep -qi '^<!doctype html>' <<<"$(head -1 examples/cja-typical.html)"
-          grep -qi '^<!doctype html>' <<<"$(head -1 examples/aa-typical.html)"
+          for example in examples/*.html; do
+            grep -qi '^<!doctype html>' <<<"$(head -1 "$example")"
+          done
 
       - name: Verify examples are current
         run: git diff --exit-code -- examples/

@@ -23,7 +23,7 @@ Static-output visual catalog generator for Adobe Customer Journey Analytics (CJA
 28.5-second loop · Actual report excerpts from synthetic AA and CJA snapshots.
 Click the animation for a still image.
 
-**Live examples:** [CJA report](https://brian-a-au.github.io/sdr-visualizer/cja-typical.html) · [AA report](https://brian-a-au.github.io/sdr-visualizer/aa-typical.html)
+**Live examples:** [CJA report](https://brian-a-au.github.io/sdr-visualizer/cja-typical.html) · [AA report](https://brian-a-au.github.io/sdr-visualizer/aa-typical.html) · [Changes](https://brian-a-au.github.io/sdr-visualizer/cja-changes.html) · [Trend](https://brian-a-au.github.io/sdr-visualizer/cja-trend.html) · [CJA lineage](https://brian-a-au.github.io/sdr-visualizer/cja-lineage.html)
 
 The output is one HTML file. There is no server, no consumer-side build step,
 and no CDN dependency. Its JSON, CSS, JavaScript, and D3 runtime are all

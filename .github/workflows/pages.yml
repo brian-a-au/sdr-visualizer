@@ -28,7 +28,17 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p _site
-          cp examples/cja-typical.html examples/aa-typical.html examples/cja-lineage.html _site/
+          cp examples/*.html _site/
+          cp docs/screenshot-catalog.png _site/preview.png
+          cat > _site/icon.svg <<'EOF'
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="6" fill="#191712"/>
+            <path d="M9 16 22 9M9 16l13 7" stroke="#8fbcb0" stroke-width="2.5"/>
+            <circle cx="9" cy="16" r="4" fill="#f5f2e8"/>
+            <circle cx="22" cy="9" r="4" fill="#8fbcb0"/>
+            <circle cx="22" cy="23" r="4" fill="#8fbcb0"/>
+          </svg>
+          EOF
           cat > _site/index.html <<'EOF'
           <!doctype html>
           <html lang="en">
@@ -36,6 +46,17 @@ jobs:
             <meta charset="utf-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1" />
             <title>sdr-visualizer — static CJA and AA implementation reports</title>
+            <meta name="description" content="Turn Adobe Customer Journey Analytics and Adobe Analytics SDR snapshots into one searchable, self-contained HTML report." />
+            <meta property="og:type" content="website" />
+            <meta property="og:title" content="sdr-visualizer" />
+            <meta property="og:description" content="Turn Adobe Customer Journey Analytics and Adobe Analytics SDR snapshots into one searchable, self-contained HTML report." />
+            <meta property="og:url" content="https://brian-a-au.github.io/sdr-visualizer/" />
+            <meta property="og:image" content="https://brian-a-au.github.io/sdr-visualizer/preview.png" />
+            <meta property="og:image:width" content="1120" />
+            <meta property="og:image:height" content="720" />
+            <meta property="og:image:alt" content="A component catalog report from sdr-visualizer, made from synthetic data" />
+            <meta name="twitter:card" content="summary_large_image" />
+            <link rel="icon" type="image/svg+xml" href="icon.svg" />
             <style>
               body { font-family: Georgia, serif; max-width: 640px; margin: 80px auto; padding: 0 24px; color: #1a1a1a; background: #fafaf7; line-height: 1.6; }
               a { color: #1a1a1a; }
@@ -57,6 +78,8 @@ jobs:
             <ul>
               <li><a href="cja-typical.html">CJA example report</a> <span class="sub">(Customer Journey Analytics)</span></li>
               <li><a href="aa-typical.html">AA example report</a> <span class="sub">(Adobe Analytics)</span></li>
+              <li><a href="cja-changes.html">CJA changes example report</a> <span class="sub">(what changed between two snapshots)</span></li>
+              <li><a href="cja-trend.html">CJA trend example report</a> <span class="sub">(five monthly snapshots)</span></li>
               <li><a href="cja-lineage.html">CJA lineage example report</a> <span class="sub">(datasets, Connections, and Data Views)</span></li>
             </ul>
             <p class="sub">Examples track the current <code>main</code> branch and may

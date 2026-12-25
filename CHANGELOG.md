@@ -6,9 +6,11 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Added
 
-- The project site now also has the
-  [CJA lineage example](https://brian-a-au.github.io/sdr-visualizer/cja-lineage.html),
-  so you can open it in the browser without installing the tool.
+- The project site now also has examples of the
+  [Changes view](https://brian-a-au.github.io/sdr-visualizer/cja-changes.html),
+  the [Trend view](https://brian-a-au.github.io/sdr-visualizer/cja-trend.html) and the
+  [CJA lineage report](https://brian-a-au.github.io/sdr-visualizer/cja-lineage.html),
+  so you can try them in the browser without installing the tool.
 
 ## [1.9.1] - 2026-12-25
 
