@@ -331,21 +331,58 @@
 
   /* ----- Rendering ----- */
 
+  // Rows on screen, in order. renderedSort names the order they were sorted by.
+  var renderedRows = [];
+  var renderedSort = "";
+
   function renderRows(entries, showAll) {
     var truncated = !showAll && entries.length > ROW_RENDER_CAP;
     var visible = truncated ? entries.slice(0, ROW_RENDER_CAP) : entries;
-    var html = visible.map(rowHtml).join("");
-    if (truncated) {
-      html += '<tr class="catalog-truncated"><td colspan="7">Showing ' +
-        ROW_RENDER_CAP + " of " + entries.length +
-        ' rows · <button type="button" id="show-all-rows" class="ghost-button ui">Show all</button></td></tr>';
+    var sort = sortKey + sortDir;
+    if (sort !== renderedSort || !updateRowsInPlace(visible)) {
+      $body.innerHTML = visible.map(rowHtml).join("");
     }
-    $body.innerHTML = html;
+    renderedRows = visible;
+    renderedSort = sort;
+    if (truncated) {
+      $body.insertAdjacentHTML("beforeend", '<tr class="catalog-truncated"><td colspan="7">Showing ' +
+        ROW_RENDER_CAP + " of " + entries.length +
+        ' rows · <button type="button" id="show-all-rows" class="ghost-button ui">Show all</button></td></tr>');
+    }
     $empty.hidden = entries.length > 0;
     $resultCount.textContent = entries.length === catalog.length
       ? entries.length + " components"
       : entries.length + " of " + catalog.length;
     updateHeaderSortIndicators();
+  }
+
+  // With the sort unchanged, both lists are in the same order. Keep the rows
+  // they share, so the browser does not parse and lay them out again.
+  function updateRowsInPlace(visible) {
+    var last = $body.lastElementChild;
+    if (last && last.classList.contains("catalog-truncated")) last.remove();
+    if ($body.children.length !== renderedRows.length) return false;
+    var keep = new Set(visible);
+    var kept = 0;
+    renderedRows.forEach(function (entry) { if (keep.has(entry)) kept++; });
+    if (kept * 2 < visible.length) return false;
+    var row = $body.firstElementChild;
+    var wanted = 0;
+    var pending = "";
+    renderedRows.forEach(function (entry) {
+      var next = row.nextElementSibling;
+      if (!keep.has(entry)) row.remove();
+      else {
+        while (visible[wanted] !== entry) pending += rowHtml(visible[wanted++]);
+        if (pending) row.insertAdjacentHTML("beforebegin", pending);
+        pending = "";
+        wanted++;
+      }
+      row = next;
+    });
+    while (wanted < visible.length) pending += rowHtml(visible[wanted++]);
+    if (pending) $body.insertAdjacentHTML("beforeend", pending);
+    return true;
   }
 
   function rowHtml(entry) {
@@ -1177,6 +1214,11 @@
       // (§6's interactive ceiling). Raising --max-graph-nodes to skip the
       // "Render anyway" click must not silently buy full-precision physics
       // at 5k nodes.
+      var FRAME_MS = 1000 / 60;
+      var CATCH_UP_BUDGET_MS = 50;
+      var MAX_MISSED = 8;
+      var missed = 0;
+      var lastTickAt = 0;
       var isLargeGraph = graphState.nodes.length > Math.min(GRAPH_NODE_THRESHOLD, 1000);
       graphState.simulation = d3.forceSimulation(graphState.nodes)
         .force("link", d3.forceLink(graphState.links).id(function (d) { return d.id; }).distance(60).strength(0.5))
@@ -1186,8 +1228,31 @@
           return Math.max(6, 5 + Math.sqrt(d.in_degree)) + 2;
         }))
         .alphaDecay(isLargeGraph ? 0.08 : 0.05)
-        .on("tick", tick)
+        .on("tick", function () {
+          // The simulation runs one tick per frame. When a frame takes longer
+          // than 1/60 s, catch up on missed ticks before painting once: the
+          // tick sequence, and so the final layout, stays the same. A drag
+          // (alphaTarget above 0) gets short frames instead.
+          var started = performance.now();
+          // Time since the last painted tick, in ticks. This frame's own tick is
+          // already done; a remainder carries over to the next frame.
+          missed = lastTickAt ? missed + (started - lastTickAt) / FRAME_MS - 1 : 0;
+          missed = Math.max(0, Math.min(missed, MAX_MISSED));
+          var simulation = graphState.simulation;
+          while (
+            missed >= 1 &&
+            simulation.alphaTarget() === 0 &&
+            simulation.alpha() >= simulation.alphaMin() &&
+            performance.now() - started < CATCH_UP_BUDGET_MS
+          ) {
+            simulation.tick();
+            missed--;
+          }
+          lastTickAt = started;
+          tick();
+        })
         .on("end", function () {
+          lastTickAt = 0;
           // Async settling can move a hovered node out from under a
           // stationary pointer with no mouseout. When the simulation ends,
           // drop a hover the browser no longer reports as hovered.
@@ -1204,7 +1269,7 @@
       // retunes) or the time budget elapses, whichever comes first. A fixed
       // tick count froze the view switch for seconds at 5k nodes (~18ms/
       // tick); graphs that can't settle in budget hand the remainder to the
-      // async simulation (one tick per frame, page stays interactive).
+      // async simulation (page stays interactive).
       // Manual tick() does not dispatch the tick event, so paint once
       // explicitly, then restart wherever the warm-up got to (floored at low
       // alpha for the gentle finish fully-warmed graphs get).
@@ -1240,12 +1305,15 @@
     }
 
     function tick() {
-      linkSel
-        .attr("x1", function (d) { return d.source.x; })
-        .attr("y1", function (d) { return d.source.y; })
-        .attr("x2", function (d) { return d.target.x; })
-        .attr("y2", function (d) { return d.target.y; });
-      nodeSel.attr("transform", function (d) { return "translate(" + d.x + "," + d.y + ")"; });
+      // Turn each coordinate into text once; every edge of a node reuses it.
+      graphState.nodes.forEach(function (d) { d._x = String(d.x); d._y = String(d.y); });
+      linkSel.each(function (d) {
+        this.setAttribute("x1", d.source._x);
+        this.setAttribute("y1", d.source._y);
+        this.setAttribute("x2", d.target._x);
+        this.setAttribute("y2", d.target._y);
+      });
+      nodeSel.each(function (d) { this.setAttribute("transform", "translate(" + d._x + "," + d._y + ")"); });
     }
 
     // Wire filter UI. Search debounced like the catalog's — each keystroke

@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import copy
 import hashlib
 import json
 import math
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import lru_cache
 from typing import Any
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
@@ -171,12 +171,26 @@ SCHEMA = {
 }
 
 
+# The text that tells duplicate entries apart. One encoder serves every entry.
+_canonical_json = json.JSONEncoder(sort_keys=True).encode
+
+
 def _reject(path, reason):
-    raise InvalidSnapshotError(f"Workspace usage {path}: {reason}")
+    raise InvalidSnapshotError(f"Workspace usage {_path_text(path)}: {reason}")
+
+
+def _path_text(path):
+    """Write a location: text, or a ``(parent, key or index)`` pair of any depth."""
+    steps = []
+    while type(path) is tuple:
+        path, step = path
+        steps.append(f"[{step}]" if type(step) is int else f".{step}")
+    return path + "".join(reversed(steps))
 
 
 def validate_json_value(value, *, max_depth=20, max_nodes=100_000):
     """Iteratively bound native values before recursive serialization/validation."""
+    # This runs once per JSON value, so the common kinds are written out here.
     stack = [(value, 0)]
     nodes = 0
     while stack:
@@ -184,19 +198,24 @@ def validate_json_value(value, *, max_depth=20, max_nodes=100_000):
         nodes += 1
         if nodes > max_nodes or depth > max_depth:
             _reject("$", "structure limit exceeded")
-        if type(node) is dict:
+        kind = type(node)
+        if kind is str:
+            if not node.isascii():
+                _unicode(node)
+        elif kind is dict:
             for key in node:
                 if type(key) is not str:
                     _reject("$", "object keys must be strings")
-                _unicode(key)
-            stack.extend((child, depth + 1) for child in node.values())
-        elif type(node) is list:
-            stack.extend((child, depth + 1) for child in node)
-        elif type(node) is str:
-            _unicode(node)
-        elif node is not None and type(node) not in (int, float, bool):
+                if not key.isascii():
+                    _unicode(key)
+            below = depth + 1
+            stack.extend([(child, below) for child in node.values()])
+        elif kind is list:
+            below = depth + 1
+            stack.extend([(child, below) for child in node])
+        elif node is not None and kind not in (int, float, bool):
             _reject("$", "not a JSON value")
-        elif type(node) is float and not math.isfinite(node):
+        elif kind is float and not math.isfinite(node):
             _reject("$", "non-finite number")
 
 
@@ -205,7 +224,17 @@ def _unicode(value):
         _reject("$", "Unicode surrogate code point")
 
 
+_KIND_BY_PYTHON_TYPE = {
+    dict: "object",
+    list: "array",
+    str: "string",
+    int: "integer",
+    type(None): "null",
+}
+
+
 def _validate(value, schema, path="$"):
+    # Only an error needs the text of a path, so a child gets a pair instead.
     if "oneOf" in schema:
         matches = 0
         for branch in schema["oneOf"]:
@@ -220,9 +249,7 @@ def _validate(value, schema, path="$"):
         return
     kind = schema.get("type")
     kinds = kind if isinstance(kind, list) else [kind]
-    actual = {dict: "object", list: "array", str: "string", int: "integer", type(None): "null"}.get(
-        type(value)
-    )
+    actual = _KIND_BY_PYTHON_TYPE.get(type(value))
     if kind and actual not in kinds:
         _reject(path, "invalid value type")
     if "enum" in schema and value not in schema["enum"]:
@@ -231,16 +258,14 @@ def _validate(value, schema, path="$"):
         if set(value) - schema["properties"].keys() or set(schema["required"]) - value.keys():
             _reject(path, "unknown or missing fields")
         for key, child in value.items():
-            _validate(child, schema["properties"][key], f"{path}.{key}")
+            _validate(child, schema["properties"][key], (path, key))
     elif actual == "array":
         if not schema["minItems"] <= len(value) <= schema["maxItems"]:
             _reject(path, "item count exceeds bounds")
-        if schema["uniqueItems"] and len({json.dumps(v, sort_keys=True) for v in value}) != len(
-            value
-        ):
+        if schema["uniqueItems"] and len(set(map(_canonical_json, value))) != len(value):
             _reject(path, "duplicate entries")
         for index, child in enumerate(value):
-            _validate(child, schema["items"], f"{path}[{index}]")
+            _validate(child, schema["items"], (path, index))
     elif actual == "string":
         if not schema.get("minLength", 0) <= len(value) <= schema.get("maxLength", 512):
             _reject(path, "string length exceeds bounds")
@@ -264,6 +289,7 @@ def snapshot_digest(raw: dict[str, Any]) -> dict[str, str]:
     return {"algorithm": DIGEST_ALGORITHM, "value": hashlib.sha256(serialized).hexdigest()}
 
 
+@lru_cache(maxsize=1024)
 def _time(value):
     if (
         not value
@@ -373,9 +399,11 @@ def bind_workspace_usage(
     """Validate and bind evidence atomically against the complete catalog inventory."""
     validate_json_value(value)
     _validate(value, SCHEMA)
-    if len(json.dumps(value, ensure_ascii=False).encode("utf-8")) > MAX_INPUT_BYTES:
+    text = json.dumps(value, ensure_ascii=False)
+    if len(text.encode("utf-8")) > MAX_INPUT_BYTES:
         _reject("$", "input byte limit exceeded")
-    data = copy.deepcopy(value)
+    # A copy of its own: the schema accepts only values that JSON keeps exactly.
+    data = json.loads(text)
     target, collection = data["target"], data["collection"]
     platform = implementation.platform
     if (

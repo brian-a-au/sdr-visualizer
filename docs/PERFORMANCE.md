@@ -310,7 +310,9 @@ before regressions approach the upper 10,000-component tier.
 - **Graph work starts only when requested.** D3 initializes on first entry to
   the graph view. Its synchronous warm-up stops when the layout is nearly
   settled or after 150 ms, then unfinished work continues asynchronously, one
-  tick per animation frame.
+  tick per animation frame. After a slow frame it runs the ticks it missed before
+  it paints, except during a drag. The order of the ticks and the final layout stay
+  the same.
 - **Large graphs spend less on precision.** Above 1,000 nodes, the simulation
   uses a coarser Barnes-Hut approximation and faster alpha decay. Labels are
   also limited until zoom or hover.

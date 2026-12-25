@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.metadata
 import os
 import stat
 import tempfile
@@ -102,6 +101,8 @@ def validate_options(args):
 
 
 def validate_dependencies(platform):
+    import importlib.metadata
+
     from sdr_visualizer.usage.normalize import SDK_VERSIONS
 
     name, expected = SDK_VERSIONS[platform]

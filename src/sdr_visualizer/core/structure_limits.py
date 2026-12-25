@@ -116,11 +116,14 @@ def _validate_structure(
     max_depth: int,
     max_nodes: int,
 ) -> None:
-    # The same loop as in sdr-grader. A generator that yields each node is slower.
+    # The same visit order and errors as in sdr-grader. This runs once per JSON
+    # value, so the string check is written out here: a call per value, or a
+    # generator that yields each node, is much slower.
     nodes = 0
     stack: list[tuple[Any, int]] = [(value, 0)]
+    pop, extend, has_surrogate = stack.pop, stack.extend, _SURROGATE_RE.search
     while stack:
-        node, depth = stack.pop()
+        node, depth = pop()
         if depth > max_depth:
             raise InvalidSnapshotError(
                 f"{label} exceeds the maximum structure depth of {max_depth}"
@@ -128,10 +131,15 @@ def _validate_structure(
         nodes += 1
         if nodes > max_nodes:
             raise InvalidSnapshotError(f"{label} exceeds the maximum of {max_nodes:,} nodes")
-        _validate_string(node, label=label)
-        if isinstance(node, dict):
+        if isinstance(node, str):
+            if not node.isascii() and has_surrogate(node):
+                raise InvalidSnapshotError(f"{label} contains a Unicode surrogate code point")
+        elif isinstance(node, dict):
             for key in node:
-                _validate_string(key, label=label)
-            stack.extend((child, depth + 1) for child in node.values())
+                if isinstance(key, str) and not key.isascii() and has_surrogate(key):
+                    raise InvalidSnapshotError(f"{label} contains a Unicode surrogate code point")
+            child_depth = depth + 1
+            extend([(child, child_depth) for child in node.values()])
         elif isinstance(node, list):
-            stack.extend((child, depth + 1) for child in node)
+            child_depth = depth + 1
+            extend([(child, child_depth) for child in node])

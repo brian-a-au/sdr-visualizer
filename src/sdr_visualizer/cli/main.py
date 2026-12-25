@@ -15,6 +15,7 @@ import hashlib
 import json
 import re
 import sys
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -29,6 +30,7 @@ from sdr_visualizer.cli.exit_codes import (
     SUCCESS,
 )
 from sdr_visualizer.cli.output_safety import paths_alias
+from sdr_visualizer.core.collection_pause import cyclic_collection_paused
 from sdr_visualizer.core.exceptions import (
     InvalidSnapshotError,
     UnknownPlatformError,
@@ -130,9 +132,11 @@ def main(argv: list[str] | None = None) -> int:
     usage_enabled = args.collect_workspace_usage or args.workspace_usage is not None
     live = bool(args.dataview or args.rsid)
     if not usage_enabled and not live:
-        return _run(args, usage_enabled=False, live=False)
+        with cyclic_collection_paused():
+            return _run(args, usage_enabled=False, live=False)
+    replay = not live and not args.collect_workspace_usage
     # A signal can arrive at any moment of a long run, also while it writes.
-    with interrupt_on_termination():
+    with interrupt_on_termination(), cyclic_collection_paused() if replay else nullcontext():
         try:
             return _run(args, usage_enabled=usage_enabled, live=live)
         except KeyboardInterrupt:

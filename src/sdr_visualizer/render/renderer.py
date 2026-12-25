@@ -8,26 +8,15 @@ reads on load. No external resources, no fetches, no CDNs.
 
 from __future__ import annotations
 
-import json
 from importlib import resources
 from typing import Any
 
-from jinja2 import Environment, PackageLoader
-
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.models import Implementation
-from sdr_visualizer.core.structure_limits import validate_unicode_scalars
 from sdr_visualizer.render.color_packs import resolve_color_pack, serialize_color_pack_css
 from sdr_visualizer.render.data_payload import build_payload
+from sdr_visualizer.render.document import embedded_json, template_environment
 from sdr_visualizer.render.trend_charts import build_trend_charts
-
-_env = Environment(
-    loader=PackageLoader("sdr_visualizer.render", "templates"),
-    # autoescape=True covers all templates unconditionally, eliminating the
-    # extension-matching gap that select_autoescape(["html"]) had with
-    # "index.html.j2" (final extension ".j2", not ".html").
-    autoescape=True,
-)
 
 
 def render(
@@ -69,8 +58,14 @@ def render_payload(
 
 def _render_from_payload(payload: dict[str, Any], *, title: str | None, color_pack: str) -> str:
     pack = resolve_color_pack(color_pack)
-    validate_unicode_scalars(payload, label="render payload")
-    template = _env.get_template("index.html.j2")
+    try:
+        payload_json = embedded_json(payload, label="render payload")
+    except ValueError as exc:
+        raise InvalidSnapshotError(
+            "snapshot contains NaN or Infinity, which cannot be represented "
+            "in the embedded JSON payload"
+        ) from exc
+    template = template_environment().get_template("index.html.j2")
     css = _read_static("visualizer.css")
     js = _read_static("visualizer.js")
     d3_js = _read_static("d3.min.js")
@@ -81,18 +76,6 @@ def _render_from_payload(payload: dict[str, Any], *, title: str | None, color_pa
     # Applies to the whole blob (keys included — safe, all keys are fixed).
     # Only "<" needs escaping: the block is type="application/json", which
     # only "</script" can terminate.
-    # allow_nan=False: Python's json module would happily emit bare NaN /
-    # Infinity, which browser JSON.parse rejects — the report would render
-    # dead while the build exits 0.
-    try:
-        payload_json = json.dumps(
-            payload, separators=(",", ":"), ensure_ascii=False, allow_nan=False
-        )
-    except ValueError as exc:
-        raise InvalidSnapshotError(
-            "snapshot contains NaN or Infinity, which cannot be represented "
-            "in the embedded JSON payload"
-        ) from exc
     html = template.render(
         title=document_title,
         meta=payload["meta"],

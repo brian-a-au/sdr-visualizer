@@ -8,6 +8,7 @@ from pathlib import Path
 from sdr_visualizer import __version__
 from sdr_visualizer.adapters.cja_lineage import BIDI_CONTROLS, MAX_SCOPE_LABEL_LENGTH
 from sdr_visualizer.cli.lineage_output import validate_lineage_destination, write_lineage_output
+from sdr_visualizer.core.collection_pause import cyclic_collection_paused
 from sdr_visualizer.core.interrupts import interrupt_on_termination
 from sdr_visualizer.core.terminal import say
 from sdr_visualizer.input.lineage_discovery import (
@@ -80,7 +81,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 3
     if not args.live:
-        return _run(args, label, protected)
+        with cyclic_collection_paused():
+            return _run(args, label, protected)
     with interrupt_on_termination():
         try:
             return _run(args, label, protected)

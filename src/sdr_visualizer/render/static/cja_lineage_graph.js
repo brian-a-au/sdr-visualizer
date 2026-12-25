@@ -364,7 +364,6 @@
           motion.setAttribute("repeatCount", "indefinite");
           marker.appendChild(motion);
           svg.appendChild(marker);
-          if (state.paused) svg.pauseAnimations();
         }
       }
       return { svg, journeys };
@@ -447,7 +446,17 @@
       state.initialCamera = initialCamera(canvas, focusRefs);
       state.camera = { ...(camera || state.initialCamera) };
       applyCamera();
+      syncMotion();
       configureDiagramControls(built.journeys);
+    }
+
+    // The one rule for motion: it runs while someone can see it and has not paused it.
+    function syncMotion() {
+      const svg = stage.querySelector("svg");
+      if (!svg) return;
+      const paused = state.fullGraph ? state.flowPaused : state.paused;
+      if (paused || state.offscreen) svg.pauseAnimations();
+      else svg.unpauseAnimations();
     }
 
     function clearPan() {
@@ -575,7 +584,6 @@
         ? [`dataset:${state.activeDatasetId}`, `connection:${view.connection_id}`, `data-view:${view.id}`]
         : built.journeys.length ? built.journeys[0].refs : [];
       mountSvg(canvas, built, focusRefs, camera);
-      if (state.flowPaused) built.svg.pauseAnimations();
       if (selectedView()) renderRouteControls(selectedView());
       setStatus(`Full topology drawn: ${canvas.nodes.length} nodes and ${canvas.edges.length} relationships. The camera opens at readable scale; pan or use the navigation controls to inspect the complete graph.`);
     }
@@ -588,6 +596,7 @@
       panCamera,
       renderLocalGraph,
       stageDimensions,
+      syncMotion,
       zoomCamera,
     });
   }

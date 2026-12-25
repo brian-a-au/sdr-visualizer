@@ -131,7 +131,8 @@ def _compact(node: dict[str, Any]) -> dict[str, Any]:
     omitting the keys is safe and saves ~15 bytes per omitted field. Numeric
     zeros (in_degree, complexity_score) are deliberately kept.
     """
-    return {k: v for k, v in node.items() if v is not None and v != "" and v != [] and v != {}}
+    # ``v == 0`` keeps False too, as the payload always has.
+    return {k: v for k, v in node.items() if v or v == 0}
 
 
 def _component_node(
