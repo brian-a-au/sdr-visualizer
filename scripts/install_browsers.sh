@@ -3,7 +3,8 @@
 #
 # A normal install takes under a minute. On rare runs the download stalls, and
 # without a limit the job then waits for its own 20-minute timeout. This script
-# stops each attempt after 5 minutes and tries once more before failing.
+# stops each attempt after 150 seconds and tries once more before failing. In 99
+# CI runs of December 2026, a normal install took 62 seconds at most.
 #
 # Playwright installs the system packages with apt-get as root. The timeout
 # cannot stop that process, and it keeps the package lock, so a second attempt
@@ -11,12 +12,15 @@
 # the cache. The second attempt also skips the first mirror, which is the one
 # near the runner, because a slow mirror is the usual reason for a stall.
 #
+# BROWSERS names the browsers to install. The default is both of them.
+#
 # Usage: scripts/install_browsers.sh [uv run options...]
 # e.g. scripts/install_browsers.sh --locked
 set -euo pipefail
 
 attempts=2
-limit_seconds=300
+limit_seconds=150
+read -r -a browsers <<< "${BROWSERS:-chromium webkit}"
 mirror_list="${APT_MIRROR_LIST:-/etc/apt/apt-mirrors.txt}"
 
 prepare_retry() {
@@ -37,7 +41,7 @@ prepare_retry() {
 for attempt in $(seq 1 "$attempts"); do
   status=0
   timeout --kill-after=30 "$limit_seconds" \
-    uv run "$@" playwright install --with-deps chromium webkit || status=$?
+    uv run "$@" playwright install --with-deps "${browsers[@]}" || status=$?
   if [[ "$status" -eq 0 ]]; then
     exit 0
   fi

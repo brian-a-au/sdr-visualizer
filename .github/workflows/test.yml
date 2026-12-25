@@ -69,13 +69,24 @@ jobs:
           uv run --locked python scripts/generate_large_fixture.py --scale 1.67 --output tests/fixtures/cja_snapshot_xl.json
           uv run --locked python scripts/perf_check.py
 
-  browser-perf:
+  browser:
+    name: browser (${{ matrix.engine }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       UV_PYTHON: "3.12"
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # The two filters are opposites, so a browser test without an engine in
+        # its name still runs.
+        include:
+          - engine: chromium
+            filter: not webkit
+          - engine: webkit
+            filter: webkit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -107,6 +118,8 @@ jobs:
 
       - name: Install browsers
         timeout-minutes: 12
+        env:
+          BROWSERS: ${{ matrix.engine }}
         run: scripts/install_browsers.sh --locked
 
       - name: Generate fixtures
@@ -118,10 +131,31 @@ jobs:
           uv run --locked python scripts/generate_large_fixture.py --scale 1.67 --output tests/fixtures/cja_snapshot_xl.json
 
       - name: Browser functional tests
-        run: uv run --locked pytest -n auto --durations=20 tests/test_browser_functional.py tests/test_lineage_browser.py -v
+        env:
+          TEST_FILTER: ${{ matrix.filter }}
+        run: uv run --locked pytest -n auto --durations=20 -k "$TEST_FILTER" tests/test_browser_functional.py tests/test_lineage_browser.py -v
 
       - name: Lineage performance gate
+        if: ${{ matrix.engine == 'chromium' }}
         run: uv run --locked python scripts/perf_lineage_poc.py
 
       - name: Browser performance gate
+        if: ${{ matrix.engine == 'chromium' }}
         run: uv run --locked python scripts/perf_browser_check.py
+
+  # The required check of main. It runs after a failure too: a skipped check
+  # would count as passed.
+  browser-perf:
+    needs: browser
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Require every browser job
+        env:
+          RESULT: ${{ needs.browser.result }}
+        run: |
+          echo "browser jobs: $RESULT"
+          test "$RESULT" = success
