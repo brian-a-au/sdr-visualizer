@@ -120,7 +120,7 @@ Animation is a navigation aid, not measured throughput, latency, or health.
 
 The HTML contains names, stable identifiers, and available relationship metadata.
 Keep live reports private to their authorized audience. The repository
-[synthetic example](https://github.com/brian-a-au/sdr-visualizer/blob/main/examples/cja-lineage.html) contains no live discovery data.
+[synthetic example](https://brian-a-au.github.io/sdr-visualizer/cja-lineage.html) contains no live discovery data.
 
 ## Troubleshooting and exit codes
 

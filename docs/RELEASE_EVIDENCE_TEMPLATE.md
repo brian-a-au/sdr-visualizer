@@ -283,7 +283,7 @@ renumber these requirements.
 | R32 non-drifting test status | live workflow badge and fixed-count absence test | pending |
 | R33 one frozen announcement candidate | exact-SHA matrix, three decisions, public verification, and reopen rule | pending |
 | R34 portable built/public package metadata | wheel and source distribution long descriptions, Warehouse-rendered long description, and project URLs | pending |
-| R35 Pages content and provenance | required landing links, examples track current `main` disclosure, Pages deployment SHA, and both embedded example versions | pending |
+| R35 Pages content and provenance | required landing links, examples track current `main` disclosure, Pages deployment SHA, and the versions of all three examples | pending |
 | R36 synchronized current release identity | project/module/lock/changelog/example version checks derived from the current candidate version | pending |
 | R37 reusable patch-release policy | generic release-language regression, upstream-freshness check, and diff-backed sibling-parity applicability | pending |
 
@@ -373,7 +373,7 @@ from a previous release's retention behavior.
 | Published Homepage, Documentation, Repository, Changelog, and Issues URLs | pending |
 | Pages deployment SHA and URL | pending |
 | Pages current-`main` disclosure and destination checks | pending |
-| Deployed CJA and AA example versions | pending |
+| Deployed CJA, AA and lineage example versions | pending |
 | URL propagation checked UTC | pending |
 | Public-verification evidence permalink | pending |
 

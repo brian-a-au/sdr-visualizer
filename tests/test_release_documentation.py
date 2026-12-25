@@ -194,6 +194,17 @@ def test_pages_landing_exposes_install_examples_and_authoritative_routes():
         assert phrase in normalized
 
 
+def test_pages_publishes_and_links_every_committed_example():
+    pages = (REPO / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    copied = re.search(r"^\s*cp ((?:examples/\S+ )+)_site/$", pages, re.M)
+    examples = {path.name for path in (REPO / "examples").glob("*.html")}
+
+    assert copied is not None
+    assert {Path(name).name for name in copied[1].split()} == examples
+    for name in examples:
+        assert f'href="{name}"' in pages
+
+
 def test_derived_kind_public_documentation_matches_sparse_contract():
     document = (REPO / "docs" / "EMBEDDED_DATA_FORMAT.md").read_text(encoding="utf-8")
 

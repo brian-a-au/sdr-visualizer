@@ -28,7 +28,7 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p _site
-          cp examples/cja-typical.html examples/aa-typical.html _site/
+          cp examples/cja-typical.html examples/aa-typical.html examples/cja-lineage.html _site/
           cat > _site/index.html <<'EOF'
           <!doctype html>
           <html lang="en">
@@ -57,6 +57,7 @@ jobs:
             <ul>
               <li><a href="cja-typical.html">CJA example report</a> <span class="sub">(Customer Journey Analytics)</span></li>
               <li><a href="aa-typical.html">AA example report</a> <span class="sub">(Adobe Analytics)</span></li>
+              <li><a href="cja-lineage.html">CJA lineage example report</a> <span class="sub">(datasets, Connections, and Data Views)</span></li>
             </ul>
             <p class="sub">Examples track the current <code>main</code> branch and may
             be ahead of the latest PyPI release. PyPI is the authority for released
