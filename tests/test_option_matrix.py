@@ -599,3 +599,19 @@ def test_an_error_names_the_option_that_caused_it(
             if code and not named and not re.search(rf"\b{value}\b", text, re.IGNORECASE):
                 unclear[f"{option} {value}"] = text[-200:]
     assert unclear == {}
+
+
+@pytest.mark.parametrize("rest", [[], ["--trend"], ["--at", "2026-01-02"]], ids=str)
+def test_a_difficult_path_never_breaks_the_catalog_command(
+    rest: list[str], folder: Path, monkeypatch, capsys
+) -> None:
+    """Before Python 3.14, `Path.is_dir()` raises for a path that is too long."""
+    problems = {}
+    for kind, value in DIFFICULT.items():
+        if value.startswith("-"):
+            continue  # an option, or standard input
+        argv = [value, *rest, "--output", "out.html"]
+        run = _run(main.main, argv, folder, monkeypatch, capsys)
+        if broken := _broken_rules(*run, allowed_codes={0, 3}, paths={"out.html"}):
+            problems[kind] = broken
+    assert problems == {}

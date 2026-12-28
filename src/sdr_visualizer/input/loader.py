@@ -13,6 +13,7 @@ output can record where the data came from.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from datetime import UTC, datetime
@@ -57,9 +58,9 @@ def load_snapshot(path_or_token: str, *, at: str | None = None) -> tuple[dict[st
             )
         return _load_stdin()
     p = Path(path_or_token)
-    if p.is_dir():
+    if os.path.isdir(p):
         return _load_from_directory(p, at=at)
-    if p.is_file():
+    if os.path.isfile(p):
         if at is not None:
             say(
                 "sdr-visualizer: --at applies only to snapshot directories; ignoring",

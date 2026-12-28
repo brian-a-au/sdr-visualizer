@@ -1,0 +1,11 @@
+id: path-questions
+language: Python
+severity: error
+message: 'Use os.path.isdir, isfile or exists. Before Python 3.14, the Path methods raise for a long name.'
+note: 'Bug: found in #249. A long path ended with "unexpected error" on Python 3.11 to 3.13.'
+files: [src/**/*.py]
+rule:
+  any:
+    - pattern: $PATH.is_dir()
+    - pattern: $PATH.is_file()
+    - pattern: $PATH.exists()

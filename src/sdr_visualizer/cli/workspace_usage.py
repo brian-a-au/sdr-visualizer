@@ -25,7 +25,7 @@ def outside_snapshot_directories(path, args, role):
         if not raw or raw == STDIN_TOKEN:
             continue
         directory = Path(raw)
-        if not directory.is_dir():
+        if not os.path.isdir(directory):
             continue
         try:
             contained = path_within(path, directory)
@@ -90,7 +90,7 @@ def validate_options(args):
             raise InvalidSnapshotError("Workspace config requires a regular file of at most 64 KiB")
         outside_snapshot_directories(config, args, "Workspace config")
         for raw in (args.path, args.compare_to, args.workspace_usage):
-            if raw and raw != STDIN_TOKEN and not Path(raw).is_dir() and alias(config, Path(raw)):
+            if raw and raw != STDIN_TOKEN and not os.path.isdir(raw) and alias(config, Path(raw)):
                 raise InvalidSnapshotError("Workspace config aliases an input")
     if args.workspace_usage_output is not None:
         outside_snapshot_directories(
@@ -137,7 +137,7 @@ def validate_destinations(outputs, protected, args):
         for other_role, other in [*protected, *outputs[:index]]:
             if alias(path, other):
                 raise InvalidSnapshotError(f"{role} aliases {other_role}; choose distinct paths")
-        if not path.parent.is_dir() or path.is_dir():
+        if not os.path.isdir(path.parent) or os.path.isdir(path):
             raise InvalidSnapshotError(
                 f"{role} requires a file destination in an existing directory"
             )
@@ -187,7 +187,7 @@ def _write_artifacts(artifacts):
                 if not private:
                     mode = (
                         stat.S_IMODE(current.stat().st_mode)
-                        if current.exists()
+                        if os.path.exists(current)
                         else _creation_mode(current)
                     )
                     os.chmod(temporary, mode)
@@ -209,7 +209,9 @@ def write_report(path, text):
     """
     data = text.encode("utf-8")
     target = path.resolve() if path.is_symlink() else path
-    replaceable = not target.exists() or (target.is_file() and os.access(target, os.W_OK))
+    replaceable = not os.path.exists(target) or (
+        os.path.isfile(target) and os.access(target, os.W_OK)
+    )
     if not replaceable or not os.access(target.parent, os.W_OK):
         path.write_bytes(data)
         return

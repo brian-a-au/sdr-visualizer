@@ -8,6 +8,7 @@ single-snapshot directory mode without modifying the vendored file.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar, overload
@@ -68,7 +69,7 @@ def list_snapshot_series(
     if path_or_token == STDIN_TOKEN:
         raise InvalidSnapshotError("--trend requires a snapshot directory; stdin is not supported")
     directory = Path(path_or_token)
-    if not directory.is_dir():
+    if not os.path.isdir(directory):
         raise InvalidSnapshotError(
             f"--trend requires a snapshot directory; {path_or_token} is not one"
         )

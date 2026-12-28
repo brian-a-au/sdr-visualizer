@@ -13,6 +13,7 @@ import argparse
 import dataclasses
 import hashlib
 import json
+import os
 import re
 import sys
 from collections.abc import Callable
@@ -476,7 +477,7 @@ def _validate_workspace_replay_options(args: argparse.Namespace) -> None:
         if not raw_path or raw_path == STDIN_TOKEN:
             continue
         directory = Path(raw_path)
-        if not directory.is_dir():
+        if not os.path.isdir(directory):
             continue
         try:
             contained = usage.absolute().is_relative_to(
@@ -506,7 +507,7 @@ def _protected_input_paths(args: argparse.Namespace) -> list[tuple[str, Path]]:
         if not raw_path or raw_path == STDIN_TOKEN:
             continue
         path = Path(raw_path)
-        if path.is_dir():
+        if os.path.isdir(path):
             protected.extend((role, candidate) for candidate in list_snapshot_candidates(path))
         else:
             protected.append((role, path))
@@ -596,9 +597,9 @@ def _encodable(text: str) -> bool:
 def _why_not_writable(path: Path) -> str | None:
     """Say why no file can be written there, as far as that is known before the write."""
     try:
-        if path.is_dir():
+        if os.path.isdir(path):
             return "it is a folder"
-        if not path.parent.is_dir():
+        if not os.path.isdir(path.parent):
             return "its folder does not exist"
         path.lstat()
     except FileNotFoundError:
@@ -636,14 +637,14 @@ def _load(args: argparse.Namespace) -> tuple[dict[str, object], str]:
                 f"sdr-visualizer: {tool} credential source: profile {args.profile}",
             )
         return shell(identifier, profile=args.profile)
-    if args.at is not None and not Path(args.path).is_dir():
+    if args.at is not None and not os.path.isdir(args.path):
         _report_unused_at(args)
         return load_snapshot(args.path)
     return load_snapshot(args.path, at=args.at)
 
 
 def _report_unused_at(args: argparse.Namespace) -> None:
-    baseline_directory = args.compare_to and Path(args.compare_to).is_dir()
+    baseline_directory = args.compare_to and os.path.isdir(args.compare_to)
     say(
         "sdr-visualizer: --at applies only to snapshot directories; "
         + ("using it only for --compare-to" if baseline_directory else "ignoring"),
@@ -659,7 +660,7 @@ def _read_baseline(args: argparse.Namespace) -> Implementation:
     # --at resolves a baseline *directory* the same way it resolves the primary
     # directory (to the snapshot at or before the target); a file baseline
     # ignores it without a spurious "ignoring" warning.
-    compare_at = args.at if Path(args.compare_to).is_dir() else None
+    compare_at = args.at if os.path.isdir(args.compare_to) else None
     snapshot, source = load_snapshot(args.compare_to, at=compare_at)
     baseline = build_implementation(snapshot, source=source, platform=args.platform)
     _require_every_kind(baseline, source=source)

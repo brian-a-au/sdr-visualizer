@@ -11,6 +11,7 @@ lines. See :func:`_pass_child_lines`.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -253,7 +254,7 @@ def _shell_out(
             json_outputs = [
                 path
                 for path in json_output_dir.iterdir()
-                if path.suffix == ".json" and path.is_file()
+                if path.suffix == ".json" and os.path.isfile(path)
             ]
         except OSError as exc:
             raise InvalidSnapshotError(

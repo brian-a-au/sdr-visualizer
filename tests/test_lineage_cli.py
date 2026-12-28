@@ -1,5 +1,6 @@
 """Public lineage command contracts, using saved synthetic input."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -43,14 +44,14 @@ def test_missing_output_parent_fails_preflight_before_discovery(tmp_path, monkey
 def test_output_parent_that_cannot_be_inspected_fails_preflight(tmp_path, monkeypatch):
     from sdr_visualizer.cli import lineage_output
 
-    original = Path.is_dir
+    original = os.stat
 
-    def fail(path):
+    def fail(path, *args, **kwargs):
         if path == tmp_path:
             raise PermissionError("private")
-        return original(path)
+        return original(path, *args, **kwargs)
 
-    monkeypatch.setattr(Path, "is_dir", fail)
+    monkeypatch.setattr(os, "stat", fail)
     failure = lineage_output.validate_lineage_destination(tmp_path / "lineage.html")
     assert failure.code == lineage_output.LineageOutputFailureCode.UNSAFE_DESTINATION
 
