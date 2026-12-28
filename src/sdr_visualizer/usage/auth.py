@@ -95,7 +95,7 @@ def resolve_credentials(config_path=None, *, expected_org, environ=None):
 def quiet_sdk():
     """Suppress process-local SDK diagnostics, including failed OAuth bodies."""
     previous = logging.root.manager.disable
-    with open(os.devnull, "w") as sink:
+    with open(os.devnull, "w", encoding="utf-8") as sink:
         logging.disable(logging.CRITICAL)
         try:
             with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):

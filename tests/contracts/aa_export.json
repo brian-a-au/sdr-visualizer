@@ -1,0 +1,2245 @@
+{
+ "report_suite": {
+  "rsid": "contractrsid",
+  "name": "Contract suite",
+  "timezone": "UTC",
+  "currency": "USD",
+  "parent_rsid": null
+ },
+ "dimensions": [
+  {
+   "id": "variables/page",
+   "name": "Page",
+   "type": "string",
+   "category": "Content",
+   "parent": "",
+   "pathable": true,
+   "description": "About page",
+   "tags": [
+    "tag-page"
+   ],
+   "extra": {}
+  },
+  {
+   "id": "variables/channel",
+   "name": "Channel",
+   "type": "string",
+   "category": "Content",
+   "parent": "",
+   "pathable": true,
+   "description": "About channel",
+   "tags": [
+    "tag-channel"
+   ],
+   "extra": {}
+  }
+ ],
+ "metrics": [
+  {
+   "id": "metrics/orders",
+   "name": "Orders",
+   "type": "int",
+   "category": "Commerce",
+   "precision": 0,
+   "segmentable": true,
+   "description": "About orders",
+   "tags": [
+    "tag-orders"
+   ],
+   "data_group": "Commerce",
+   "extra": {}
+  },
+  {
+   "id": "metrics/revenue",
+   "name": "Revenue",
+   "type": "int",
+   "category": "Commerce",
+   "precision": 0,
+   "segmentable": true,
+   "description": "About revenue",
+   "tags": [
+    "tag-revenue"
+   ],
+   "data_group": "Commerce",
+   "extra": {}
+  }
+ ],
+ "segments": [
+  {
+   "id": "s_container",
+   "name": "Name of s_container",
+   "description": "About s_container",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "definition": {
+    "func": "segment",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "container": {
+     "func": "container",
+     "context": "hits",
+     "pred": {
+      "func": "container",
+      "context": "sessions",
+      "pred": {
+       "func": "streq",
+       "val": {
+        "func": "attr",
+        "name": "variables/page"
+       },
+       "str": "home"
+      }
+     }
+    }
+   },
+   "compatibility": {},
+   "tags": [
+    "tag-s_container"
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "extra": {},
+   "definition_summary": "Hit where [unparsed: container]",
+   "metric_references": [],
+   "segment_references": [],
+   "dimension_references": [
+    "variables/page"
+   ]
+  },
+  {
+   "id": "s_and",
+   "name": "Name of s_and",
+   "description": "About s_and",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "definition": {
+    "func": "segment",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "container": {
+     "func": "container",
+     "context": "hits",
+     "pred": {
+      "func": "and",
+      "preds": [
+       {
+        "func": "streq",
+        "val": {
+         "func": "attr",
+         "name": "variables/page"
+        },
+        "str": "home"
+       },
+       {
+        "func": "streq",
+        "val": {
+         "func": "attr",
+         "name": "variables/channel"
+        },
+        "str": "email"
+       }
+      ]
+     }
+    }
+   },
+   "compatibility": {},
+   "tags": [
+    "tag-s_and"
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "extra": {},
+   "definition_summary": "Hit where variables/page = 'home' AND variables/channel = 'email'",
+   "metric_references": [],
+   "segment_references": [],
+   "dimension_references": [
+    "variables/channel",
+    "variables/page"
+   ]
+  },
+  {
+   "id": "s_or",
+   "name": "Name of s_or",
+   "description": "About s_or",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "definition": {
+    "func": "segment",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "container": {
+     "func": "container",
+     "context": "hits",
+     "pred": {
+      "func": "or",
+      "preds": [
+       {
+        "func": "streq",
+        "val": {
+         "func": "attr",
+         "name": "variables/page"
+        },
+        "str": "home"
+       },
+       {
+        "func": "streq",
+        "val": {
+         "func": "attr",
+         "name": "variables/channel"
+        },
+        "str": "email"
+       }
+      ]
+     }
+    }
+   },
+   "compatibility": {},
+   "tags": [
+    "tag-s_or"
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "extra": {},
+   "definition_summary": "Hit where variables/page = 'home' OR variables/channel = 'email'",
+   "metric_references": [],
+   "segment_references": [],
+   "dimension_references": [
+    "variables/channel",
+    "variables/page"
+   ]
+  },
+  {
+   "id": "s_not",
+   "name": "Name of s_not",
+   "description": "About s_not",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "definition": {
+    "func": "segment",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "container": {
+     "func": "container",
+     "context": "hits",
+     "pred": {
+      "func": "not",
+      "pred": {
+       "func": "streq",
+       "val": {
+        "func": "attr",
+        "name": "variables/page"
+       },
+       "str": "home"
+      }
+     }
+    }
+   },
+   "compatibility": {},
+   "tags": [
+    "tag-s_not"
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "extra": {},
+   "definition_summary": "Hit where NOT (variables/page = 'home')",
+   "metric_references": [],
+   "segment_references": [],
+   "dimension_references": [
+    "variables/page"
+   ]
+  },
+  {
+   "id": "s_streq",
+   "name": "Name of s_streq",
+   "description": "About s_streq",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "definition": {
+    "func": "segment",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "container": {
+     "func": "container",
+     "context": "hits",
+     "pred": {
+      "func": "streq",
+      "val": {
+       "func": "attr",
+       "name": "variables/page"
+      },
+      "str": "home"
+     }
+    }
+   },
+   "compatibility": {},
+   "tags": [
+    "tag-s_streq"
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "extra": {},
+   "definition_summary": "Hit where variables/page = 'home'",
+   "metric_references": [],
+   "segment_references": [],
+   "dimension_references": [
+    "variables/page"
+   ]
+  },
+  {
+   "id": "s_contains",
+   "name": "Name of s_contains",
+   "description": "About s_contains",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "definition": {
+    "func": "segment",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "container": {
+     "func": "container",
+     "context": "hits",
+     "pred": {
+      "func": "contains",
+      "val": {
+       "func": "attr",
+       "name": "variables/page"
+      },
+      "str": "home"
+     }
+    }
+   },
+   "compatibility": {},
+   "tags": [
+    "tag-s_contains"
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "extra": {},
+   "definition_summary": "Hit where variables/page contains 'home'",
+   "metric_references": [],
+   "segment_references": [],
+   "dimension_references": [
+    "variables/page"
+   ]
+  },
+  {
+   "id": "s_starts-with",
+   "name": "Name of s_starts-with",
+   "description": "About s_starts-with",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "definition": {
+    "func": "segment",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "container": {
+     "func": "container",
+     "context": "hits",
+     "pred": {
+      "func": "starts-with",
+      "val": {
+       "func": "attr",
+       "name": "variables/page"
+      },
+      "str": "home"
+     }
+    }
+   },
+   "compatibility": {},
+   "tags": [
+    "tag-s_starts-with"
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "extra": {},
+   "definition_summary": "Hit where variables/page starts with 'home'",
+   "metric_references": [],
+   "segment_references": [],
+   "dimension_references": [
+    "variables/page"
+   ]
+  },
+  {
+   "id": "s_eq",
+   "name": "Name of s_eq",
+   "description": "About s_eq",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "definition": {
+    "func": "segment",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "container": {
+     "func": "container",
+     "context": "hits",
+     "pred": {
+      "func": "eq",
+      "val": {
+       "func": "event",
+       "name": "metrics/orders"
+      },
+      "num": 0
+     }
+    }
+   },
+   "compatibility": {},
+   "tags": [
+    "tag-s_eq"
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "extra": {},
+   "definition_summary": "Hit where metrics/orders = 0",
+   "metric_references": [
+    "metrics/orders"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "s_gt",
+   "name": "Name of s_gt",
+   "description": "About s_gt",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "definition": {
+    "func": "segment",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "container": {
+     "func": "container",
+     "context": "hits",
+     "pred": {
+      "func": "gt",
+      "val": {
+       "func": "event",
+       "name": "metrics/orders"
+      },
+      "num": 0
+     }
+    }
+   },
+   "compatibility": {},
+   "tags": [
+    "tag-s_gt"
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "extra": {},
+   "definition_summary": "Hit where metrics/orders > 0",
+   "metric_references": [
+    "metrics/orders"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "s_ends-with",
+   "name": "Name of s_ends-with",
+   "description": "About s_ends-with",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "definition": {
+    "func": "segment",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "container": {
+     "func": "container",
+     "context": "hits",
+     "pred": {
+      "func": "ends-with",
+      "val": {
+       "func": "attr",
+       "name": "variables/page"
+      },
+      "str": "home"
+     }
+    }
+   },
+   "compatibility": {},
+   "tags": [
+    "tag-s_ends-with"
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "extra": {},
+   "definition_summary": "Hit where variables/page ends with 'home'",
+   "metric_references": [],
+   "segment_references": [],
+   "dimension_references": [
+    "variables/page"
+   ]
+  },
+  {
+   "id": "s_exists",
+   "name": "Name of s_exists",
+   "description": "About s_exists",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "definition": {
+    "func": "segment",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "container": {
+     "func": "container",
+     "context": "hits",
+     "pred": {
+      "func": "exists",
+      "val": {
+       "func": "attr",
+       "name": "variables/page"
+      }
+     }
+    }
+   },
+   "compatibility": {},
+   "tags": [
+    "tag-s_exists"
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "extra": {},
+   "definition_summary": "Hit where variables/page exists",
+   "metric_references": [],
+   "segment_references": [],
+   "dimension_references": [
+    "variables/page"
+   ]
+  },
+  {
+   "id": "s_not-exists",
+   "name": "Name of s_not-exists",
+   "description": "About s_not-exists",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "definition": {
+    "func": "segment",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "container": {
+     "func": "container",
+     "context": "hits",
+     "pred": {
+      "func": "not-exists",
+      "val": {
+       "func": "attr",
+       "name": "variables/page"
+      }
+     }
+    }
+   },
+   "compatibility": {},
+   "tags": [
+    "tag-s_not-exists"
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "extra": {},
+   "definition_summary": "Hit where variables/page does not exist",
+   "metric_references": [],
+   "segment_references": [],
+   "dimension_references": [
+    "variables/page"
+   ]
+  },
+  {
+   "id": "s_streq-in",
+   "name": "Name of s_streq-in",
+   "description": "About s_streq-in",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "definition": {
+    "func": "segment",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "container": {
+     "func": "container",
+     "context": "hits",
+     "pred": {
+      "func": "streq-in",
+      "val": {
+       "func": "attr",
+       "name": "variables/page"
+      },
+      "list": [
+       "home",
+       "cart"
+      ]
+     }
+    }
+   },
+   "compatibility": {},
+   "tags": [
+    "tag-s_streq-in"
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "extra": {},
+   "definition_summary": "Hit where variables/page in ('home', 'cart')",
+   "metric_references": [],
+   "segment_references": [],
+   "dimension_references": [
+    "variables/page"
+   ]
+  },
+  {
+   "id": "s_segment",
+   "name": "Name of s_segment",
+   "description": "About s_segment",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "definition": {
+    "func": "segment",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "container": {
+     "func": "container",
+     "context": "hits",
+     "pred": {
+      "func": "segment",
+      "segment_id": "s_streq"
+     }
+    }
+   },
+   "compatibility": {},
+   "tags": [
+    "tag-s_segment"
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "extra": {},
+   "definition_summary": "Hit where segment s_streq",
+   "metric_references": [],
+   "segment_references": [
+    "s_streq"
+   ],
+   "dimension_references": []
+  },
+  {
+   "id": "s_sequence",
+   "name": "Name of s_sequence",
+   "description": "About s_sequence",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "definition": {
+    "func": "segment",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "container": {
+     "func": "container",
+     "context": "hits",
+     "pred": {
+      "func": "sequence",
+      "context": "visitors",
+      "stream": [
+       {
+        "func": "container",
+        "context": "hits",
+        "pred": {
+         "func": "streq",
+         "val": {
+          "func": "attr",
+          "name": "variables/page"
+         },
+         "str": "home"
+        }
+       },
+       {
+        "func": "container",
+        "context": "hits",
+        "pred": {
+         "func": "streq",
+         "val": {
+          "func": "attr",
+          "name": "variables/channel"
+         },
+         "str": "email"
+        }
+       }
+      ]
+     }
+    }
+   },
+   "compatibility": {},
+   "tags": [
+    "tag-s_sequence"
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "extra": {},
+   "definition_summary": "Hit where [unparsed: sequence]",
+   "metric_references": [],
+   "segment_references": [],
+   "dimension_references": [
+    "variables/channel",
+    "variables/page"
+   ]
+  }
+ ],
+ "calculated_metrics": [
+  {
+   "id": "cm_metric",
+   "name": "Name of cm_metric",
+   "description": "About cm_metric",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "metric",
+     "name": "metrics/orders",
+     "allocation-model": {
+      "func": "allocation-lastTouch",
+      "expiration": {
+       "func": "allocation-container",
+       "context": "sessions"
+      },
+      "lookbackExpiration": {
+       "func": "allocation-lookback",
+       "numPeriods": 30,
+       "granularity": "day"
+      }
+     }
+    }
+   },
+   "tags": [
+    "tag-cm_metric"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "metrics/orders",
+   "metric_references": [
+    "metrics/orders"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_number",
+   "name": "Name of cm_number",
+   "description": "About cm_number",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "add",
+     "col1": {
+      "func": "metric",
+      "name": "metrics/orders"
+     },
+     "col2": {
+      "func": "number",
+      "val": 0
+     }
+    }
+   },
+   "tags": [
+    "tag-cm_number"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "metrics/orders + 0",
+   "metric_references": [
+    "metrics/orders"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_add",
+   "name": "Name of cm_add",
+   "description": "About cm_add",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "add",
+     "col1": {
+      "func": "metric",
+      "name": "metrics/orders"
+     },
+     "col2": {
+      "func": "metric",
+      "name": "metrics/revenue"
+     }
+    }
+   },
+   "tags": [
+    "tag-cm_add"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "metrics/orders + metrics/revenue",
+   "metric_references": [
+    "metrics/orders",
+    "metrics/revenue"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_subtract",
+   "name": "Name of cm_subtract",
+   "description": "About cm_subtract",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "subtract",
+     "col1": {
+      "func": "metric",
+      "name": "metrics/orders"
+     },
+     "col2": {
+      "func": "metric",
+      "name": "metrics/revenue"
+     }
+    }
+   },
+   "tags": [
+    "tag-cm_subtract"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "metrics/orders - metrics/revenue",
+   "metric_references": [
+    "metrics/orders",
+    "metrics/revenue"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_multiply",
+   "name": "Name of cm_multiply",
+   "description": "About cm_multiply",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "multiply",
+     "col1": {
+      "func": "metric",
+      "name": "metrics/orders"
+     },
+     "col2": {
+      "func": "metric",
+      "name": "metrics/revenue"
+     }
+    }
+   },
+   "tags": [
+    "tag-cm_multiply"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "metrics/orders * metrics/revenue",
+   "metric_references": [
+    "metrics/orders",
+    "metrics/revenue"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_divide",
+   "name": "Name of cm_divide",
+   "description": "About cm_divide",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "divide",
+     "col1": {
+      "func": "metric",
+      "name": "metrics/orders"
+     },
+     "col2": {
+      "func": "metric",
+      "name": "metrics/revenue"
+     }
+    }
+   },
+   "tags": [
+    "tag-cm_divide"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "metrics/orders / metrics/revenue",
+   "metric_references": [
+    "metrics/orders",
+    "metrics/revenue"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_negate",
+   "name": "Name of cm_negate",
+   "description": "About cm_negate",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "negate",
+     "col": {
+      "func": "metric",
+      "name": "metrics/orders"
+     }
+    }
+   },
+   "tags": [
+    "tag-cm_negate"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "-metrics/orders",
+   "metric_references": [
+    "metrics/orders"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_abs",
+   "name": "Name of cm_abs",
+   "description": "About cm_abs",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "abs",
+     "col": {
+      "func": "metric",
+      "name": "metrics/orders"
+     }
+    }
+   },
+   "tags": [
+    "tag-cm_abs"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "ABS(metrics/orders)",
+   "metric_references": [
+    "metrics/orders"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_round",
+   "name": "Name of cm_round",
+   "description": "About cm_round",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "round",
+     "col": {
+      "func": "metric",
+      "name": "metrics/orders"
+     }
+    }
+   },
+   "tags": [
+    "tag-cm_round"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "ROUND(metrics/orders)",
+   "metric_references": [
+    "metrics/orders"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_ceil",
+   "name": "Name of cm_ceil",
+   "description": "About cm_ceil",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "ceil",
+     "col": {
+      "func": "metric",
+      "name": "metrics/orders"
+     }
+    }
+   },
+   "tags": [
+    "tag-cm_ceil"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "CEIL(metrics/orders)",
+   "metric_references": [
+    "metrics/orders"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_floor",
+   "name": "Name of cm_floor",
+   "description": "About cm_floor",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "floor",
+     "col": {
+      "func": "metric",
+      "name": "metrics/orders"
+     }
+    }
+   },
+   "tags": [
+    "tag-cm_floor"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "FLOOR(metrics/orders)",
+   "metric_references": [
+    "metrics/orders"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_segment",
+   "name": "Name of cm_segment",
+   "description": "About cm_segment",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "segment",
+     "segment_id": "s_container",
+     "metric": {
+      "func": "metric",
+      "name": "metrics/orders"
+     }
+    }
+   },
+   "tags": [
+    "tag-cm_segment"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "metrics/orders[segment s_container]",
+   "metric_references": [
+    "metrics/orders"
+   ],
+   "segment_references": [
+    "s_container"
+   ],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_eq",
+   "name": "Name of cm_eq",
+   "description": "About cm_eq",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "eq",
+     "col1": {
+      "func": "metric",
+      "name": "metrics/orders"
+     },
+     "col2": {
+      "func": "metric",
+      "name": "metrics/revenue"
+     }
+    }
+   },
+   "tags": [
+    "tag-cm_eq"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "metrics/orders = metrics/revenue",
+   "metric_references": [
+    "metrics/orders",
+    "metrics/revenue"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_ne",
+   "name": "Name of cm_ne",
+   "description": "About cm_ne",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "ne",
+     "col1": {
+      "func": "metric",
+      "name": "metrics/orders"
+     },
+     "col2": {
+      "func": "metric",
+      "name": "metrics/revenue"
+     }
+    }
+   },
+   "tags": [
+    "tag-cm_ne"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "metrics/orders != metrics/revenue",
+   "metric_references": [
+    "metrics/orders",
+    "metrics/revenue"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_gt",
+   "name": "Name of cm_gt",
+   "description": "About cm_gt",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "gt",
+     "col1": {
+      "func": "metric",
+      "name": "metrics/orders"
+     },
+     "col2": {
+      "func": "metric",
+      "name": "metrics/revenue"
+     }
+    }
+   },
+   "tags": [
+    "tag-cm_gt"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "metrics/orders > metrics/revenue",
+   "metric_references": [
+    "metrics/orders",
+    "metrics/revenue"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_lt",
+   "name": "Name of cm_lt",
+   "description": "About cm_lt",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "lt",
+     "col1": {
+      "func": "metric",
+      "name": "metrics/orders"
+     },
+     "col2": {
+      "func": "metric",
+      "name": "metrics/revenue"
+     }
+    }
+   },
+   "tags": [
+    "tag-cm_lt"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "metrics/orders < metrics/revenue",
+   "metric_references": [
+    "metrics/orders",
+    "metrics/revenue"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_ge",
+   "name": "Name of cm_ge",
+   "description": "About cm_ge",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "ge",
+     "col1": {
+      "func": "metric",
+      "name": "metrics/orders"
+     },
+     "col2": {
+      "func": "metric",
+      "name": "metrics/revenue"
+     }
+    }
+   },
+   "tags": [
+    "tag-cm_ge"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "metrics/orders >= metrics/revenue",
+   "metric_references": [
+    "metrics/orders",
+    "metrics/revenue"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_le",
+   "name": "Name of cm_le",
+   "description": "About cm_le",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "le",
+     "col1": {
+      "func": "metric",
+      "name": "metrics/orders"
+     },
+     "col2": {
+      "func": "metric",
+      "name": "metrics/revenue"
+     }
+    }
+   },
+   "tags": [
+    "tag-cm_le"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "metrics/orders <= metrics/revenue",
+   "metric_references": [
+    "metrics/orders",
+    "metrics/revenue"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_if",
+   "name": "Name of cm_if",
+   "description": "About cm_if",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "if",
+     "cond": {
+      "func": "gt",
+      "col1": {
+       "func": "metric",
+       "name": "metrics/orders"
+      },
+      "col2": 0
+     },
+     "then": {
+      "func": "metric",
+      "name": "metrics/revenue"
+     },
+     "else": 0
+    }
+   },
+   "tags": [
+    "tag-cm_if"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "IF(metrics/orders > 0, metrics/revenue, 0)",
+   "metric_references": [
+    "metrics/orders",
+    "metrics/revenue"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_nested",
+   "name": "Name of cm_nested",
+   "description": "About cm_nested",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "metric",
+     "name": "cm_add"
+    }
+   },
+   "tags": [
+    "tag-cm_nested"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "cm_add",
+   "metric_references": [
+    "cm_add"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  },
+  {
+   "id": "cm_nested_prefixed",
+   "name": "Name of cm_nested_prefixed",
+   "description": "About cm_nested_prefixed",
+   "rsid": "contractrsid",
+   "owner_id": 9,
+   "polarity": "negative",
+   "precision": 2,
+   "type": "decimal",
+   "definition": {
+    "func": "calc-metric",
+    "version": [
+     1,
+     0,
+     0
+    ],
+    "formula": {
+     "func": "metric",
+     "name": "metrics/cm_add"
+    }
+   },
+   "tags": [
+    "tag-cm_nested_prefixed"
+   ],
+   "categories": [],
+   "extra": {},
+   "formula_summary": "metrics/cm_add",
+   "metric_references": [
+    "metrics/cm_add"
+   ],
+   "segment_references": [],
+   "dimension_references": []
+  }
+ ],
+ "virtual_report_suites": [],
+ "classifications": [],
+ "captured_at": "2026-11-08T09:10:11+00:00",
+ "tool_version": "1.29.1",
+ "fetch_status": {},
+ "quality": null,
+ "collected_components": null,
+ "coverage": {
+  "families": [
+   {
+    "family": "dimensions",
+    "state": "unknown_scope",
+    "count": 2,
+    "detail": "Scope unknown — may not have been collected"
+   },
+   {
+    "family": "metrics",
+    "state": "unknown_scope",
+    "count": 2,
+    "detail": "Scope unknown — may not have been collected"
+   },
+   {
+    "family": "segments",
+    "state": "unknown_scope",
+    "count": 15,
+    "detail": "Scope unknown — may not have been collected"
+   },
+   {
+    "family": "calculated_metrics",
+    "state": "unknown_scope",
+    "count": 21,
+    "detail": "Scope unknown — may not have been collected"
+   },
+   {
+    "family": "virtual_report_suites",
+    "state": "unknown_scope",
+    "count": 0,
+    "detail": "Scope unknown — may not have been collected"
+   },
+   {
+    "family": "classifications",
+    "state": "unknown_scope",
+    "count": 0,
+    "detail": "Scope unknown — may not have been collected"
+   }
+  ],
+  "quality": {
+   "state": "not_run",
+   "detail": "No quality audit ran.",
+   "issue_count": null,
+   "severity_counts": {},
+   "gate": null
+  }
+ },
+ "references": {
+  "calculated_metrics": [
+   {
+    "id": "cm_abs",
+    "name": "Name of cm_abs",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_add",
+    "name": "Name of cm_add",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     },
+     {
+      "kind": "metric",
+      "id": "metrics/revenue",
+      "family": "metrics",
+      "name": "Revenue",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": [
+     {
+      "family": "calculated_metrics",
+      "id": "cm_nested",
+      "name": "Name of cm_nested"
+     },
+     {
+      "family": "calculated_metrics",
+      "id": "cm_nested_prefixed",
+      "name": "Name of cm_nested_prefixed"
+     }
+    ]
+   },
+   {
+    "id": "cm_ceil",
+    "name": "Name of cm_ceil",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_divide",
+    "name": "Name of cm_divide",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     },
+     {
+      "kind": "metric",
+      "id": "metrics/revenue",
+      "family": "metrics",
+      "name": "Revenue",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_eq",
+    "name": "Name of cm_eq",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     },
+     {
+      "kind": "metric",
+      "id": "metrics/revenue",
+      "family": "metrics",
+      "name": "Revenue",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_floor",
+    "name": "Name of cm_floor",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_ge",
+    "name": "Name of cm_ge",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     },
+     {
+      "kind": "metric",
+      "id": "metrics/revenue",
+      "family": "metrics",
+      "name": "Revenue",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_gt",
+    "name": "Name of cm_gt",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     },
+     {
+      "kind": "metric",
+      "id": "metrics/revenue",
+      "family": "metrics",
+      "name": "Revenue",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_if",
+    "name": "Name of cm_if",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     },
+     {
+      "kind": "metric",
+      "id": "metrics/revenue",
+      "family": "metrics",
+      "name": "Revenue",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_le",
+    "name": "Name of cm_le",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     },
+     {
+      "kind": "metric",
+      "id": "metrics/revenue",
+      "family": "metrics",
+      "name": "Revenue",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_lt",
+    "name": "Name of cm_lt",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     },
+     {
+      "kind": "metric",
+      "id": "metrics/revenue",
+      "family": "metrics",
+      "name": "Revenue",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_metric",
+    "name": "Name of cm_metric",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_multiply",
+    "name": "Name of cm_multiply",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     },
+     {
+      "kind": "metric",
+      "id": "metrics/revenue",
+      "family": "metrics",
+      "name": "Revenue",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_ne",
+    "name": "Name of cm_ne",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     },
+     {
+      "kind": "metric",
+      "id": "metrics/revenue",
+      "family": "metrics",
+      "name": "Revenue",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_negate",
+    "name": "Name of cm_negate",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_nested",
+    "name": "Name of cm_nested",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "cm_add",
+      "family": "calculated_metrics",
+      "name": "Name of cm_add",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_nested_prefixed",
+    "name": "Name of cm_nested_prefixed",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/cm_add",
+      "family": "calculated_metrics",
+      "name": "Name of cm_add",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_number",
+    "name": "Name of cm_number",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_round",
+    "name": "Name of cm_round",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_segment",
+    "name": "Name of cm_segment",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     },
+     {
+      "kind": "segment",
+      "id": "s_container",
+      "family": "segments",
+      "name": "Name of s_container",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "cm_subtract",
+    "name": "Name of cm_subtract",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     },
+     {
+      "kind": "metric",
+      "id": "metrics/revenue",
+      "family": "metrics",
+      "name": "Revenue",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   }
+  ],
+  "segments": [
+   {
+    "id": "s_and",
+    "name": "Name of s_and",
+    "references": [
+     {
+      "kind": "dimension",
+      "id": "variables/channel",
+      "family": "dimensions",
+      "name": "Channel",
+      "status": "resolved"
+     },
+     {
+      "kind": "dimension",
+      "id": "variables/page",
+      "family": "dimensions",
+      "name": "Page",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "s_container",
+    "name": "Name of s_container",
+    "references": [
+     {
+      "kind": "dimension",
+      "id": "variables/page",
+      "family": "dimensions",
+      "name": "Page",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": [
+     {
+      "family": "calculated_metrics",
+      "id": "cm_segment",
+      "name": "Name of cm_segment"
+     }
+    ]
+   },
+   {
+    "id": "s_contains",
+    "name": "Name of s_contains",
+    "references": [
+     {
+      "kind": "dimension",
+      "id": "variables/page",
+      "family": "dimensions",
+      "name": "Page",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "s_ends-with",
+    "name": "Name of s_ends-with",
+    "references": [
+     {
+      "kind": "dimension",
+      "id": "variables/page",
+      "family": "dimensions",
+      "name": "Page",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "s_eq",
+    "name": "Name of s_eq",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "s_exists",
+    "name": "Name of s_exists",
+    "references": [
+     {
+      "kind": "dimension",
+      "id": "variables/page",
+      "family": "dimensions",
+      "name": "Page",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "s_gt",
+    "name": "Name of s_gt",
+    "references": [
+     {
+      "kind": "metric",
+      "id": "metrics/orders",
+      "family": "metrics",
+      "name": "Orders",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "s_not",
+    "name": "Name of s_not",
+    "references": [
+     {
+      "kind": "dimension",
+      "id": "variables/page",
+      "family": "dimensions",
+      "name": "Page",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "s_not-exists",
+    "name": "Name of s_not-exists",
+    "references": [
+     {
+      "kind": "dimension",
+      "id": "variables/page",
+      "family": "dimensions",
+      "name": "Page",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "s_or",
+    "name": "Name of s_or",
+    "references": [
+     {
+      "kind": "dimension",
+      "id": "variables/channel",
+      "family": "dimensions",
+      "name": "Channel",
+      "status": "resolved"
+     },
+     {
+      "kind": "dimension",
+      "id": "variables/page",
+      "family": "dimensions",
+      "name": "Page",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "s_segment",
+    "name": "Name of s_segment",
+    "references": [
+     {
+      "kind": "segment",
+      "id": "s_streq",
+      "family": "segments",
+      "name": "Name of s_streq",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "s_sequence",
+    "name": "Name of s_sequence",
+    "references": [
+     {
+      "kind": "dimension",
+      "id": "variables/channel",
+      "family": "dimensions",
+      "name": "Channel",
+      "status": "resolved"
+     },
+     {
+      "kind": "dimension",
+      "id": "variables/page",
+      "family": "dimensions",
+      "name": "Page",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "s_starts-with",
+    "name": "Name of s_starts-with",
+    "references": [
+     {
+      "kind": "dimension",
+      "id": "variables/page",
+      "family": "dimensions",
+      "name": "Page",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   },
+   {
+    "id": "s_streq",
+    "name": "Name of s_streq",
+    "references": [
+     {
+      "kind": "dimension",
+      "id": "variables/page",
+      "family": "dimensions",
+      "name": "Page",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": [
+     {
+      "family": "segments",
+      "id": "s_segment",
+      "name": "Name of s_segment"
+     }
+    ]
+   },
+   {
+    "id": "s_streq-in",
+    "name": "Name of s_streq-in",
+    "references": [
+     {
+      "kind": "dimension",
+      "id": "variables/page",
+      "family": "dimensions",
+      "name": "Page",
+      "status": "resolved"
+     }
+    ],
+    "referenced_by": []
+   }
+  ],
+  "virtual_report_suites": []
+ }
+}

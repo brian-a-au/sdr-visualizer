@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import math
 import re
-from typing import Any
 
 from sdr_visualizer.adapters.owners import owner_text
 from sdr_visualizer.core.attribution import allocation_models
@@ -19,6 +18,7 @@ from sdr_visualizer.core.models import (
     CalculatedMetric,
     Component,
     Implementation,
+    Polarity,
     Segment,
 )
 from sdr_visualizer.core.structure_limits import (
@@ -45,7 +45,7 @@ _CUSTOM_SLOT_ID = re.compile(
 )
 
 
-def adapt(snapshot: dict[str, Any], *, source: str = "<unknown>") -> Implementation:
+def adapt(snapshot: dict[str, object], *, source: str = "<unknown>") -> Implementation:
     """Convert a parsed aa_auto_sdr JSON snapshot into an Implementation."""
     if not isinstance(snapshot, dict):
         raise InvalidSnapshotError(f"expected top-level JSON object, got {type(snapshot).__name__}")
@@ -115,7 +115,7 @@ def adapt(snapshot: dict[str, Any], *, source: str = "<unknown>") -> Implementat
 
 
 def _component_from_record(
-    record: Any,
+    record: object,
     component_type: str,
     classifications_by_parent: dict[str, list[str]],
     *,
@@ -164,7 +164,7 @@ def _component_from_record(
     )
 
 
-def _index_classifications(classifications: Any) -> dict[str, list[str]]:
+def _index_classifications(classifications: object) -> dict[str, list[str]]:
     """AA classifications attach to a parent dimension by ID; surface as tags."""
     out: dict[str, list[str]] = {}
     if not isinstance(classifications, list):
@@ -187,7 +187,7 @@ def _index_classifications(classifications: Any) -> dict[str, list[str]]:
 # ---------------------------------------------------------------------------
 
 
-def _stringify_formula(formula: dict[str, Any]) -> str:
+def _stringify_formula(formula: dict[str, object]) -> str:
     func = _text(formula.get("func"))
     if not func:
         if "formula" in formula:
@@ -207,15 +207,16 @@ def _stringify_formula(formula: dict[str, Any]) -> str:
     return f"{func}({', '.join(parts)})"
 
 
-def _formula_value(value: Any) -> str:
+def _formula_value(value: object) -> str:
     if isinstance(value, dict) and ("func" in value or "formula" in value):
         return _stringify_formula(value)
     if isinstance(value, list):
         return "[" + ", ".join(_formula_value(item) for item in value) + "]"
-    return json.dumps(value, sort_keys=True, ensure_ascii=False)
+    # Text for people, not JSON for a program, so NaN may show.
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=True)
 
 
-def _stringify_formula_arg(arg: Any) -> str:
+def _stringify_formula_arg(arg: object) -> str:
     if isinstance(arg, dict):
         # Nested formula: render it the same way instead of leaking a
         # Python dict repr into user-facing formula summaries.
@@ -228,7 +229,7 @@ def _stringify_formula_arg(arg: Any) -> str:
     return _formula_value(arg)
 
 
-def _calc_from_record(record: Any, *, index: int | None = None) -> CalculatedMetric:
+def _calc_from_record(record: object, *, index: int | None = None) -> CalculatedMetric:
     context = _record_context("calculated_metrics", index)
     if not isinstance(record, dict):
         raise InvalidSnapshotError(
@@ -279,20 +280,20 @@ def _calc_from_record(record: Any, *, index: int | None = None) -> CalculatedMet
 
 
 def _extract_aa_references(
-    definition: Any, *, include_args: bool = False
+    definition: object, *, include_args: bool = False
 ) -> tuple[list[str], dict[str, list[str]]]:
     """Read typed AST slots and legacy formula args, never predicate literals."""
     refs: dict[str, list[str]] = {}
     ordered: dict[str, None] = {}
     seen: set[tuple[str, str]] = set()
 
-    def add(scope: str, value: Any) -> None:
+    def add(scope: str, value: object) -> None:
         if isinstance(value, str) and value and (scope, value) not in seen:
             seen.add((scope, value))
             refs.setdefault(scope, []).append(value)
             ordered[value] = None
 
-    def walk(node: Any) -> None:
+    def walk(node: object) -> None:
         if isinstance(node, dict):
             func = node.get("func")
             if func in ("attr", "event", "metric"):
@@ -334,7 +335,7 @@ def _extract_aa_references(
 # ---------------------------------------------------------------------------
 
 
-def _segment_from_record(record: Any, *, index: int | None = None) -> Segment:
+def _segment_from_record(record: object, *, index: int | None = None) -> Segment:
     context = _record_context("segments", index)
     if not isinstance(record, dict):
         raise InvalidSnapshotError(
@@ -369,7 +370,7 @@ def _segment_from_record(record: Any, *, index: int | None = None) -> Segment:
     )
 
 
-def _walk_segment_definition(definition: Any) -> tuple[int, list[str]]:
+def _walk_segment_definition(definition: object) -> tuple[int, list[str]]:
     """Compute container nesting depth and distinct container contexts.
 
     Depth counts only `func == "container"` nodes along the deepest
@@ -379,7 +380,7 @@ def _walk_segment_definition(definition: Any) -> tuple[int, list[str]]:
     contexts: list[str] = []
     seen: set[str] = set()
 
-    def visit(node: Any, depth: int) -> int:
+    def visit(node: object, depth: int) -> int:
         max_depth = depth
         if isinstance(node, dict):
             child_depth = depth
@@ -439,7 +440,7 @@ def _version_tuple(value: str) -> tuple[int, ...] | None:
         return None
 
 
-def _optional_timestamp(value: Any) -> str | None:
+def _optional_timestamp(value: object) -> str | None:
     """Keep created_at/modified_at only if they're already a non-empty string.
 
     aa_auto_sdr's created/modified fields are declared str|None in the
@@ -456,7 +457,7 @@ def _optional_timestamp(value: Any) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
-def _parse_tag_list(value: Any) -> list[str]:
+def _parse_tag_list(value: object) -> list[str]:
     """aa_auto_sdr can ship `tags` as a JSON-encoded list string, same as
     cja_auto_sdr (see cja.py's copy — adapters stay standalone reference
     examples, so this helper is intentionally duplicated). Handles native
@@ -483,7 +484,7 @@ def _parse_tag_list(value: Any) -> list[str]:
     return []
 
 
-def _tag_names(values: list[Any]) -> list[str]:
+def _tag_names(values: list[object]) -> list[str]:
     """Keep string tags and reduce API tag objects to their useful identity.
 
     Null, numbers, booleans and empty strings are not tags. Turning them into
@@ -498,7 +499,7 @@ def _tag_names(values: list[Any]) -> list[str]:
     return tags
 
 
-def _optional_list(snapshot: dict[str, Any], key: str) -> list[Any]:
+def _optional_list(snapshot: dict[str, object], key: str) -> list[object]:
     """Optional sections (segments, calculated_metrics) may be absent or null,
     but a present non-list value is a malformed export, not an empty one.
     Kept behavior-identical to the sibling copy in sdr-grader."""
@@ -512,7 +513,7 @@ def _optional_list(snapshot: dict[str, Any], key: str) -> list[Any]:
     return value
 
 
-def _as_float(value: Any) -> float:
+def _as_float(value: object) -> float:
     """The visualizer's variant of sdr-grader's `_safe_float`.
     Two intentional deltas from the grader, both driven by visualizer-only
     behavior — do NOT reconcile them away to match the sibling:
@@ -529,24 +530,26 @@ def _as_float(value: Any) -> float:
     if not value:
         return 0.0
     try:
+        if not isinstance(value, (str, int, float)):
+            raise TypeError
         return float(value)
     except (TypeError, ValueError, OverflowError) as exc:
         raise InvalidSnapshotError(f"expected a number, got {type(value).__name__}") from exc
 
 
-def _text(value: Any) -> str | None:
+def _text(value: object) -> str | None:
     """Return a non-empty string, or None for anything else."""
     return value if isinstance(value, str) and value else None
 
 
-def _present(value: Any) -> Any:
+def _present(value: object) -> object:
     """Treat a non-finite float as missing; pandas writes NaN for empty cells."""
     if isinstance(value, float) and not math.isfinite(value):
         return None
     return value
 
 
-def _str_or_none(value: Any) -> str | None:
+def _str_or_none(value: object) -> str | None:
     """Keep a string field; drop any other JSON value so the payload stays typed."""
     return value if isinstance(value, str) else None
 
@@ -557,7 +560,7 @@ def _record_context(collection: str, index: int | None) -> str:
     return f"AA {collection}{suffix}"
 
 
-def _ensure_list(snapshot: dict[str, Any], key: str) -> list[Any]:
+def _ensure_list(snapshot: dict[str, object], key: str) -> list[object]:
     """Absent or null is empty; any other non-list value (even a falsy one) is malformed."""
     value = snapshot.get(key)
     if value is None:
@@ -569,7 +572,7 @@ def _ensure_list(snapshot: dict[str, Any], key: str) -> list[Any]:
     return value
 
 
-def _normalize_description(value: Any) -> str | None:
+def _normalize_description(value: object) -> str | None:
     if value is None:
         return None
     if not isinstance(value, str):
@@ -580,10 +583,12 @@ def _normalize_description(value: Any) -> str | None:
     return stripped
 
 
-def _normalize_polarity(value: Any):
-    if not isinstance(value, str):
-        return None
-    lowered = value.strip().lower()
-    if lowered in {"positive", "negative", "neutral"}:
-        return lowered  # type: ignore[return-value]
-    return None
+_POLARITIES: dict[object, Polarity] = {
+    "positive": "positive",
+    "negative": "negative",
+    "neutral": "neutral",
+}
+
+
+def _normalize_polarity(value: object) -> Polarity | None:
+    return _POLARITIES.get(value.strip().lower()) if isinstance(value, str) else None

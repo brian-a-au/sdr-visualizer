@@ -172,12 +172,12 @@ def select_source(
                 )
             credentials = auth.validate_source(source, expected_org=expected_org)
         except InvalidSnapshotError as error:
-            error.source = chosen
+            error.source = chosen  # type: ignore[attr-defined]
             raise
         return replace(chosen, credentials=credentials)
     env = os.environ if environ is None else environ
     variable = PROFILE_VARIABLES[platform]
-    notices = ()
+    notices: tuple[tuple[str, str], ...] = ()
     if env.get(variable):
         notices = (
             (

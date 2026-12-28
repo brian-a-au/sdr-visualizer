@@ -41,6 +41,8 @@ RELEASE_GATES = {
     "signed tag on main gate": ("scripts/release_gates.py tag ", True),
     "changelog gate": ("scripts/release_gates.py changelog ", False),
     "lint gate": ("ruff check", False),
+    "type gate": ("uv run mypy", False),
+    "pattern rule gate": ("uv run ast-grep scan src", False),
     "test gate": ("pytest", False),
 }
 # These two gates are matched by their exact run command, so a step whose
@@ -56,6 +58,17 @@ PR_README_LINK_GATE = (
 WORKSPACE_COLLECTION = (
     "uv run --no-sync python scripts/workspace_collection_smoke.py dist/packages/"
 )
+# Each line has to stand alone in a step of the lint job (docs/GUARDRAILS.md).
+STATIC_CHECKS = (
+    "uv run --locked ruff check",
+    "uv run --locked ruff format --check",
+    "uv run --locked mypy",
+    "uv run --locked ast-grep test --skip-snapshot-tests",
+    "uv run --locked ast-grep scan src",
+)
+# The name of a Pages artifact can be used once in a run, and a second attempt
+# of a failed run counts as the same run.
+PAGES_ARTIFACT = "github-pages-${{ github.run_attempt }}"
 PUBLICATION_CHECK = "scripts/release_gates.py publication "
 # The build job installs only the build backend, from the `build` group of
 # uv.lock, so that no development package can change what the release
@@ -928,6 +941,14 @@ def _lint_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
     _require_default_success(errors, path=path, label="job 'lint'", item=job)
     for label, index in (("lint build step", build), ("lint README link gate", readme)):
         _require_default_success(errors, path=path, label=label, item=_steps(job)[index])
+    for command in STATIC_CHECKS:
+        index = _step_index(
+            job, lambda step, c=command: c in map(str.strip, str(step.get("run", "")).splitlines())
+        )
+        if index is None:
+            errors.append(_error(path, f"the lint job must run '{command}'"))
+        else:
+            _require_default_success(errors, path=path, label=command, item=_steps(job)[index])
     return errors
 
 
@@ -959,7 +980,16 @@ def _pages_errors(path: Path, workflow: dict[str, Any]) -> list[str]:
         return [_error(path, "Pages workflow must define a 'deploy' job")]
     if deploy.get("if") != "github.ref == 'refs/heads/main'":
         return [_error(path, "Pages deploy job must be restricted to refs/heads/main")]
-    return []
+    names = {
+        "actions/upload-pages-artifact": "name",
+        "actions/deploy-pages": "artifact_name",
+    }
+    return [
+        _error(path, f"{action} must set {key} to '{PAGES_ARTIFACT}' (run_attempt)")
+        for step in _steps(deploy)
+        for action, key in names.items()
+        if _uses_action(step, action) and (step.get("with") or {}).get(key) != PAGES_ARTIFACT
+    ]
 
 
 def _codeql_errors(path: Path, workflow: dict[str, Any]) -> list[str]:

@@ -12,6 +12,25 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   [CJA lineage report](https://brian-a-au.github.io/sdr-visualizer/cja-lineage.html),
   so you can try them in the browser without installing the tool.
 
+### Changed
+
+- An empty value for `--at`, `--dataview` or `--rsid`, e.g., from a shell variable that
+  is not set, now stops the run with exit code 3. Before, the option was ignored, and
+  the run could use another snapshot than the one you asked for.
+
+### Fixed
+
+- A live run now checks the output paths and the `--compare-to` file before it starts
+  the exporter. Before, it found a folder in place of a file, or a baseline that it
+  could not read, only after the export, and the exported data was lost.
+- Anatomy now shows a plain number in a formula as that number. Before, it showed
+  "Unrecognized".
+- The lineage command now refuses a discovery file that has the same key twice in one
+  object, as the catalog command does. Before, it used the last one without a message.
+- A printed catalog now keeps its Owner column and shows whole descriptions.
+- The "0" in the Used by column and the coverage text of a dark lineage report are now
+  easier to read.
+
 ## [1.9.1] - 2026-12-25
 
 ### Changed

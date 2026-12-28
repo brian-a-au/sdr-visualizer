@@ -28,6 +28,8 @@ Read these documents for the area you are changing:
   and [usage schema](docs/workspace-usage-schema.json).
 - [Lineage](docs/LINEAGE.md): separate discovery input, CLI, and report contract.
 - [Performance](docs/PERFORMANCE.md): CI-gated Python and browser budgets.
+- [Guardrails](docs/GUARDRAILS.md): the checks that stop past bugs from coming back,
+  and what to do when one fails. Read before you fix a bug or silence a check.
 - [Releasing](docs/RELEASING.md): candidate, publication, and announcement evidence.
 
 ## Setup and everyday development
@@ -68,11 +70,15 @@ skipped browser tests do not establish browser validation.
 
 ```bash
 uv run pytest --ignore=tests/test_browser_functional.py --ignore=tests/test_lineage_browser.py \
+  --ignore=tests/test_browser_sweep.py \
   --cov=sdr_visualizer --cov-branch --cov-report=term-missing \
   --cov-report=json --cov-fail-under=99
-uv run pytest tests/test_browser_functional.py tests/test_lineage_browser.py -v
+uv run pytest tests/test_browser_functional.py tests/test_lineage_browser.py tests/test_browser_sweep.py -v
 uv run ruff check
 uv run ruff format --check
+uv run mypy
+uv run ast-grep test --skip-snapshot-tests
+uv run ast-grep scan src
 uv run python scripts/check_markdown_links.py
 uv run python scripts/check_workflow_policy.py
 ```

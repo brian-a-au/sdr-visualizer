@@ -153,7 +153,7 @@ def test_collection_preserves_input_modes(tmp_path, monkeypatch, empty_lookup, m
     cli = importlib.import_module("sdr_visualizer.cli.main")
     platform = "aa" if mode == "aa_live" else "cja"
     args = command(tmp_path, platform)
-    raw = Path(args[0]).read_text()
+    raw = Path(args[0]).read_text(encoding="utf-8")
     if mode in ("directory", "at", "trend"):
         directory = tmp_path / "snapshots"
         directory.mkdir()
@@ -444,7 +444,7 @@ def test_public_python_collection_returns_replay_mapping(tmp_path, empty_lookup)
     from sdr_visualizer.usage import collect_workspace_usage
 
     args = command(tmp_path)
-    snapshot = json.loads(Path(args[0]).read_text())
+    snapshot = json.loads(Path(args[0]).read_text(encoding="utf-8"))
     evidence = collect_workspace_usage(snapshot, organization_context="org")
     html = visualize(snapshot, workspace_usage=evidence, organization_context="org")
     assert extract_payload(html)["workspace_usage"]["evidence"] == evidence
@@ -476,9 +476,9 @@ def test_selected_scope_and_config_reach_collector_without_parent_read(
 def test_exact_component_selection_preserves_equals_in_id(tmp_path, empty_lookup):
     args = command(tmp_path)
     snapshot = Path(args[0])
-    raw = json.loads(snapshot.read_text())
+    raw = json.loads(snapshot.read_text(encoding="utf-8"))
     raw["dimensions"][0]["id"] = "variables/id=with=equals"
-    snapshot.write_text(json.dumps(raw))
+    snapshot.write_text(json.dumps(raw), encoding="utf-8")
     assert main(args + ["--workspace-usage-component", "dimension=variables/id=with=equals"]) == 0
     evidence = json.loads((tmp_path / "report.workspace-usage.json").read_text())
     assert evidence["requested_components"] == [
@@ -622,6 +622,7 @@ assert len(list(root.iterdir())) == len(artifacts) + 1
             str(mask),
         ],
         capture_output=True,
+        check=False,
         text=True,
         timeout=30,
     )

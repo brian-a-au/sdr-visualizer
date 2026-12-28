@@ -117,7 +117,10 @@ jobs:
       - name: Verify version files agree
         run: uv run python scripts/release_gates.py versions
       - name: Lint
-        run: uv run ruff check
+        run: |
+          uv run ruff check
+          uv run mypy
+          uv run ast-grep scan src
       - name: Test
         run: uv run pytest
       - name: Verify tag matches package version
@@ -1158,7 +1161,9 @@ def test_publish_must_keep_the_pypi_environment(tmp_path):
 @pytest.mark.parametrize(
     "line,label",
     [
-        ("        run: uv run ruff check\n", "lint gate"),
+        ("          uv run ruff check\n", "lint gate"),
+        ("          uv run mypy\n", "type gate"),
+        ("          uv run ast-grep scan src\n", "pattern rule gate"),
         ("        run: uv run pytest\n", "test gate"),
         ('          TAG_VERSION="${GITHUB_REF_NAME#v}"\n', "tag version gate"),
         (
@@ -1175,7 +1180,8 @@ def test_publish_must_keep_the_pypi_environment(tmp_path):
 def test_each_release_gate_must_run_before_the_upload(tmp_path, line, label):
     text = _release_workflow()
     assert line in text
-    workflow = _write(tmp_path, "release.yml", text.replace(line, "        run: echo skipped\n", 1))
+    skipped = "        run: echo skipped\n" if "run:" in line else "          echo skipped\n"
+    workflow = _write(tmp_path, "release.yml", text.replace(line, skipped, 1))
     assert any(
         f"gates must run the {label}" in error for error in check_workflow_policy.check(workflow)
     )
@@ -1440,6 +1446,7 @@ def test_version_sync_runs_the_same_gate_as_the_release(tmp_path):
 
 
 def _lint_workflow(build_extra: str = "", gate_extra: str = "") -> str:
+    static_checks = "\n".join(f"      - run: {c}" for c in check_workflow_policy.STATIC_CHECKS)
     return f"""
 name: lint
 on: pull_request
@@ -1450,6 +1457,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@{SHA}
+{static_checks}
       - name: Build distributions
 {build_extra}        run: uv build --out-dir dist/packages
       - name: Verify README links in the built packages
@@ -1849,3 +1857,30 @@ def test_repository_needs_both_dependabot_workflows(tmp_path):
     errors = check_workflow_policy.check_repository(tmp_path)
     assert any("must have dependabot-policy.yml" in e for e in errors)
     assert any("must have dependabot-auto-merge.yml" in e for e in errors)
+
+
+def _shipped(name: str) -> str:
+    return (REPO / ".github" / "workflows" / name).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("command", check_workflow_policy.STATIC_CHECKS)
+@pytest.mark.parametrize("change", ["removed", "skipped"])
+def test_lint_job_must_run_every_static_check(tmp_path, command, change):
+    text = _shipped("lint.yml")
+    assert command in text
+    if change == "removed":
+        text = text.replace(command, "true", 1)
+    else:
+        text = text.replace(command, f"{command} || true", 1)
+    workflow = _write(tmp_path, "lint.yml", text)
+    assert any(command in error for error in check_workflow_policy.check(workflow))
+
+
+def test_pages_artifact_must_have_a_new_name_in_each_attempt(tmp_path):
+    text = _shipped("pages.yml")
+    assert check_workflow_policy.check(_write(tmp_path, "pages.yml", text)) == []
+    for line in ("          name: github-pages-", "          artifact_name: github-pages-"):
+        assert line in text
+        changed = text.replace(line + "${{ github.run_attempt }}", line + "site", 1)
+        workflow = _write(tmp_path, "pages.yml", changed)
+        assert any("run_attempt" in error for error in check_workflow_policy.check(workflow))

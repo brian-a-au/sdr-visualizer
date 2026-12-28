@@ -151,6 +151,7 @@ def test_non_utf8_stdin_is_invalid_input(tmp_path):
     result = subprocess.run(
         [sys.executable, "-m", "sdr_visualizer", "-", "--output", str(tmp_path / "o.html")],
         input=b'{"metadata": {"Data View ID": "\xff"}}',
+        check=False,
         capture_output=True,
         env={**os.environ, "PYTHONIOENCODING": "utf-8"},
         cwd=REPO,

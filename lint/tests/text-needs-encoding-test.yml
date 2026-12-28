@@ -1,0 +1,3 @@
+id: text-needs-encoding
+valid: ['run_child(cmd, text=True, encoding="utf-8")']
+invalid: ["run_child(cmd, text=True)"]

@@ -293,6 +293,9 @@ uv sync --locked --all-extras --dev --group browser
 uv run playwright install chromium webkit
 uv run ruff check
 uv run ruff format --check
+uv run mypy
+uv run ast-grep test --skip-snapshot-tests
+uv run ast-grep scan src
 uv run python scripts/check_markdown_links.py
 uv run python scripts/check_workflow_policy.py
 uv run python scripts/check_color_pack_parity.py \\
@@ -302,6 +305,7 @@ uv run pytest tests/test_structure_limits.py tests/test_adapters_cja.py \
   tests/test_adapters_aa.py tests/test_cli.py tests/test_analysis_trend.py \
   tests/test_renderer.py -q
 uv run pytest --ignore=tests/test_browser_functional.py --ignore=tests/test_lineage_browser.py \
+  --ignore=tests/test_browser_sweep.py \
   --cov=sdr_visualizer --cov-branch --cov-report=term-missing \
   --cov-report=json --cov-fail-under=99
 
@@ -313,7 +317,7 @@ uv run python scripts/generate_large_fixture.py
 uv run python scripts/generate_aa_large_fixture.py
 uv run python scripts/generate_large_fixture.py \
   --scale 1.67 --output tests/fixtures/cja_snapshot_xl.json
-uv run pytest tests/test_browser_functional.py tests/test_lineage_browser.py -v
+uv run pytest tests/test_browser_functional.py tests/test_lineage_browser.py tests/test_browser_sweep.py -v
 uv run python scripts/perf_lineage_poc.py
 uv run python scripts/perf_browser_check.py
 uv run python scripts/perf_check.py
@@ -451,7 +455,9 @@ Failures or warnings, described without identifiers:
 ```
 
 Advance `TESTED_THROUGH_GENERATOR_VERSION` only to generator versions actually
-exercised by this run. If the corpus contradicts a structure or performance
+exercised by this run. Then write the export contracts again with that exporter, as
+`scripts/refresh_export_contract.py` describes, and read what changed in
+`tests/contracts/`. If the corpus contradicts a structure or performance
 limit, the candidate is not ready; fix or recalibrate the limit with tests and
 rerun the complete gate.
 

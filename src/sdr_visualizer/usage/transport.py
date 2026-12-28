@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from http.cookiejar import DefaultCookiePolicy
+from typing import Any
 from urllib.parse import quote, unquote, urlsplit
 
 from sdr_visualizer.core.workspace_usage import MAX_REQUEST_ATTEMPTS
@@ -106,7 +107,7 @@ class BoundedTransport:
         self.request_attempts = self.transferred_bytes = 0
         self.on_attempt = on_attempt
         self.active = False
-        self.session = None
+        self.session: Any = None
 
     def route_url(self, kind, identifier=None):
         suffixes = {

@@ -428,7 +428,7 @@ h1 {
   color: var(--sdr-text-primary);
   font-variant-numeric: tabular-nums;
 }
-.catalog-table td.col-refs.zero { color: var(--sdr-fixed-neutral-faint); }
+.catalog-table td.col-refs.zero { color: var(--sdr-text-muted); }
 .catalog-table td.col-modified, .catalog-table td.col-owner {
   font-family: "Söhne", "Inter", system-ui, sans-serif;
   font-size: 12px;
@@ -916,7 +916,6 @@ h1 {
   .catalog-table td.col-type { order: 1; }
   .catalog-table td.col-refs { order: 2; font-size: 12px; }
   .catalog-table td.col-refs::before { content: "Used by "; content: "Used by " / ""; color: var(--sdr-text-muted); }
-  .catalog-table td.col-refs.zero { color: var(--sdr-text-muted); }
   .catalog-table td.col-modified { order: 3; }
   .catalog-table td.col-modified::before { content: "Modified "; content: "Modified " / ""; }
   /* Long unbroken names, IDs and descriptions wrap inside the card. */
@@ -977,6 +976,18 @@ h1 {
   .graph-node text { fill: var(--sdr-print-foreground); }
   .graph-edge { stroke: var(--sdr-print-border); }
   .catalog-table-wrap { overflow: visible; }
+  /* Paper cannot scroll, so every column has to fit its width, and long text wraps. */
+  .catalog-table { width: 100%; font-size: 8.5pt; }
+  .catalog-table thead th.col-name { width: 28%; }
+  .catalog-table thead th.col-tags { width: 12%; }
+  .catalog-table tbody td.col-tags, .catalog-table tbody td.col-owner, .catalog-table tbody td.col-type,
+  .catalog-table tbody td.col-refs, .catalog-table tbody td.col-modified { font-size: 8pt; }
+  .catalog-table tbody td, .catalog-table thead th { padding: 6px 5px; }
+  .catalog-table tbody td, .catalog-table .row-open { overflow-wrap: anywhere; }
+  .catalog-table td.col-description { max-width: none; white-space: normal; }
+  .catalog-table td.col-type { white-space: normal; overflow-wrap: normal; }
+  .catalog-table td.col-modified { white-space: nowrap; }
+  .catalog-table .row-id { overflow: visible; }
   /* Only the active sort direction is worth printing. */
   .catalog-table th:not(.is-sorted) .sort-button::after { content: none; }
   .trend-chart, .trend-interval, .change-row { break-inside: avoid; }
@@ -1155,7 +1166,7 @@ html.is-theme-switching *::before,
 html.is-theme-switching *::after { transition: none !important; }
 
 .lineage-coverage { display: flex; gap: .5rem 1rem; align-items: baseline; margin-top: 14px; font-size: 12px; }
-.lineage-coverage strong { color: var(--sdr-accent-secondary); }
+.lineage-coverage strong { color: var(--lineage-journey-0); }
 .lineage-coverage span { color: var(--sdr-text-muted); }
 
 .lineage-view { display: grid; gap: 24px; }

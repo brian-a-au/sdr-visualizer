@@ -1,0 +1,173 @@
+{
+ "metadata": {
+  "Generated Date & timestamp and timezone": "2026-11-08 09:10:11 UTC",
+  "Data View ID": "dv_contract",
+  "Data View Name": "Contract view",
+  "Tool Version": "3.18.0"
+ },
+ "data_view": {},
+ "metrics": [
+  {
+   "id": "metrics/orders",
+   "name": "Orders",
+   "title": "Orders title",
+   "description": "About orders",
+   "type": "decimal",
+   "dataType": "double",
+   "owner": "{\n  \"id\": 7,\n  \"name\": \"Owner of orders\"\n}",
+   "tags": "[\n  {\n    \"id\": 3,\n    \"name\": \"tag-orders\"\n  }\n]",
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "sourceFieldType": "standard",
+   "fieldDefinition": null
+  },
+  {
+   "id": "metrics/revenue",
+   "name": "Revenue",
+   "title": "Revenue title",
+   "description": "About revenue",
+   "type": "decimal",
+   "dataType": "double",
+   "owner": "{\n  \"id\": 7,\n  \"name\": \"Owner of revenue\"\n}",
+   "tags": "[\n  {\n    \"id\": 3,\n    \"name\": \"tag-revenue\"\n  }\n]",
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "sourceFieldType": "standard",
+   "fieldDefinition": null
+  },
+  {
+   "id": "metrics/margin",
+   "name": "Margin",
+   "title": "Margin title",
+   "description": "About margin",
+   "type": "decimal",
+   "dataType": "double",
+   "owner": "{\n  \"id\": 7,\n  \"name\": \"Owner of margin\"\n}",
+   "tags": "[\n  {\n    \"id\": 3,\n    \"name\": \"tag-margin\"\n  }\n]",
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "sourceFieldType": "derived",
+   "fieldDefinition": "[{\"func\": \"raw-field\", \"id\": \"web.page\", \"label\": \"a\"}, {\"func\": \"field-def-reference\", \"id\": \"variables/page\", \"namespace\": \"\", \"label\": \"b\"}, {\"func\": \"concatenate\", \"args\": [\"a\", \"b\"], \"delimiter\": \"-\"}]"
+  }
+ ],
+ "dimensions": [
+  {
+   "id": "variables/page",
+   "name": "Page",
+   "title": "Page title",
+   "description": "About page",
+   "type": "string",
+   "dataType": "string",
+   "owner": "{\n  \"id\": 7,\n  \"name\": \"Owner of page\"\n}",
+   "tags": "[\n  {\n    \"id\": 3,\n    \"name\": \"tag-page\"\n  }\n]",
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "sourceFieldType": "standard",
+   "fieldDefinition": null
+  },
+  {
+   "id": "variables/channel",
+   "name": "Channel",
+   "title": "Channel title",
+   "description": "About channel",
+   "type": "string",
+   "dataType": "string",
+   "owner": "{\n  \"id\": 7,\n  \"name\": \"Owner of channel\"\n}",
+   "tags": "[\n  {\n    \"id\": 3,\n    \"name\": \"tag-channel\"\n  }\n]",
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "sourceFieldType": "standard",
+   "fieldDefinition": null
+  },
+  {
+   "id": "variables/joined",
+   "name": "Joined",
+   "title": "Joined title",
+   "description": "About joined",
+   "type": "string",
+   "dataType": "string",
+   "owner": "{\n  \"id\": 7,\n  \"name\": \"Owner of joined\"\n}",
+   "tags": "[\n  {\n    \"id\": 3,\n    \"name\": \"tag-joined\"\n  }\n]",
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "sourceFieldType": "derived",
+   "fieldDefinition": "[{\"func\": \"raw-field\", \"id\": \"web.page\", \"label\": \"a\"}, {\"func\": \"field-def-reference\", \"id\": \"variables/page\", \"namespace\": \"\", \"label\": \"b\"}, {\"func\": \"concatenate\", \"args\": [\"a\", \"b\"], \"delimiter\": \"-\"}]"
+  }
+ ],
+ "data_quality": [],
+ "derived_fields": {
+  "fields": [
+   {
+    "Status": "Derived field inventory unavailable",
+    "Data View ID": "dv_contract",
+    "Note": "Inventory collection failed; see logs. This is not an empty result."
+   }
+  ]
+ },
+ "calculated_metrics": {
+  "metrics": [
+   {
+    "Status": "Calculated metrics inventory unavailable",
+    "Data View ID": "dv_contract",
+    "Note": "Inventory collection failed; see logs. This is not an empty result."
+   }
+  ]
+ },
+ "segments": {
+  "segments": [
+   {
+    "Status": "Segments inventory unavailable",
+    "Data View ID": "dv_contract",
+    "Note": "Inventory collection failed; see logs. This is not an empty result."
+   }
+  ]
+ },
+ "collected_components": [
+  "metrics",
+  "dimensions",
+  "derived_fields",
+  "calculated_metrics",
+  "segments"
+ ],
+ "coverage": {
+  "families": [
+   {
+    "family": "metrics",
+    "state": "collected",
+    "count": 3,
+    "detail": "Collected"
+   },
+   {
+    "family": "dimensions",
+    "state": "collected",
+    "count": 3,
+    "detail": "Collected"
+   },
+   {
+    "family": "derived_fields",
+    "state": "failed",
+    "count": null,
+    "detail": "Fetch failed: unavailable — not an empty result (inventory collection failed; see logs)"
+   },
+   {
+    "family": "calculated_metrics",
+    "state": "failed",
+    "count": null,
+    "detail": "Fetch failed: unavailable — not an empty result (inventory collection failed; see logs)"
+   },
+   {
+    "family": "segments",
+    "state": "failed",
+    "count": null,
+    "detail": "Fetch failed: unavailable — not an empty result (inventory collection failed; see logs)"
+   }
+  ],
+  "quality": {
+   "state": "not_run",
+   "detail": "No quality audit ran.",
+   "issue_count": null,
+   "severity_counts": {},
+   "gate": null
+  }
+ }
+}

@@ -1,0 +1,15 @@
+id: json-dumps-nan
+language: Python
+severity: error
+message: 'State allow_nan. The default writes NaN, which is not JSON and stops a report from loading.'
+note: 'Bugs: d44ec52, 8b03cdc.'
+files: [src/**/*.py]
+rule:
+  any:
+    - pattern: json.dumps($$$ARGS)
+    - pattern: json.dump($$$ARGS)
+  not:
+    has:
+      stopBy: end
+      kind: keyword_argument
+      has: { field: name, regex: ^allow_nan$ }

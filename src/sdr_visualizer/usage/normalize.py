@@ -61,7 +61,7 @@ WORKER_BOOTSTRAP = (
 def worker_command(module: str) -> list[str]:
     """Return the argv that starts one worker module with the standard library first."""
     root = str(Path(__file__).resolve().parents[2])
-    return [sys.executable, *WORKER_PYTHON_FLAGS, WORKER_BOOTSTRAP, root, module]
+    return [sys.executable, *WORKER_PYTHON_FLAGS, WORKER_BOOTSTRAP, root, module]  # noqa: TID251
 
 
 @contextlib.contextmanager
@@ -76,7 +76,7 @@ def bounded_lifetime(seconds: int):
         yield
         return
     # An ignored or blocked SIGALRM survives exec and would defeat the ceiling.
-    signal.signal(signal.SIGALRM, signal.SIG_DFL)
+    signal.signal(signal.SIGALRM, signal.SIG_DFL)  # noqa: TID251
     if hasattr(signal, "pthread_sigmask"):
         signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGALRM})
     alarm(seconds)
@@ -170,7 +170,7 @@ def sanitize_projects(platform: str, projects: list[dict]) -> tuple[list[dict], 
     # Bound even ignored fields before sanitization, without serializing owner metadata.
     for project in projects:
         _check_json(project, max_nodes=MAX_STRUCTURE_NODES, maximum=MAX_IPC_BYTES)
-    accepted = {}
+    accepted: dict[str, Any] = {}
     excluded = False
     for project in projects:
         if (

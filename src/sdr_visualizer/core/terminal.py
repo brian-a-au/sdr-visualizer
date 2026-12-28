@@ -30,4 +30,4 @@ def say(message: str) -> None:
     The whole message is escaped, and not only the values in it, so a message
     cannot leave one out.
     """
-    print(visible_text(message), file=sys.stderr)
+    print(visible_text(message), file=sys.stderr)  # noqa: T201, TID251

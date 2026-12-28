@@ -8,7 +8,9 @@ them safe to inline into the template with |safe. The client draws nothing.
 from __future__ import annotations
 
 import re
-from typing import Any
+from collections.abc import Sequence
+
+from sdr_visualizer.analysis.trend import Trend
 
 _WIDTH = 220
 _HEIGHT = 48
@@ -31,7 +33,7 @@ CHART_SPECS = (
 )
 
 
-def sparkline_svg(values: list[float | int], *, stroke: str = "#1a1a1a") -> str:
+def sparkline_svg(values: Sequence[float], *, stroke: str = "#1a1a1a") -> str:
     """One inline SVG polyline over the value series."""
     if not isinstance(stroke, str) or _HEX_COLOR.fullmatch(stroke) is None:
         raise ValueError("sparkline stroke must be a normalized #RRGGBB value")
@@ -53,12 +55,12 @@ def sparkline_svg(values: list[float | int], *, stroke: str = "#1a1a1a") -> str:
     )
 
 
-def build_trend_charts(trend: dict[str, Any], *, stroke: str = "#1a1a1a") -> list[dict[str, Any]]:
+def build_trend_charts(trend: Trend, *, stroke: str = "#1a1a1a") -> list[dict[str, object]]:
     """One chart dict per aggregate: {label, first, last, svg}."""
     rows = [s["aggregates"] for s in trend["snapshots"]]
-    charts: list[dict[str, Any]] = []
+    charts: list[dict[str, object]] = []
     for key, label in CHART_SPECS:
-        values = [int(r.get(key, 0)) for r in rows]
+        values = [r.get(key, 0) for r in rows]
         if key == "derived_fields" and max(values) == 0:
             continue
         charts.append(

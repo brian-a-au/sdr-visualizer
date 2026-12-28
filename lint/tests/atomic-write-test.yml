@@ -1,0 +1,3 @@
+id: atomic-write
+valid: ["path.read_text(encoding='utf-8')", "open(path, 'rb')", "open(os.devnull, 'w', encoding='utf-8')"]
+invalid: ["path.write_text(html, encoding='utf-8')", "open(path, 'w', encoding='utf-8')", "path.open('w')"]

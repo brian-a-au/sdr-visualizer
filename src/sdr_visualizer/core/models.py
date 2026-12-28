@@ -11,7 +11,7 @@ the data contract shared with the sibling project.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Literal
 
 Platform = Literal["cja", "aa"]
 ComponentType = Literal["metric", "dimension", "derived_field"]
@@ -32,7 +32,7 @@ class Component:
     modified_at: str | None
     owner: str | None
     tags: list[str] = field(default_factory=list)
-    platform_specific: dict[str, Any] = field(default_factory=dict)
+    platform_specific: dict[str, object] = field(default_factory=dict)
 
 
 @dataclass
@@ -40,7 +40,7 @@ class Segment:
     id: str
     name: str
     description: str | None
-    definition: dict[str, Any]
+    definition: dict[str, object]
     nesting_depth: int
     container_types: list[str]
     references: list[str] = field(default_factory=list)
@@ -57,7 +57,7 @@ class CalculatedMetric:
     id: str
     name: str
     description: str | None
-    formula: dict[str, Any]
+    formula: dict[str, object]
     formula_text: str
     attribution_model: str | None
     allocation: str | None
@@ -86,12 +86,12 @@ class Implementation:
     segments: list[Segment]
     calculated_metrics: list[CalculatedMetric]
     derived_fields: list[Component]
-    raw: dict[str, Any]
+    raw: dict[str, object]
     # Optional supplementary inputs (Launch property exports, Workspace project
     # exports, AEP governance API outputs, etc.) keyed by user-supplied name.
     # Consumers read from this when the appropriate key is present; absent
     # keys are simply skipped.
-    supplementary_data: dict[str, Any] = field(default_factory=dict)
+    supplementary_data: dict[str, object] = field(default_factory=dict)
     # Kinds of component that the exporter tried to fetch and could not, e.g.,
     # ("segments",). Their lists are empty here, but nobody knows what exists.
     not_fetched: tuple[str, ...] = ()

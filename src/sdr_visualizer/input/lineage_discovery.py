@@ -17,11 +17,11 @@ from contextlib import suppress
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import Any
 
 from sdr_visualizer.adapters.cja_lineage import adapt
 from sdr_visualizer.core.interrupts import hold_interrupts
 from sdr_visualizer.core.lineage import LineageTopology
+from sdr_visualizer.input.json_io import unique_object
 
 DEFAULT_STDOUT_LIMIT = 64 * 1024 * 1024
 DEFAULT_STDERR_LIMIT = 1024 * 1024
@@ -319,7 +319,7 @@ def _run_bounded(
                 return LineageDiscoveryFailure(LineageDiscoveryFailureCode.TIMEOUT)
             for key, _ in selector.select(remaining):
                 try:
-                    chunk = os.read(key.fileobj.fileno(), _READ_SIZE)
+                    chunk = os.read(key.fd, _READ_SIZE)
                 except BlockingIOError:
                     continue
                 if not chunk:
@@ -354,10 +354,10 @@ def _run_bounded(
     finally:
         selector.close()
         if process is not None:
-            for stream in (process.stdout, process.stderr):
-                if stream is not None:
+            for pipe in (process.stdout, process.stderr):
+                if pipe is not None:
                     with suppress(Exception):
-                        stream.close()
+                        pipe.close()
             if process.poll() is None:
                 _terminate_process_tree(process)
 
@@ -389,7 +389,7 @@ def _decode_and_normalize(raw: bytes, *, scope_label: str) -> LineageDiscoveryRe
     except UnicodeError:
         return LineageDiscoveryFailure(LineageDiscoveryFailureCode.INVALID_UTF8)
     try:
-        value: Any = json.loads(text)
+        value: object = json.loads(text, object_pairs_hook=unique_object)
     except (json.JSONDecodeError, ValueError, RecursionError):
         return LineageDiscoveryFailure(LineageDiscoveryFailureCode.INVALID_JSON)
     try:

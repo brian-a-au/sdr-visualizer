@@ -405,6 +405,20 @@ def test_live_decode_parse_and_normalization_failures_are_distinct_and_content_f
     _assert_content_free(result)
 
 
+def test_duplicate_keys_are_refused_as_in_a_snapshot(tmp_path: Path) -> None:
+    """json.loads keeps the last of two equal keys, so the report could show half the data."""
+    text = json.dumps(_payload())
+    first_key = next(iter(_payload()))
+    saved = tmp_path / "lineage.json"
+    saved.write_text(f"{{{json.dumps(first_key)}: null, {text[1:]}", encoding="utf-8")
+
+    result = lineage_discovery.acquire_saved(saved, scope_label="Scope")
+
+    assert result == lineage_discovery.LineageDiscoveryFailure(
+        lineage_discovery.LineageDiscoveryFailureCode.INVALID_JSON
+    )
+
+
 def test_saved_source_is_incrementally_bounded_and_has_distinct_failures(tmp_path: Path) -> None:
     oversized = tmp_path / f"saved-{CANARY}.json"
     oversized.write_bytes(b"x" * 17)

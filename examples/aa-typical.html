@@ -428,7 +428,7 @@ h1 {
   color: var(--sdr-text-primary);
   font-variant-numeric: tabular-nums;
 }
-.catalog-table td.col-refs.zero { color: var(--sdr-fixed-neutral-faint); }
+.catalog-table td.col-refs.zero { color: var(--sdr-text-muted); }
 .catalog-table td.col-modified, .catalog-table td.col-owner {
   font-family: "Söhne", "Inter", system-ui, sans-serif;
   font-size: 12px;
@@ -916,7 +916,6 @@ h1 {
   .catalog-table td.col-type { order: 1; }
   .catalog-table td.col-refs { order: 2; font-size: 12px; }
   .catalog-table td.col-refs::before { content: "Used by "; content: "Used by " / ""; color: var(--sdr-text-muted); }
-  .catalog-table td.col-refs.zero { color: var(--sdr-text-muted); }
   .catalog-table td.col-modified { order: 3; }
   .catalog-table td.col-modified::before { content: "Modified "; content: "Modified " / ""; }
   /* Long unbroken names, IDs and descriptions wrap inside the card. */
@@ -977,6 +976,18 @@ h1 {
   .graph-node text { fill: var(--sdr-print-foreground); }
   .graph-edge { stroke: var(--sdr-print-border); }
   .catalog-table-wrap { overflow: visible; }
+  /* Paper cannot scroll, so every column has to fit its width, and long text wraps. */
+  .catalog-table { width: 100%; font-size: 8.5pt; }
+  .catalog-table thead th.col-name { width: 28%; }
+  .catalog-table thead th.col-tags { width: 12%; }
+  .catalog-table tbody td.col-tags, .catalog-table tbody td.col-owner, .catalog-table tbody td.col-type,
+  .catalog-table tbody td.col-refs, .catalog-table tbody td.col-modified { font-size: 8pt; }
+  .catalog-table tbody td, .catalog-table thead th { padding: 6px 5px; }
+  .catalog-table tbody td, .catalog-table .row-open { overflow-wrap: anywhere; }
+  .catalog-table td.col-description { max-width: none; white-space: normal; }
+  .catalog-table td.col-type { white-space: normal; overflow-wrap: normal; }
+  .catalog-table td.col-modified { white-space: nowrap; }
+  .catalog-table .row-id { overflow: visible; }
   /* Only the active sort direction is worth printing. */
   .catalog-table th:not(.is-sorted) .sort-button::after { content: none; }
   .trend-chart, .trend-interval, .change-row { break-inside: avoid; }
@@ -1720,6 +1731,8 @@ var d3=(()=>{var $e=Object.defineProperty;var Ni=Object.getOwnPropertyDescriptor
     // date could disagree with the modified filter by a day.
     var m = /^(\d{4}-\d{2}-\d{2})/.exec(String(value));
     if (m) return m[1];
+    // Only text that is not an ISO date gets here, and a failed parse shows it as it is.
+    // ast-grep-ignore: js-no-date-parse
     var date = new Date(value);
     if (isNaN(date.getTime())) return value;
     var y = date.getUTCFullYear();
@@ -1744,7 +1757,7 @@ var d3=(()=>{var $e=Object.defineProperty;var Ni=Object.getOwnPropertyDescriptor
   function applyFilters() {
     var query = ($search.value || "").trim().toLowerCase();
     var types = selectedTypes();
-    var typeSet = {};
+    var typeSet = Object.create(null);
     types.forEach(function (t) { typeSet[t] = true; });
     var descriptionMode = $descriptionFilter.value;
     var referencesMode = $referencesFilter.value;
@@ -2591,7 +2604,7 @@ var d3=(()=>{var $e=Object.defineProperty;var Ni=Object.getOwnPropertyDescriptor
       segment: d3.symbolTriangle,
       calculated_metric: d3.symbolCross,
     };
-    var symbolGenerator = {};
+    var symbolGenerator = Object.create(null);
     Object.keys(symbolType).forEach(function (type) {
       symbolGenerator[type] = d3.symbol().type(symbolType[type]);
     });
@@ -2842,7 +2855,7 @@ var d3=(()=>{var $e=Object.defineProperty;var Ni=Object.getOwnPropertyDescriptor
   }
 
   function selectedTypesFromUI() {
-    graphState.selectedTypes = {};
+    graphState.selectedTypes = Object.create(null);
     var checked = $graphTypeFilter.querySelectorAll("input:checked");
     for (var i = 0; i < checked.length; i++) graphState.selectedTypes[checked[i].value] = true;
   }
@@ -2982,9 +2995,9 @@ var d3=(()=>{var $e=Object.defineProperty;var Ni=Object.getOwnPropertyDescriptor
   function changeTypeBreakdown(entries) {
     if (!entries.length) return "";
     var order = [];
-    var counts = {};
+    var counts = Object.create(null);
     entries.forEach(function (entry) {
-      if (!Object.prototype.hasOwnProperty.call(counts, entry.type)) {
+      if (!(entry.type in counts)) {
         counts[entry.type] = 0;
         order.push(entry.type);
       }

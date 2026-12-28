@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Callable
+from typing import TypeVar
 
 from sdr_visualizer.analysis.lineage_layout import (
     FULL_GRAPH_EDGE_LIMIT,
@@ -28,10 +29,12 @@ from sdr_visualizer.core.lineage import (
 )
 from sdr_visualizer.core.structure_limits import validate_unicode_scalars
 
+T = TypeVar("T")
+
 
 def build_payload(
     topology: LineageTopology, *, layout: LineageLayout | None = None
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """Return deterministic browser data without source-record provenance."""
     if layout is None:
         prepared = build_lineage_layout(topology)
@@ -161,8 +164,8 @@ def _search_text(name: str, entity_id: str) -> str:
     return f"{name} {entity_id}"
 
 
-def _dataset_connection_payload(item: DatasetConnection, index: int) -> dict[str, Any]:
-    payload: dict[str, Any] = {
+def _dataset_connection_payload(item: DatasetConnection, index: int) -> dict[str, object]:
+    payload: dict[str, object] = {
         "id": f"dataset-connection:{index}",
         "kind": "dataset-connection",
         "source_id": item.dataset_id,
@@ -173,8 +176,8 @@ def _dataset_connection_payload(item: DatasetConnection, index: int) -> dict[str
     return payload
 
 
-def _connection_metadata_payload(value: DatasetConnectionMetadata) -> dict[str, Any]:
-    payload: dict[str, Any] = {}
+def _connection_metadata_payload(value: DatasetConnectionMetadata) -> dict[str, object]:
+    payload: dict[str, object] = {}
     _put_reported(payload, "role", value.role)
     _put_reported(payload, "schema", value.schema, _schema_payload)
     _put_reported(payload, "identity", value.identity, _identity_payload)
@@ -184,23 +187,23 @@ def _connection_metadata_payload(value: DatasetConnectionMetadata) -> dict[str, 
     return payload
 
 
-def _schema_payload(value: DatasetSchema) -> dict[str, Any]:
-    payload: dict[str, Any] = {}
+def _schema_payload(value: DatasetSchema) -> dict[str, object]:
+    payload: dict[str, object] = {}
     _put_reported(payload, "id", value.id)
     _put_reported(payload, "name", value.name)
     _put_reported(payload, "ref", value.ref, _schema_ref_payload)
     return payload
 
 
-def _schema_ref_payload(value: DatasetSchemaRef) -> dict[str, Any]:
-    payload: dict[str, Any] = {}
+def _schema_ref_payload(value: DatasetSchemaRef) -> dict[str, object]:
+    payload: dict[str, object] = {}
     _put_reported(payload, "id", value.id)
     _put_reported(payload, "contentType", value.content_type)
     return payload
 
 
-def _identity_payload(value: DatasetIdentity) -> dict[str, Any]:
-    payload: dict[str, Any] = {}
+def _identity_payload(value: DatasetIdentity) -> dict[str, object]:
+    payload: dict[str, object] = {}
     _put_reported(payload, "timestampId", value.timestamp_id)
     _put_reported(payload, "visitorId", value.visitor_id)
     _put_reported(payload, "namespace", value.namespace)
@@ -210,8 +213,8 @@ def _identity_payload(value: DatasetIdentity) -> dict[str, Any]:
     return payload
 
 
-def _lookup_payload(value: DatasetLookup) -> dict[str, Any]:
-    payload: dict[str, Any] = {}
+def _lookup_payload(value: DatasetLookup) -> dict[str, object]:
+    payload: dict[str, object] = {}
     _put_reported(payload, "keyField", value.key_field)
     _put_reported(payload, "parentFields", value.parent_fields, list)
     _put_reported(payload, "parentDatasetId", value.parent_dataset_id)
@@ -219,8 +222,8 @@ def _lookup_payload(value: DatasetLookup) -> dict[str, Any]:
     return payload
 
 
-def _backfill_summary_payload(value: DatasetBackfillSummary) -> dict[str, Any]:
-    payload: dict[str, Any] = {}
+def _backfill_summary_payload(value: DatasetBackfillSummary) -> dict[str, object]:
+    payload: dict[str, object] = {}
     _put_reported(payload, "total", value.total)
     _put_reported(payload, "failed", value.failed)
     _put_reported(payload, "inProgress", value.in_progress)
@@ -229,8 +232,8 @@ def _backfill_summary_payload(value: DatasetBackfillSummary) -> dict[str, Any]:
     return payload
 
 
-def _ingestion_payload(value: DatasetIngestion) -> dict[str, Any]:
-    payload: dict[str, Any] = {}
+def _ingestion_payload(value: DatasetIngestion) -> dict[str, object]:
+    payload: dict[str, object] = {}
     _put_reported(payload, "streaming", value.streaming)
     _put_reported(
         payload,
@@ -243,8 +246,8 @@ def _ingestion_payload(value: DatasetIngestion) -> dict[str, Any]:
     return payload
 
 
-def _data_source_payload(value: DatasetDataSource) -> dict[str, Any]:
-    payload: dict[str, Any] = {}
+def _data_source_payload(value: DatasetDataSource) -> dict[str, object]:
+    payload: dict[str, object] = {}
     _put_reported(payload, "id", value.id)
     _put_reported(payload, "type", value.type)
     _put_reported(payload, "description", value.description)
@@ -252,7 +255,10 @@ def _data_source_payload(value: DatasetDataSource) -> dict[str, Any]:
 
 
 def _put_reported(
-    target: dict[str, Any], key: str, reported: ReportedValue | None, serializer=None
+    target: dict[str, object],
+    key: str,
+    reported: ReportedValue[T] | None,
+    serializer: Callable[[T], object] | None = None,
 ) -> None:
     if reported is None:
         return
@@ -264,7 +270,7 @@ def _put_reported(
         target[key] = serializer(reported.value)
 
 
-def _canvas_payload(canvas: LayoutCanvas) -> dict[str, Any]:
+def _canvas_payload(canvas: LayoutCanvas) -> dict[str, object]:
     return {
         "width": canvas.width,
         "height": canvas.height,

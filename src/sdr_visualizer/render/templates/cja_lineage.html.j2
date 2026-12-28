@@ -56,7 +56,7 @@
       <p id="lineage-search-help" class="hint">Search does not change the report URL or saved browser state.</p>
       <div id="lineage-results" class="search-results" role="region" aria-label="Lineage search results"></div>
       <p id="lineage-status" class="status" role="status" aria-live="polite">
-        {% if empty %}No accessible lineage records were reported for this scope.{% elif gated %}The full diagram is gated by the provisional size limit. Search data remains available.{% else %}Static overview. No data view is selected.{% endif %}
+        {% if empty %}No accessible lineage records were reported for this scope.{% elif gating.full_graph_gated %}The full diagram is gated by the provisional size limit. Search data remains available.{% else %}Static overview. No data view is selected.{% endif %}
       </p>
     </section>
 
@@ -92,8 +92,8 @@
         <button id="lineage-theme-toggle" type="button" aria-pressed="false">Dark mode</button>
         <button id="lineage-show-overview" type="button" aria-pressed="true"{% if empty %} disabled aria-disabled="true"{% endif %}>Connection overview</button>
         <button id="lineage-full-graph" type="button" aria-pressed="false" aria-describedby="lineage-full-graph-cost"{% if empty %} disabled aria-disabled="true"{% endif %}>Draw full topology</button>
-        <p id="lineage-full-graph-cost"{% if gated %} class="gate-warning"{% endif %}>
-          {% if empty %}No topology is available to draw.{% elif gated %}Large graph warning: {{ counts.datasets + counts.connections + counts.data_views }} nodes and {{ counts.edges }} relationships exceed the provisional {{ gating.node_limit }}-node or {{ gating.edge_limit }}-relationship gate. Drawing is explicit and may be costly.{% else %}The full {{ counts.datasets + counts.connections + counts.data_views }}-node, {{ counts.edges }}-relationship SVG is created only on request.{% endif %}
+        <p id="lineage-full-graph-cost"{% if gating.full_graph_gated %} class="gate-warning"{% endif %}>
+          {% if empty %}No topology is available to draw.{% elif gating.full_graph_gated %}Large graph warning: {{ counts.datasets + counts.connections + counts.data_views }} nodes and {{ counts.edges }} relationships exceed the provisional {{ gating.node_limit }}-node or {{ gating.edge_limit }}-relationship gate. Drawing is explicit and may be costly.{% else %}The full {{ counts.datasets + counts.connections + counts.data_views }}-node, {{ counts.edges }}-relationship SVG is created only on request.{% endif %}
         </p>
       </div>
       <div id="lineage-camera-controls" class="camera-controls ui" aria-label="Diagram navigation" hidden>

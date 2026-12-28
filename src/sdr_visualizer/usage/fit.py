@@ -19,7 +19,7 @@ _SPARE_BYTES = 32_768
 
 
 def _size(value) -> int:
-    return len(json.dumps(value, ensure_ascii=False).encode("utf-8"))
+    return len(json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8"))
 
 
 _SHORTENED = re.compile(r"Only [\d,]+ of ([\d,]+) matching projects are listed, ")

@@ -1,0 +1,15 @@
+id: json-loads-unique
+language: Python
+severity: error
+message: 'Pass object_pairs_hook. json.loads keeps the last of two equal keys without a word.'
+note: 'Use unique_object from sdr_visualizer.input.json_io. Bugs: 8a0dcc6, 610fdef.'
+files: [src/**/*.py]
+rule:
+  any:
+    - pattern: json.loads($$$ARGS)
+    - pattern: json.load($$$ARGS)
+  not:
+    has:
+      stopBy: end
+      kind: keyword_argument
+      has: { field: name, regex: ^object_pairs_hook$ }

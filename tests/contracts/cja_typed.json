@@ -1,0 +1,3914 @@
+{
+ "schema_version": "cja-auto-sdr.sdr-typed/1",
+ "metadata": {
+  "Generated Date & timestamp and timezone": "2026-11-08 09:10:11 UTC",
+  "Data View ID": "dv_contract",
+  "Data View Name": "Contract view",
+  "Tool Version": "3.18.0"
+ },
+ "data_view": {},
+ "metrics": [
+  {
+   "id": "metrics/orders",
+   "name": "Orders",
+   "title": "Orders title",
+   "description": "About orders",
+   "type": "decimal",
+   "dataType": "double",
+   "owner": {
+    "id": 7,
+    "name": "Owner of orders"
+   },
+   "tags": [
+    {
+     "id": 3,
+     "name": "tag-orders"
+    }
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "sourceFieldType": "standard",
+   "fieldDefinition": null
+  },
+  {
+   "id": "metrics/revenue",
+   "name": "Revenue",
+   "title": "Revenue title",
+   "description": "About revenue",
+   "type": "decimal",
+   "dataType": "double",
+   "owner": {
+    "id": 7,
+    "name": "Owner of revenue"
+   },
+   "tags": [
+    {
+     "id": 3,
+     "name": "tag-revenue"
+    }
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "sourceFieldType": "standard",
+   "fieldDefinition": null
+  },
+  {
+   "id": "metrics/margin",
+   "name": "Margin",
+   "title": "Margin title",
+   "description": "About margin",
+   "type": "decimal",
+   "dataType": "double",
+   "owner": {
+    "id": 7,
+    "name": "Owner of margin"
+   },
+   "tags": [
+    {
+     "id": 3,
+     "name": "tag-margin"
+    }
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "sourceFieldType": "derived",
+   "fieldDefinition": "[{\"func\": \"raw-field\", \"id\": \"web.page\", \"label\": \"a\"}, {\"func\": \"field-def-reference\", \"id\": \"variables/page\", \"namespace\": \"\", \"label\": \"b\"}, {\"func\": \"concatenate\", \"args\": [\"a\", \"b\"], \"delimiter\": \"-\"}]"
+  }
+ ],
+ "dimensions": [
+  {
+   "id": "variables/page",
+   "name": "Page",
+   "title": "Page title",
+   "description": "About page",
+   "type": "string",
+   "dataType": "string",
+   "owner": {
+    "id": 7,
+    "name": "Owner of page"
+   },
+   "tags": [
+    {
+     "id": 3,
+     "name": "tag-page"
+    }
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "sourceFieldType": "standard",
+   "fieldDefinition": null
+  },
+  {
+   "id": "variables/channel",
+   "name": "Channel",
+   "title": "Channel title",
+   "description": "About channel",
+   "type": "string",
+   "dataType": "string",
+   "owner": {
+    "id": 7,
+    "name": "Owner of channel"
+   },
+   "tags": [
+    {
+     "id": 3,
+     "name": "tag-channel"
+    }
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "sourceFieldType": "standard",
+   "fieldDefinition": null
+  },
+  {
+   "id": "variables/joined",
+   "name": "Joined",
+   "title": "Joined title",
+   "description": "About joined",
+   "type": "string",
+   "dataType": "string",
+   "owner": {
+    "id": 7,
+    "name": "Owner of joined"
+   },
+   "tags": [
+    {
+     "id": 3,
+     "name": "tag-joined"
+    }
+   ],
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "sourceFieldType": "derived",
+   "fieldDefinition": "[{\"func\": \"raw-field\", \"id\": \"web.page\", \"label\": \"a\"}, {\"func\": \"field-def-reference\", \"id\": \"variables/page\", \"namespace\": \"\", \"label\": \"b\"}, {\"func\": \"concatenate\", \"args\": [\"a\", \"b\"], \"delimiter\": \"-\"}]"
+  }
+ ],
+ "data_quality": [],
+ "derived_fields": {
+  "summary": {
+   "data_view_id": "dv_contract",
+   "data_view_name": "Contract view",
+   "total_derived_fields": 2,
+   "metrics_count": 1,
+   "dimensions_count": 1,
+   "complexity": {
+    "average": 2.5,
+    "max": 2.5,
+    "high_complexity_count": 0,
+    "elevated_complexity_count": 0
+   },
+   "function_usage": {
+    "Component Reference": 2,
+    "Concatenate": 2
+   }
+  },
+  "fields": [
+   {
+    "component_id": "metrics/margin",
+    "component_name": "Margin",
+    "component_type": "Metric",
+    "description": "About margin",
+    "complexity_score": 2.5,
+    "functions_used": [
+     "Component Reference",
+     "Concatenate"
+    ],
+    "functions_used_internal": [
+     "raw-field",
+     "field-def-reference",
+     "concatenate"
+    ],
+    "branch_count": 0,
+    "nesting_depth": 0,
+    "operator_count": 0,
+    "schema_field_count": 1,
+    "schema_fields": [
+     "web.page"
+    ],
+    "lookup_references": [],
+    "component_references": [
+     "variables/page"
+    ],
+    "rule_names": [],
+    "rule_descriptions": [],
+    "logic_summary": "Concatenate with \"-\"",
+    "inferred_output_type": "string",
+    "definition_json": "[{\"func\": \"raw-field\", \"id\": \"web.page\", \"label\": \"a\"}, {\"func\": \"field-def-reference\", \"id\": \"variables/page\", \"namespace\": \"\", \"label\": \"b\"}, {\"func\": \"concatenate\", \"args\": [\"a\", \"b\"], \"delimiter\": \"-\"}]"
+   },
+   {
+    "component_id": "variables/joined",
+    "component_name": "Joined",
+    "component_type": "Dimension",
+    "description": "About joined",
+    "complexity_score": 2.5,
+    "functions_used": [
+     "Component Reference",
+     "Concatenate"
+    ],
+    "functions_used_internal": [
+     "raw-field",
+     "field-def-reference",
+     "concatenate"
+    ],
+    "branch_count": 0,
+    "nesting_depth": 0,
+    "operator_count": 0,
+    "schema_field_count": 1,
+    "schema_fields": [
+     "web.page"
+    ],
+    "lookup_references": [],
+    "component_references": [
+     "variables/page"
+    ],
+    "rule_names": [],
+    "rule_descriptions": [],
+    "logic_summary": "Concatenate with \"-\"",
+    "inferred_output_type": "string",
+    "definition_json": "[{\"func\": \"raw-field\", \"id\": \"web.page\", \"label\": \"a\"}, {\"func\": \"field-def-reference\", \"id\": \"variables/page\", \"namespace\": \"\", \"label\": \"b\"}, {\"func\": \"concatenate\", \"args\": [\"a\", \"b\"], \"delimiter\": \"-\"}]"
+   }
+  ]
+ },
+ "calculated_metrics": {
+  "summary": {
+   "data_view_id": "dv_contract",
+   "data_view_name": "Contract view",
+   "total_calculated_metrics": 57,
+   "governance": {
+    "approved_count": 0,
+    "unapproved_count": 57,
+    "shared_count": 0,
+    "tagged_count": 57
+   },
+   "complexity": {
+    "average": 7.9,
+    "max": 15.0,
+    "high_complexity_count": 0,
+    "elevated_complexity_count": 0
+   },
+   "function_usage": {
+    "Metric Reference": 54,
+    "Addition": 2,
+    "Segment Filter": 2,
+    "Greater Than": 2,
+    "Greater Than or Equal": 2,
+    "Less Than or Equal": 2,
+    "Attr": 2,
+    "Division": 1,
+    "Multiplication": 1,
+    "Subtraction": 1,
+    "Negation": 1,
+    "Absolute Value": 1,
+    "Power": 1,
+    "Square Root": 1,
+    "Ceiling": 1,
+    "Floor": 1,
+    "Round": 1,
+    "Logarithm": 1,
+    "Log Base 10": 1,
+    "Exponential": 1,
+    "Calculated Metric": 1,
+    "Column Sum": 1,
+    "Column Max": 1,
+    "Column Min": 1,
+    "Column Mean": 1,
+    "Column Count": 1,
+    "Row Sum": 1,
+    "Row Max": 1,
+    "Row Min": 1,
+    "Row Mean": 1,
+    "Conditional (If)": 1,
+    "Logical And": 1,
+    "Logical Or": 1,
+    "Logical Not": 1,
+    "Equals": 1,
+    "Not Equals": 1,
+    "Less Than": 1,
+    "Median": 1,
+    "Percentile": 1,
+    "Variance": 1,
+    "Standard Deviation": 1,
+    "Correlation": 1,
+    "Regression": 1,
+    "Time Comparison": 1,
+    "Cumulative": 1,
+    "Rolling Window": 1,
+    "Coalesce": 1,
+    "Static Row": 1,
+    "Count Rows": 1,
+    "Distinct Count": 1,
+    "Approx Distinct Count": 1,
+    "Visualization Group": 1
+   },
+   "tag_usage": {
+    "tag-cm_divide": 1,
+    "tag-cm_multiply": 1,
+    "tag-cm_add": 1,
+    "tag-cm_subtract": 1,
+    "tag-cm_negate": 1,
+    "tag-cm_abs": 1,
+    "tag-cm_pow": 1,
+    "tag-cm_sqrt": 1,
+    "tag-cm_ceil": 1,
+    "tag-cm_floor": 1,
+    "tag-cm_round": 1,
+    "tag-cm_log": 1,
+    "tag-cm_log10": 1,
+    "tag-cm_exp": 1,
+    "tag-cm_metric": 1,
+    "tag-cm_segment": 1,
+    "tag-cm_segment-ref": 1,
+    "tag-cm_calc-metric": 1,
+    "tag-cm_number": 1,
+    "tag-cm_col-sum": 1,
+    "tag-cm_col-max": 1,
+    "tag-cm_col-min": 1,
+    "tag-cm_col-mean": 1,
+    "tag-cm_col-count": 1,
+    "tag-cm_row-sum": 1,
+    "tag-cm_row-max": 1,
+    "tag-cm_row-min": 1,
+    "tag-cm_row-mean": 1,
+    "tag-cm_if": 1,
+    "tag-cm_and": 1,
+    "tag-cm_or": 1,
+    "tag-cm_not": 1,
+    "tag-cm_eq": 1,
+    "tag-cm_ne": 1,
+    "tag-cm_gt": 1,
+    "tag-cm_gte": 1,
+    "tag-cm_ge": 1,
+    "tag-cm_lt": 1,
+    "tag-cm_lte": 1,
+    "tag-cm_le": 1,
+    "tag-cm_median": 1,
+    "tag-cm_percentile": 1,
+    "tag-cm_variance": 1,
+    "tag-cm_standard-deviation": 1,
+    "tag-cm_correlation": 1,
+    "tag-cm_regression": 1,
+    "tag-cm_time-comparison": 1,
+    "tag-cm_cumulative": 1,
+    "tag-cm_rolling": 1,
+    "tag-cm_coalesce": 1,
+    "tag-cm_static-row": 1,
+    "tag-cm_count-rows": 1,
+    "tag-cm_distinct-count": 1,
+    "tag-cm_approximate-count-distinct": 1,
+    "tag-cm_visualization-group": 1,
+    "tag-cm_nested": 1,
+    "tag-cm_nested_prefixed": 1
+   }
+  },
+  "metrics": [
+   {
+    "metric_id": "cm_if",
+    "metric_name": "Name of cm_if",
+    "description": "About cm_if",
+    "owner": "Owner of cm_if",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_if"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 15.0,
+    "functions_used": [
+     "Greater Than",
+     "Conditional (If)",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "gt",
+     "if",
+     "metric"
+    ],
+    "nesting_depth": 2,
+    "operator_count": 0,
+    "metric_references": [
+     "orders",
+     "revenue"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 2,
+    "formula_summary": "IF(..., revenue)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"if\",\"cond\":{\"func\":\"gt\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":0},\"then\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"},\"else\":0}}"
+   },
+   {
+    "metric_id": "cm_and",
+    "metric_name": "Name of cm_and",
+    "description": "About cm_and",
+    "owner": "Owner of cm_and",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_and"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 10.5,
+    "functions_used": [
+     "Logical And",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "and",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders",
+     "revenue"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 1,
+    "formula_summary": "Combines orders and revenue",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"and\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"}}}"
+   },
+   {
+    "metric_id": "cm_or",
+    "metric_name": "Name of cm_or",
+    "description": "About cm_or",
+    "owner": "Owner of cm_or",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_or"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 10.5,
+    "functions_used": [
+     "Metric Reference",
+     "Logical Or"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "or"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders",
+     "revenue"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 1,
+    "formula_summary": "Combines orders and revenue",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"or\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"}}}"
+   },
+   {
+    "metric_id": "cm_eq",
+    "metric_name": "Name of cm_eq",
+    "description": "About cm_eq",
+    "owner": "Owner of cm_eq",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_eq"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 10.5,
+    "functions_used": [
+     "Equals",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "eq",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders",
+     "revenue"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 1,
+    "formula_summary": "Combines orders and revenue",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"eq\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"}}}"
+   },
+   {
+    "metric_id": "cm_ne",
+    "metric_name": "Name of cm_ne",
+    "description": "About cm_ne",
+    "owner": "Owner of cm_ne",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_ne"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 10.5,
+    "functions_used": [
+     "Metric Reference",
+     "Not Equals"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "ne"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders",
+     "revenue"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 1,
+    "formula_summary": "Combines orders and revenue",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"ne\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"}}}"
+   },
+   {
+    "metric_id": "cm_gt",
+    "metric_name": "Name of cm_gt",
+    "description": "About cm_gt",
+    "owner": "Owner of cm_gt",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_gt"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 10.5,
+    "functions_used": [
+     "Greater Than",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "gt",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders",
+     "revenue"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 1,
+    "formula_summary": "Combines orders and revenue",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"gt\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"}}}"
+   },
+   {
+    "metric_id": "cm_gte",
+    "metric_name": "Name of cm_gte",
+    "description": "About cm_gte",
+    "owner": "Owner of cm_gte",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_gte"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 10.5,
+    "functions_used": [
+     "Greater Than or Equal",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "gte",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders",
+     "revenue"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 1,
+    "formula_summary": "Combines orders and revenue",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"gte\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"}}}"
+   },
+   {
+    "metric_id": "cm_ge",
+    "metric_name": "Name of cm_ge",
+    "description": "About cm_ge",
+    "owner": "Owner of cm_ge",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_ge"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 10.5,
+    "functions_used": [
+     "Greater Than or Equal",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "ge",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders",
+     "revenue"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 1,
+    "formula_summary": "Combines orders and revenue",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"ge\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"}}}"
+   },
+   {
+    "metric_id": "cm_lt",
+    "metric_name": "Name of cm_lt",
+    "description": "About cm_lt",
+    "owner": "Owner of cm_lt",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_lt"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 10.5,
+    "functions_used": [
+     "Less Than",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "lt",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders",
+     "revenue"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 1,
+    "formula_summary": "Combines orders and revenue",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"lt\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"}}}"
+   },
+   {
+    "metric_id": "cm_lte",
+    "metric_name": "Name of cm_lte",
+    "description": "About cm_lte",
+    "owner": "Owner of cm_lte",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_lte"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 10.5,
+    "functions_used": [
+     "Less Than or Equal",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "lte",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders",
+     "revenue"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 1,
+    "formula_summary": "Combines orders and revenue",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"lte\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"}}}"
+   },
+   {
+    "metric_id": "cm_le",
+    "metric_name": "Name of cm_le",
+    "description": "About cm_le",
+    "owner": "Owner of cm_le",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_le"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 10.5,
+    "functions_used": [
+     "Less Than or Equal",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "le",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders",
+     "revenue"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 1,
+    "formula_summary": "Combines orders and revenue",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"le\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"}}}"
+   },
+   {
+    "metric_id": "cm_divide",
+    "metric_name": "Name of cm_divide",
+    "description": "About cm_divide",
+    "owner": "Owner of cm_divide",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_divide"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 10.0,
+    "functions_used": [
+     "Division",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "divide",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 1,
+    "metric_references": [
+     "orders",
+     "revenue"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "orders / revenue",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"divide\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"}}}"
+   },
+   {
+    "metric_id": "cm_multiply",
+    "metric_name": "Name of cm_multiply",
+    "description": "About cm_multiply",
+    "owner": "Owner of cm_multiply",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_multiply"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 10.0,
+    "functions_used": [
+     "Metric Reference",
+     "Multiplication"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "multiply"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 1,
+    "metric_references": [
+     "orders",
+     "revenue"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "orders x revenue",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"multiply\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"}}}"
+   },
+   {
+    "metric_id": "cm_add",
+    "metric_name": "Name of cm_add",
+    "description": "About cm_add",
+    "owner": "Owner of cm_add",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_add"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 10.0,
+    "functions_used": [
+     "Addition",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "add",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 1,
+    "metric_references": [
+     "orders",
+     "revenue"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "orders + revenue",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"add\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"}}}"
+   },
+   {
+    "metric_id": "cm_subtract",
+    "metric_name": "Name of cm_subtract",
+    "description": "About cm_subtract",
+    "owner": "Owner of cm_subtract",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_subtract"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 10.0,
+    "functions_used": [
+     "Metric Reference",
+     "Subtraction"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "subtract"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 1,
+    "metric_references": [
+     "orders",
+     "revenue"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "orders - revenue",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"subtract\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"}}}"
+   },
+   {
+    "metric_id": "cm_pow",
+    "metric_name": "Name of cm_pow",
+    "description": "About cm_pow",
+    "owner": "Owner of cm_pow",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_pow"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 10.0,
+    "functions_used": [
+     "Metric Reference",
+     "Power"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "pow"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 1,
+    "metric_references": [
+     "orders",
+     "revenue"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "orders^revenue",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"pow\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"}}}"
+   },
+   {
+    "metric_id": "cm_correlation",
+    "metric_name": "Name of cm_correlation",
+    "description": "About cm_correlation",
+    "owner": "Owner of cm_correlation",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_correlation"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 9.5,
+    "functions_used": [
+     "Correlation",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "correlation",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders",
+     "revenue"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "Combines orders and revenue",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"correlation\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"}}}"
+   },
+   {
+    "metric_id": "cm_regression",
+    "metric_name": "Name of cm_regression",
+    "description": "About cm_regression",
+    "owner": "Owner of cm_regression",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_regression"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 9.5,
+    "functions_used": [
+     "Metric Reference",
+     "Regression"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "regression"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders",
+     "revenue"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "Combines orders and revenue",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"regression\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"}}}"
+   },
+   {
+    "metric_id": "cm_segment",
+    "metric_name": "Name of cm_segment",
+    "description": "About cm_segment",
+    "owner": "Owner of cm_segment",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_segment"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 9.0,
+    "functions_used": [
+     "Metric Reference",
+     "Segment Filter"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "segment"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [
+     "s_container"
+    ],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "orders[containe...]",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"segment\",\"segment_id\":\"s_container\",\"metric\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_segment-ref",
+    "metric_name": "Name of cm_segment-ref",
+    "description": "About cm_segment-ref",
+    "owner": "Owner of cm_segment-ref",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_segment-ref"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 9.0,
+    "functions_used": [
+     "Metric Reference",
+     "Segment Filter"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "segment-ref"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [
+     "s_container"
+    ],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "orders",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"metric\",\"name\":\"metrics/orders\",\"filters\":[{\"func\":\"segment-ref\",\"id\":\"s_container\"}]}}"
+   },
+   {
+    "metric_id": "cm_number",
+    "metric_name": "Name of cm_number",
+    "description": "About cm_number",
+    "owner": "Owner of cm_number",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_number"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 8.5,
+    "functions_used": [
+     "Addition",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "add",
+     "metric",
+     "number"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 1,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "orders + 0",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"add\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":{\"func\":\"number\",\"val\":0}}}"
+   },
+   {
+    "metric_id": "cm_not",
+    "metric_name": "Name of cm_not",
+    "description": "About cm_not",
+    "owner": "Owner of cm_not",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_not"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 8.0,
+    "functions_used": [
+     "Metric Reference",
+     "Logical Not"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "not"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 1,
+    "formula_summary": "Based on orders",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"not\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_negate",
+    "metric_name": "Name of cm_negate",
+    "description": "About cm_negate",
+    "owner": "Owner of cm_negate",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_negate"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.5,
+    "functions_used": [
+     "Metric Reference",
+     "Negation"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "negate"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 1,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "NEGATE(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"negate\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_abs",
+    "metric_name": "Name of cm_abs",
+    "description": "About cm_abs",
+    "owner": "Owner of cm_abs",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_abs"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.5,
+    "functions_used": [
+     "Absolute Value",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "abs",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 1,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "ABS(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"abs\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_sqrt",
+    "metric_name": "Name of cm_sqrt",
+    "description": "About cm_sqrt",
+    "owner": "Owner of cm_sqrt",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_sqrt"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.5,
+    "functions_used": [
+     "Metric Reference",
+     "Square Root"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "sqrt"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 1,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "SQRT(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"sqrt\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_ceil",
+    "metric_name": "Name of cm_ceil",
+    "description": "About cm_ceil",
+    "owner": "Owner of cm_ceil",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_ceil"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.5,
+    "functions_used": [
+     "Ceiling",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "ceil",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 1,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "CEIL(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"ceil\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_floor",
+    "metric_name": "Name of cm_floor",
+    "description": "About cm_floor",
+    "owner": "Owner of cm_floor",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_floor"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.5,
+    "functions_used": [
+     "Floor",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "floor",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 1,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "FLOOR(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"floor\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_round",
+    "metric_name": "Name of cm_round",
+    "description": "About cm_round",
+    "owner": "Owner of cm_round",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_round"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.5,
+    "functions_used": [
+     "Metric Reference",
+     "Round"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "round"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 1,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "ROUND(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"round\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_log",
+    "metric_name": "Name of cm_log",
+    "description": "About cm_log",
+    "owner": "Owner of cm_log",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_log"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.5,
+    "functions_used": [
+     "Logarithm",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "log",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 1,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "LOG(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"log\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_log10",
+    "metric_name": "Name of cm_log10",
+    "description": "About cm_log10",
+    "owner": "Owner of cm_log10",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_log10"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.5,
+    "functions_used": [
+     "Log Base 10",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "log10",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 1,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "LOG10(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"log10\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_exp",
+    "metric_name": "Name of cm_exp",
+    "description": "About cm_exp",
+    "owner": "Owner of cm_exp",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_exp"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.5,
+    "functions_used": [
+     "Exponential",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "exp",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 1,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "EXP(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"exp\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_calc-metric",
+    "metric_name": "Name of cm_calc-metric",
+    "description": "About cm_calc-metric",
+    "owner": "Owner of cm_calc-metric",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_calc-metric"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Calculated Metric",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "calc-metric",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "orders",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"calc-metric\",\"formula\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_col-sum",
+    "metric_name": "Name of cm_col-sum",
+    "description": "About cm_col-sum",
+    "owner": "Owner of cm_col-sum",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_col-sum"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Column Sum",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "col-sum",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "SUM(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"col-sum\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_col-max",
+    "metric_name": "Name of cm_col-max",
+    "description": "About cm_col-max",
+    "owner": "Owner of cm_col-max",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_col-max"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Column Max",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "col-max",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "MAX(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"col-max\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_col-min",
+    "metric_name": "Name of cm_col-min",
+    "description": "About cm_col-min",
+    "owner": "Owner of cm_col-min",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_col-min"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Column Min",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "col-min",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "MIN(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"col-min\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_col-mean",
+    "metric_name": "Name of cm_col-mean",
+    "description": "About cm_col-mean",
+    "owner": "Owner of cm_col-mean",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_col-mean"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Column Mean",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "col-mean",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "MEAN(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"col-mean\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_col-count",
+    "metric_name": "Name of cm_col-count",
+    "description": "About cm_col-count",
+    "owner": "Owner of cm_col-count",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_col-count"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Column Count",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "col-count",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "COUNT(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"col-count\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_row-sum",
+    "metric_name": "Name of cm_row-sum",
+    "description": "About cm_row-sum",
+    "owner": "Owner of cm_row-sum",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_row-sum"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Metric Reference",
+     "Row Sum"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "row-sum"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "Row Sum aggregation",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"row-sum\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_row-max",
+    "metric_name": "Name of cm_row-max",
+    "description": "About cm_row-max",
+    "owner": "Owner of cm_row-max",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_row-max"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Metric Reference",
+     "Row Max"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "row-max"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "Row Max aggregation",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"row-max\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_row-min",
+    "metric_name": "Name of cm_row-min",
+    "description": "About cm_row-min",
+    "owner": "Owner of cm_row-min",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_row-min"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Metric Reference",
+     "Row Min"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "row-min"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "Row Min aggregation",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"row-min\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_row-mean",
+    "metric_name": "Name of cm_row-mean",
+    "description": "About cm_row-mean",
+    "owner": "Owner of cm_row-mean",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_row-mean"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Metric Reference",
+     "Row Mean"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "row-mean"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "Row Mean aggregation",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"row-mean\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_median",
+    "metric_name": "Name of cm_median",
+    "description": "About cm_median",
+    "owner": "Owner of cm_median",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_median"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Median",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "median",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "Median(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"median\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_percentile",
+    "metric_name": "Name of cm_percentile",
+    "description": "About cm_percentile",
+    "owner": "Owner of cm_percentile",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_percentile"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Metric Reference",
+     "Percentile"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "percentile"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "Percentile(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"percentile\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_variance",
+    "metric_name": "Name of cm_variance",
+    "description": "About cm_variance",
+    "owner": "Owner of cm_variance",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_variance"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Metric Reference",
+     "Variance"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "variance"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "Variance(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"variance\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_standard-deviation",
+    "metric_name": "Name of cm_standard-deviation",
+    "description": "About cm_standard-deviation",
+    "owner": "Owner of cm_standard-deviation",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_standard-deviation"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Metric Reference",
+     "Standard Deviation"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "standard-deviation"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "Standard Deviation(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"standard-deviation\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_time-comparison",
+    "metric_name": "Name of cm_time-comparison",
+    "description": "About cm_time-comparison",
+    "owner": "Owner of cm_time-comparison",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_time-comparison"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Metric Reference",
+     "Time Comparison"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "time-comparison"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "Based on orders",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"time-comparison\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_cumulative",
+    "metric_name": "Name of cm_cumulative",
+    "description": "About cm_cumulative",
+    "owner": "Owner of cm_cumulative",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_cumulative"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Cumulative",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "cumulative",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "CUM(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"cumulative\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_rolling",
+    "metric_name": "Name of cm_rolling",
+    "description": "About cm_rolling",
+    "owner": "Owner of cm_rolling",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_rolling"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Metric Reference",
+     "Rolling Window"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "rolling"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "Rolling(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"rolling\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_coalesce",
+    "metric_name": "Name of cm_coalesce",
+    "description": "About cm_coalesce",
+    "owner": "Owner of cm_coalesce",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_coalesce"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Coalesce",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "coalesce",
+     "metric"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "Based on orders",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"coalesce\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_static-row",
+    "metric_name": "Name of cm_static-row",
+    "description": "About cm_static-row",
+    "owner": "Owner of cm_static-row",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_static-row"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Metric Reference",
+     "Static Row"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "static-row"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "COUNT_ROWS()",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"static-row\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_visualization-group",
+    "metric_name": "Name of cm_visualization-group",
+    "description": "About cm_visualization-group",
+    "owner": "Owner of cm_visualization-group",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_visualization-group"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Metric Reference",
+     "Visualization Group"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "visualization-group"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "orders",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"visualization-group\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_distinct-count",
+    "metric_name": "Name of cm_distinct-count",
+    "description": "About cm_distinct-count",
+    "owner": "Owner of cm_distinct-count",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_distinct-count"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 4.5,
+    "functions_used": [
+     "Attr",
+     "Distinct Count"
+    ],
+    "functions_used_internal": [
+     "attr",
+     "distinct-count"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [],
+    "segment_references": [],
+    "dimension_references": [
+     "page"
+    ],
+    "conditional_count": 0,
+    "formula_summary": "DISTINCT_COUNT()",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"distinct-count\",\"field\":{\"func\":\"attr\",\"name\":\"variables/page\"}}}"
+   },
+   {
+    "metric_id": "cm_approximate-count-distinct",
+    "metric_name": "Name of cm_approximate-count-distinct",
+    "description": "About cm_approximate-count-distinct",
+    "owner": "Owner of cm_approximate-count-distinct",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_approximate-count-distinct"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 4.5,
+    "functions_used": [
+     "Approx Distinct Count",
+     "Attr"
+    ],
+    "functions_used_internal": [
+     "approximate-count-distinct",
+     "attr"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [],
+    "segment_references": [],
+    "dimension_references": [
+     "page"
+    ],
+    "conditional_count": 0,
+    "formula_summary": "DISTINCT_COUNT()",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"approximate-count-distinct\",\"field\":{\"func\":\"attr\",\"name\":\"variables/page\"}}}"
+   },
+   {
+    "metric_id": "cm_metric",
+    "metric_name": "Name of cm_metric",
+    "description": "About cm_metric",
+    "owner": "Owner of cm_metric",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_metric"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 3.5,
+    "functions_used": [
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "metric"
+    ],
+    "nesting_depth": 0,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "orders",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"metric\",\"name\":\"metrics/orders\",\"allocation-model\":{\"func\":\"allocation-lastTouch\",\"expiration\":{\"func\":\"allocation-container\",\"context\":\"sessions\"},\"lookbackExpiration\":{\"func\":\"allocation-lookback\",\"numPeriods\":30,\"granularity\":\"day\"}}}}"
+   },
+   {
+    "metric_id": "cm_nested",
+    "metric_name": "Name of cm_nested",
+    "description": "About cm_nested",
+    "owner": "Owner of cm_nested",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_nested"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 3.5,
+    "functions_used": [
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "metric"
+    ],
+    "nesting_depth": 0,
+    "operator_count": 0,
+    "metric_references": [
+     "cm_add"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "cm_add",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"metric\",\"name\":\"cm_add\"}}"
+   },
+   {
+    "metric_id": "cm_nested_prefixed",
+    "metric_name": "Name of cm_nested_prefixed",
+    "description": "About cm_nested_prefixed",
+    "owner": "Owner of cm_nested_prefixed",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_nested_prefixed"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 3.5,
+    "functions_used": [
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "metric"
+    ],
+    "nesting_depth": 0,
+    "operator_count": 0,
+    "metric_references": [
+     "cm_add"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "cm_add",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"metric\",\"name\":\"metrics/cm_add\"}}"
+   },
+   {
+    "metric_id": "cm_count-rows",
+    "metric_name": "Name of cm_count-rows",
+    "description": "About cm_count-rows",
+    "owner": "Owner of cm_count-rows",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_count-rows"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 1.0,
+    "functions_used": [
+     "Count Rows"
+    ],
+    "functions_used_internal": [
+     "count-rows"
+    ],
+    "nesting_depth": 0,
+    "operator_count": 0,
+    "metric_references": [],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "COUNT_ROWS()",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"count-rows\"}}"
+   }
+  ]
+ },
+ "segments": {
+  "summary": {
+   "data_view_id": "dv_contract",
+   "data_view_name": "Contract view",
+   "total_segments": 27,
+   "governance": {
+    "approved_count": 0,
+    "unapproved_count": 27,
+    "shared_count": 0,
+    "tagged_count": 27
+   },
+   "complexity": {
+    "average": 8.0,
+    "max": 12.5,
+    "high_complexity_count": 0,
+    "elevated_complexity_count": 0
+   },
+   "container_types": {
+    "hits": 26,
+    "sessions": 1
+   },
+   "function_usage": {
+    "Container": 27,
+    "Segment Reference": 27,
+    "String Equals": 9,
+    "And": 1,
+    "Or": 1,
+    "Not": 1,
+    "Equals": 1,
+    "Not Equals": 1,
+    "Greater Than": 1,
+    "Greater Than or Equal": 1,
+    "Less Than": 1,
+    "Less Than or Equal": 1,
+    "Contains": 1,
+    "Does Not Contain": 1,
+    "Starts With": 1,
+    "Ends With": 1,
+    "Matches Regex": 1,
+    "Does Not Match Regex": 1,
+    "Exists": 1,
+    "Does Not Exist": 1,
+    "Sequential": 1,
+    "Sequence Prefix": 1,
+    "Sequence Suffix": 1,
+    "Exclude": 1,
+    "String Not Equals": 1,
+    "String In List": 1,
+    "String Not In List": 1
+   },
+   "tag_usage": {
+    "tag-s_and": 1,
+    "tag-s_or": 1,
+    "tag-s_not": 1,
+    "tag-s_eq": 1,
+    "tag-s_ne": 1,
+    "tag-s_gt": 1,
+    "tag-s_gte": 1,
+    "tag-s_lt": 1,
+    "tag-s_lte": 1,
+    "tag-s_contains": 1,
+    "tag-s_not-contains": 1,
+    "tag-s_starts-with": 1,
+    "tag-s_ends-with": 1,
+    "tag-s_matches": 1,
+    "tag-s_not-matches": 1,
+    "tag-s_exists": 1,
+    "tag-s_not-exists": 1,
+    "tag-s_container": 1,
+    "tag-s_sequence": 1,
+    "tag-s_sequence-prefix": 1,
+    "tag-s_sequence-suffix": 1,
+    "tag-s_exclude": 1,
+    "tag-s_segment": 1,
+    "tag-s_streq": 1,
+    "tag-s_strne": 1,
+    "tag-s_streq-in": 1,
+    "tag-s_strne-in": 1
+   }
+  },
+  "segments": [
+   {
+    "segment_id": "s_sequence",
+    "segment_name": "Name of s_sequence",
+    "description": "About s_sequence",
+    "owner": "Owner of s_sequence",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_sequence"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 12.5,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Segment Reference",
+     "Sequential",
+     "String Equals"
+    ],
+    "functions_used_internal": [
+     "container",
+     "segment",
+     "sequence",
+     "streq"
+    ],
+    "predicate_count": 2,
+    "logic_operator_count": 0,
+    "nesting_depth": 4,
+    "container_count": 4,
+    "dimension_references": [
+     "channel",
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where sequential pattern with 2 steps",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"sequence\",\"context\":\"visitors\",\"stream\":[{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"streq\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"str\":\"home\"}},{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"streq\",\"val\":{\"func\":\"attr\",\"name\":\"variables/channel\"},\"str\":\"email\"}}]}}}"
+   },
+   {
+    "segment_id": "s_sequence-prefix",
+    "segment_name": "Name of s_sequence-prefix",
+    "description": "About s_sequence-prefix",
+    "owner": "Owner of s_sequence-prefix",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_sequence-prefix"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 12.5,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Segment Reference",
+     "Sequence Prefix",
+     "String Equals"
+    ],
+    "functions_used_internal": [
+     "container",
+     "segment",
+     "sequence-prefix",
+     "streq"
+    ],
+    "predicate_count": 2,
+    "logic_operator_count": 0,
+    "nesting_depth": 4,
+    "container_count": 4,
+    "dimension_references": [
+     "channel",
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where sequential pattern with 2 steps",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"sequence-prefix\",\"context\":\"visitors\",\"stream\":[{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"streq\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"str\":\"home\"}},{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"streq\",\"val\":{\"func\":\"attr\",\"name\":\"variables/channel\"},\"str\":\"email\"}}]}}}"
+   },
+   {
+    "segment_id": "s_sequence-suffix",
+    "segment_name": "Name of s_sequence-suffix",
+    "description": "About s_sequence-suffix",
+    "owner": "Owner of s_sequence-suffix",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_sequence-suffix"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 12.5,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Segment Reference",
+     "Sequence Suffix",
+     "String Equals"
+    ],
+    "functions_used_internal": [
+     "container",
+     "segment",
+     "sequence-suffix",
+     "streq"
+    ],
+    "predicate_count": 2,
+    "logic_operator_count": 0,
+    "nesting_depth": 4,
+    "container_count": 4,
+    "dimension_references": [
+     "channel",
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where sequential pattern with 2 steps",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"sequence-suffix\",\"context\":\"visitors\",\"stream\":[{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"streq\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"str\":\"home\"}},{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"streq\",\"val\":{\"func\":\"attr\",\"name\":\"variables/channel\"},\"str\":\"email\"}}]}}}"
+   },
+   {
+    "segment_id": "s_and",
+    "segment_name": "Name of s_and",
+    "description": "About s_and",
+    "owner": "Owner of s_and",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_and"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 11.0,
+    "container_type": "hits",
+    "functions_used": [
+     "And",
+     "Container",
+     "Segment Reference",
+     "String Equals"
+    ],
+    "functions_used_internal": [
+     "and",
+     "container",
+     "segment",
+     "streq"
+    ],
+    "predicate_count": 2,
+    "logic_operator_count": 1,
+    "nesting_depth": 3,
+    "container_count": 1,
+    "dimension_references": [
+     "channel",
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where page = 'home' AND channel = 'email'",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"and\",\"preds\":[{\"func\":\"streq\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"str\":\"home\"},{\"func\":\"streq\",\"val\":{\"func\":\"attr\",\"name\":\"variables/channel\"},\"str\":\"email\"}]}}}"
+   },
+   {
+    "segment_id": "s_or",
+    "segment_name": "Name of s_or",
+    "description": "About s_or",
+    "owner": "Owner of s_or",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_or"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 11.0,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Or",
+     "Segment Reference",
+     "String Equals"
+    ],
+    "functions_used_internal": [
+     "container",
+     "or",
+     "segment",
+     "streq"
+    ],
+    "predicate_count": 2,
+    "logic_operator_count": 1,
+    "nesting_depth": 3,
+    "container_count": 1,
+    "dimension_references": [
+     "channel",
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where page = 'home' OR channel = 'email'",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"or\",\"preds\":[{\"func\":\"streq\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"str\":\"home\"},{\"func\":\"streq\",\"val\":{\"func\":\"attr\",\"name\":\"variables/channel\"},\"str\":\"email\"}]}}}"
+   },
+   {
+    "segment_id": "s_not",
+    "segment_name": "Name of s_not",
+    "description": "About s_not",
+    "owner": "Owner of s_not",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_not"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 9.8,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Not",
+     "Segment Reference",
+     "String Equals"
+    ],
+    "functions_used_internal": [
+     "container",
+     "not",
+     "segment",
+     "streq"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 1,
+    "nesting_depth": 3,
+    "container_count": 1,
+    "dimension_references": [
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where NOT (page = 'home')",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"not\",\"pred\":{\"func\":\"streq\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"str\":\"home\"}}}}"
+   },
+   {
+    "segment_id": "s_exclude",
+    "segment_name": "Name of s_exclude",
+    "description": "About s_exclude",
+    "owner": "Owner of s_exclude",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_exclude"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 8.8,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Exclude",
+     "Segment Reference",
+     "String Equals"
+    ],
+    "functions_used_internal": [
+     "container",
+     "exclude",
+     "segment",
+     "streq"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 3,
+    "container_count": 2,
+    "dimension_references": [
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where excluding (page = 'home')",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"exclude\",\"container\":{\"func\":\"streq\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"str\":\"home\"}}}}"
+   },
+   {
+    "segment_id": "s_matches",
+    "segment_name": "Name of s_matches",
+    "description": "About s_matches",
+    "owner": "Owner of s_matches",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_matches"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 8.3,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Matches Regex",
+     "Segment Reference"
+    ],
+    "functions_used_internal": [
+     "container",
+     "matches",
+     "segment"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where page matches /home/",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"matches\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"str\":\"home\"}}}"
+   },
+   {
+    "segment_id": "s_not-matches",
+    "segment_name": "Name of s_not-matches",
+    "description": "About s_not-matches",
+    "owner": "Owner of s_not-matches",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_not-matches"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 8.3,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Does Not Match Regex",
+     "Segment Reference"
+    ],
+    "functions_used_internal": [
+     "container",
+     "not-matches",
+     "segment"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where page meets criteria",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"not-matches\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"str\":\"home\"}}}"
+   },
+   {
+    "segment_id": "s_eq",
+    "segment_name": "Name of s_eq",
+    "description": "About s_eq",
+    "owner": "Owner of s_eq",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_eq"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.6,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Equals",
+     "Segment Reference"
+    ],
+    "functions_used_internal": [
+     "container",
+     "eq",
+     "segment"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [],
+    "metric_references": [
+     "orders"
+    ],
+    "other_segment_references": [],
+    "definition_summary": "Hit where orders meets criteria",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"eq\",\"val\":{\"func\":\"event\",\"name\":\"metrics/orders\"},\"num\":0}}}"
+   },
+   {
+    "segment_id": "s_ne",
+    "segment_name": "Name of s_ne",
+    "description": "About s_ne",
+    "owner": "Owner of s_ne",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_ne"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.6,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Not Equals",
+     "Segment Reference"
+    ],
+    "functions_used_internal": [
+     "container",
+     "ne",
+     "segment"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [],
+    "metric_references": [
+     "orders"
+    ],
+    "other_segment_references": [],
+    "definition_summary": "Hit where orders meets criteria",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"ne\",\"val\":{\"func\":\"event\",\"name\":\"metrics/orders\"},\"num\":0}}}"
+   },
+   {
+    "segment_id": "s_gt",
+    "segment_name": "Name of s_gt",
+    "description": "About s_gt",
+    "owner": "Owner of s_gt",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_gt"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.6,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Greater Than",
+     "Segment Reference"
+    ],
+    "functions_used_internal": [
+     "container",
+     "gt",
+     "segment"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [],
+    "metric_references": [
+     "orders"
+    ],
+    "other_segment_references": [],
+    "definition_summary": "Hit where orders > 0",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"gt\",\"val\":{\"func\":\"event\",\"name\":\"metrics/orders\"},\"num\":0}}}"
+   },
+   {
+    "segment_id": "s_gte",
+    "segment_name": "Name of s_gte",
+    "description": "About s_gte",
+    "owner": "Owner of s_gte",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_gte"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.6,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Greater Than or Equal",
+     "Segment Reference"
+    ],
+    "functions_used_internal": [
+     "container",
+     "gte",
+     "segment"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [],
+    "metric_references": [
+     "orders"
+    ],
+    "other_segment_references": [],
+    "definition_summary": "Hit where orders >= 0",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"gte\",\"val\":{\"func\":\"event\",\"name\":\"metrics/orders\"},\"num\":0}}}"
+   },
+   {
+    "segment_id": "s_lt",
+    "segment_name": "Name of s_lt",
+    "description": "About s_lt",
+    "owner": "Owner of s_lt",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_lt"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.6,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Less Than",
+     "Segment Reference"
+    ],
+    "functions_used_internal": [
+     "container",
+     "lt",
+     "segment"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [],
+    "metric_references": [
+     "orders"
+    ],
+    "other_segment_references": [],
+    "definition_summary": "Hit where orders < 0",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"lt\",\"val\":{\"func\":\"event\",\"name\":\"metrics/orders\"},\"num\":0}}}"
+   },
+   {
+    "segment_id": "s_lte",
+    "segment_name": "Name of s_lte",
+    "description": "About s_lte",
+    "owner": "Owner of s_lte",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_lte"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.6,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Less Than or Equal",
+     "Segment Reference"
+    ],
+    "functions_used_internal": [
+     "container",
+     "lte",
+     "segment"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [],
+    "metric_references": [
+     "orders"
+    ],
+    "other_segment_references": [],
+    "definition_summary": "Hit where orders <= 0",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"lte\",\"val\":{\"func\":\"event\",\"name\":\"metrics/orders\"},\"num\":0}}}"
+   },
+   {
+    "segment_id": "s_streq-in",
+    "segment_name": "Name of s_streq-in",
+    "description": "About s_streq-in",
+    "owner": "Owner of s_streq-in",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_streq-in"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 6.9,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Segment Reference",
+     "String In List"
+    ],
+    "functions_used_internal": [
+     "container",
+     "segment",
+     "streq-in"
+    ],
+    "predicate_count": 2,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where page in (home, cart)",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"streq-in\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"list\":[\"home\",\"cart\"]}}}"
+   },
+   {
+    "segment_id": "s_strne-in",
+    "segment_name": "Name of s_strne-in",
+    "description": "About s_strne-in",
+    "owner": "Owner of s_strne-in",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_strne-in"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 6.9,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Segment Reference",
+     "String Not In List"
+    ],
+    "functions_used_internal": [
+     "container",
+     "segment",
+     "strne-in"
+    ],
+    "predicate_count": 2,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where page meets criteria",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"strne-in\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"list\":[\"home\",\"cart\"]}}}"
+   },
+   {
+    "segment_id": "s_contains",
+    "segment_name": "Name of s_contains",
+    "description": "About s_contains",
+    "owner": "Owner of s_contains",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_contains"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 6.3,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Contains",
+     "Segment Reference"
+    ],
+    "functions_used_internal": [
+     "container",
+     "contains",
+     "segment"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where page contains 'home'",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"contains\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"str\":\"home\"}}}"
+   },
+   {
+    "segment_id": "s_not-contains",
+    "segment_name": "Name of s_not-contains",
+    "description": "About s_not-contains",
+    "owner": "Owner of s_not-contains",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_not-contains"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 6.3,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Does Not Contain",
+     "Segment Reference"
+    ],
+    "functions_used_internal": [
+     "container",
+     "not-contains",
+     "segment"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where page does not contain 'home'",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"not-contains\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"str\":\"home\"}}}"
+   },
+   {
+    "segment_id": "s_starts-with",
+    "segment_name": "Name of s_starts-with",
+    "description": "About s_starts-with",
+    "owner": "Owner of s_starts-with",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_starts-with"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 6.3,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Segment Reference",
+     "Starts With"
+    ],
+    "functions_used_internal": [
+     "container",
+     "segment",
+     "starts-with"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where page starts with 'home'",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"starts-with\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"str\":\"home\"}}}"
+   },
+   {
+    "segment_id": "s_ends-with",
+    "segment_name": "Name of s_ends-with",
+    "description": "About s_ends-with",
+    "owner": "Owner of s_ends-with",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_ends-with"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 6.3,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Ends With",
+     "Segment Reference"
+    ],
+    "functions_used_internal": [
+     "container",
+     "ends-with",
+     "segment"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where page ends with 'home'",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"ends-with\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"str\":\"home\"}}}"
+   },
+   {
+    "segment_id": "s_exists",
+    "segment_name": "Name of s_exists",
+    "description": "About s_exists",
+    "owner": "Owner of s_exists",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_exists"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 6.3,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Exists",
+     "Segment Reference"
+    ],
+    "functions_used_internal": [
+     "container",
+     "exists",
+     "segment"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where page exists",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"exists\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"}}}}"
+   },
+   {
+    "segment_id": "s_not-exists",
+    "segment_name": "Name of s_not-exists",
+    "description": "About s_not-exists",
+    "owner": "Owner of s_not-exists",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_not-exists"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 6.3,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Does Not Exist",
+     "Segment Reference"
+    ],
+    "functions_used_internal": [
+     "container",
+     "not-exists",
+     "segment"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where page does not exist",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"not-exists\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"}}}}"
+   },
+   {
+    "segment_id": "s_container",
+    "segment_name": "Name of s_container",
+    "description": "About s_container",
+    "owner": "Owner of s_container",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_container"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 6.3,
+    "container_type": "sessions",
+    "functions_used": [
+     "Container",
+     "Segment Reference",
+     "String Equals"
+    ],
+    "functions_used_internal": [
+     "container",
+     "segment",
+     "streq"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Sessions where page = 'home'",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"sessions\",\"pred\":{\"func\":\"streq\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"str\":\"home\"}}}"
+   },
+   {
+    "segment_id": "s_streq",
+    "segment_name": "Name of s_streq",
+    "description": "About s_streq",
+    "owner": "Owner of s_streq",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_streq"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 6.3,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Segment Reference",
+     "String Equals"
+    ],
+    "functions_used_internal": [
+     "container",
+     "segment",
+     "streq"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where page = 'home'",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"streq\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"str\":\"home\"}}}"
+   },
+   {
+    "segment_id": "s_strne",
+    "segment_name": "Name of s_strne",
+    "description": "About s_strne",
+    "owner": "Owner of s_strne",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_strne"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 6.3,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Segment Reference",
+     "String Not Equals"
+    ],
+    "functions_used_internal": [
+     "container",
+     "segment",
+     "strne"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [
+     "page"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where page != 'home'",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"strne\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"str\":\"home\"}}}"
+   },
+   {
+    "segment_id": "s_segment",
+    "segment_name": "Name of s_segment",
+    "description": "About s_segment",
+    "owner": "Owner of s_segment",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_segment"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 5.0,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Segment Reference"
+    ],
+    "functions_used_internal": [
+     "container",
+     "segment"
+    ],
+    "predicate_count": 0,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit segment",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"segment\",\"segment_id\":\"s_streq\"}}}"
+   }
+  ]
+ },
+ "collected_components": [
+  "metrics",
+  "dimensions",
+  "derived_fields",
+  "calculated_metrics",
+  "segments"
+ ],
+ "coverage": {
+  "families": [
+   {
+    "family": "metrics",
+    "state": "collected",
+    "count": 3,
+    "detail": "Collected"
+   },
+   {
+    "family": "dimensions",
+    "state": "collected",
+    "count": 3,
+    "detail": "Collected"
+   },
+   {
+    "family": "derived_fields",
+    "state": "collected",
+    "count": 2,
+    "detail": "Collected"
+   },
+   {
+    "family": "calculated_metrics",
+    "state": "collected",
+    "count": 57,
+    "detail": "Collected"
+   },
+   {
+    "family": "segments",
+    "state": "collected",
+    "count": 27,
+    "detail": "Collected"
+   }
+  ],
+  "quality": {
+   "state": "not_run",
+   "detail": "No quality audit ran.",
+   "issue_count": null,
+   "severity_counts": {},
+   "gate": null
+  }
+ }
+}

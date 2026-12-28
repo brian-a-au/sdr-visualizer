@@ -1,0 +1,3 @@
+id: js-null-map
+valid: ["var byId = Object.create(null);", "function f({ keep = false } = {}) {}"]
+invalid: ["var byId = {};", "state.types = {};"]

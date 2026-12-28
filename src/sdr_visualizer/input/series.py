@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, TypeVar, overload
+from typing import TypeVar, overload
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.terminal import say
@@ -25,7 +25,7 @@ from sdr_visualizer.input.loader import (
 
 # Hard window cap (SPEC 0.5.0): bounds build time and payload size.
 TREND_SNAPSHOT_CAP = 60
-SnapshotEntry = tuple[dict[str, Any], str]
+SnapshotEntry = tuple[dict[str, object], str]
 Selected = TypeVar("Selected")
 
 
@@ -46,7 +46,7 @@ def list_snapshot_series(
     *,
     at: str | None = None,
     cap: int = TREND_SNAPSHOT_CAP,
-    transform: Callable[[dict[str, Any], str], Selected | None],
+    transform: Callable[[dict[str, object], str], Selected | None],
 ) -> tuple[list[Selected], bool]:
     pass
 
@@ -56,8 +56,8 @@ def list_snapshot_series(
     *,
     at: str | None = None,
     cap: int = TREND_SNAPSHOT_CAP,
-    transform: Callable[[dict[str, Any], str], Any | None] | None = None,
-) -> tuple[list[Any], bool]:
+    transform: Callable[[dict[str, object], str], object] | None = None,
+) -> object:
     """Return oldest-to-newest usable entries selected from a directory.
 
     ``transform`` keeps this input layer adapter-agnostic: it may convert a
@@ -112,7 +112,7 @@ def list_snapshot_series(
     # slots that usable older snapshots should fill. Continue through ignored
     # candidates after the window fills: capped is true only when a 61st usable
     # selected result proves that history was actually omitted.
-    entries: list[Any] = []
+    entries: list[object] = []
     capped = False
     for path, _ts in reversed(stamped):
         try:

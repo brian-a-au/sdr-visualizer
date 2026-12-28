@@ -10,12 +10,10 @@ Both generators also write a diff snapshot, which sdr-visualizer does not read.
 
 from __future__ import annotations
 
-from typing import Any
-
 from sdr_visualizer.core.exceptions import UnknownPlatformError
 
 
-def detect_platform(snapshot: Any) -> str:
+def detect_platform(snapshot: object) -> str:
     """Return 'cja' or 'aa'. Raise UnknownPlatformError on ambiguous shape."""
     if not isinstance(snapshot, dict):
         raise UnknownPlatformError("snapshot is not a JSON object; cannot auto-detect platform")
@@ -41,7 +39,7 @@ def detect_platform(snapshot: Any) -> str:
     )
 
 
-def diff_snapshot_tool(snapshot: Any) -> str | None:
+def diff_snapshot_tool(snapshot: object) -> str | None:
     """Name the generator when `snapshot` is one of its diff snapshots.
 
     Both generators also write a diff snapshot (`--snapshot`), which is a

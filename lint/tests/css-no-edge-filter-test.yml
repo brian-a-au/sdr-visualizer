@@ -1,0 +1,3 @@
+id: css-no-edge-filter
+valid: [".graph-edge { stroke-width: 2; }", ".node-shape { filter: url(#glow); }"]
+invalid: [".lineage-edge.is-match { opacity: 1; filter: url(#glow); }"]

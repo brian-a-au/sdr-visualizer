@@ -11,7 +11,12 @@ import pytest
 from sdr_visualizer.adapters.aa import adapt as aa_adapt
 from sdr_visualizer.adapters.cja import adapt as cja_adapt
 from sdr_visualizer.analysis import formula_tree, segment_tree
-from sdr_visualizer.analysis.formula_tree import collect_metric_refs, parse_formula_tree
+from sdr_visualizer.analysis.formula_tree import (
+    BINARY_OPS,
+    NARY_OPS,
+    collect_metric_refs,
+    parse_formula_tree,
+)
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.models import CalculatedMetric
 from sdr_visualizer.core.structure_limits import MAX_STRUCTURE_DEPTH, validate_definition_structure
@@ -117,6 +122,15 @@ def test_constants_pass_through():
     cm = _make_metric({"func": "multiply", "args": [{"func": "metric", "name": "metrics/x"}, 100]})
     tree = parse_formula_tree(cm)
     assert tree["args"][1] == {"kind": "constant", "value": 100}
+
+
+@pytest.mark.parametrize("value", [0, 1.5, "7"])
+def test_a_number_node_is_a_constant(value):
+    """Adobe writes a static number as a function of its own, with the number in `val`."""
+    tree = parse_formula_tree(
+        _make_metric({"func": "add", "col1": "metrics/a", "col2": {"func": "number", "val": value}})
+    )
+    assert tree["args"][1] == {"kind": "constant", "value": value}
 
 
 def test_bare_references_and_string_literals_are_distinguished():
@@ -448,3 +462,19 @@ def test_metric_keeps_its_attribution_model():
     assert [arg.get("attribution") for arg in tree["args"]] == ["lastTouch (sessions)", None]
     plain = {**_ORDERS, "allocation-model": {"func": "allocation-instance"}}
     assert parse_formula_tree(_make_metric(plain))["attribution"] == "instance"
+
+
+@pytest.mark.parametrize("zero", [0, 0.0, "0"])
+@pytest.mark.parametrize("key", ["col", "col1", "col2", "args"])
+@pytest.mark.parametrize(
+    "func", sorted({"segment", "visualization-group", "negate", *BINARY_OPS, *NARY_OPS})
+)
+def test_zero_is_an_operand_of_every_function(func, key, zero):
+    """`value or default` reads 0 as missing, and the formula then loses an operand."""
+
+    def tree(value):
+        node = {"func": func, "name": "s_1", key: [value] if key == "args" else value}
+        return parse_formula_tree(_make_metric(node))
+
+    if tree(7) != tree(8):
+        assert repr(zero) in repr(tree(zero)), "the constant is not shown"

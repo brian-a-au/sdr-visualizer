@@ -43,7 +43,7 @@ def check_artifact_size(payload, text, *, kind):
     """Apply optional-usage limits without changing legacy report acceptance."""
     if "workspace_usage" not in payload:
         return
-    usage_text = json.dumps(payload["workspace_usage"], ensure_ascii=False)
+    usage_text = json.dumps(payload["workspace_usage"], ensure_ascii=False, allow_nan=False)
     usage_size = len(usage_text.encode("utf-8"))
     if usage_size > MAX_PAYLOAD_BYTES:
         _oversize("normalized usage", usage_size, MAX_PAYLOAD_BYTES)

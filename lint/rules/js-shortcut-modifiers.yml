@@ -1,0 +1,11 @@
+id: js-shortcut-modifiers
+language: JavaScript
+severity: error
+message: 'Check ctrlKey, metaKey and altKey first. Ctrl+0 and Cmd+plus belong to the browser.'
+note: 'Bug: ed126c7.'
+files: [src/sdr_visualizer/render/static/*.js]
+ignores: [src/sdr_visualizer/render/static/d3.min.js]
+rule:
+  pattern: $TARGET.addEventListener("keydown", $HANDLER)
+  has: { stopBy: end, kind: binary_expression, regex: '\.key === "(.|\\.)"$' }
+  not: { has: { stopBy: end, regex: ^metaKey$ } }

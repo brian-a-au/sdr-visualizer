@@ -1,0 +1,6 @@
+id: popen-held
+valid:
+  - |
+    with hold_interrupts():
+        process = subprocess.Popen(argv)
+invalid: ["process = subprocess.Popen(argv)"]

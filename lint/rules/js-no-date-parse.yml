@@ -1,0 +1,11 @@
+id: js-no-date-parse
+language: JavaScript
+severity: error
+message: 'Compute times in Python (_epoch_ms). Safari does not read "2026-01-31 10:00:00".'
+note: 'Bug: ab4116b.'
+files: [src/sdr_visualizer/render/static/*.js]
+ignores: [src/sdr_visualizer/render/static/d3.min.js]
+rule:
+  any:
+    - pattern: new Date($VALUE)
+    - pattern: Date.parse($VALUE)

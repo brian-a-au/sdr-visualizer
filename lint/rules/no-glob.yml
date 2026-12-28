@@ -1,0 +1,11 @@
+id: no-glob
+language: Python
+severity: error
+message: 'Use iterdir(). glob() gives an empty result for a folder that it cannot read.'
+note: 'Bug: 6849fec, where an unreadable folder was reported as an empty one.'
+files: [src/**/*.py]
+rule:
+  any:
+    - pattern: $PATH.glob($$$ARGS)
+    - pattern: $PATH.rglob($$$ARGS)
+    - pattern: glob.iglob($$$ARGS)

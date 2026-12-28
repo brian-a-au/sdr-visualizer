@@ -76,7 +76,7 @@ def test_adapter_never_crashes_on_random_input(adapter, payload):
         result = adapter.adapt(payload, source="<fuzz>")
     except ALLOWED_EXCEPTIONS:
         return  # expected path
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise AssertionError(
             f"{adapter.__name__} raised {type(exc).__name__} on random input — "
             "should be InvalidSnapshotError or success"
@@ -193,7 +193,7 @@ def test_adapter_survives_mutated_fixture(fixture_name, adapter, seed, mutation)
         result = adapter.adapt(doc, source=f"<mutation:{mutation}:{target}>")
     except ALLOWED_EXCEPTIONS:
         return
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise AssertionError(
             f"{adapter.__name__} crashed with {type(exc).__name__} after mutating "
             f"path={target} via {mutation}: {exc}"
@@ -238,7 +238,7 @@ def test_render_path_survives_mutated_fixture(fixture_name, adapter, seed, mutat
         html = render(impl)
     except ALLOWED_EXCEPTIONS:
         return  # e.g. NaN reaching the payload raises InvalidSnapshotError
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise AssertionError(
             f"render crashed with {type(exc).__name__} after mutating "
             f"path={target} via {mutation}: {exc}"

@@ -1,0 +1,9 @@
+id: js-search-waits
+language: JavaScript
+severity: error
+message: 'Wait with setTimeout before a search. A search on every key makes typing in a large report slow.'
+note: 'Bug: 895036e.'
+files: [src/sdr_visualizer/render/static/visualizer.js]
+rule:
+  pattern: $TARGET.addEventListener("input", $HANDLER)
+  not: { has: { stopBy: end, pattern: setTimeout($$$ARGS) } }

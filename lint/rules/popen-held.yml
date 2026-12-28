@@ -1,0 +1,13 @@
+id: popen-held
+language: Python
+severity: error
+message: 'Start a child inside `with hold_interrupts()`. A signal during the start loses the child.'
+note: 'Bugs: 0ac4a41, ac240b2.'
+files: [src/**/*.py]
+rule:
+  pattern: subprocess.Popen($$$ARGS)
+  not:
+    inside:
+      stopBy: end
+      kind: with_statement
+      has: { stopBy: end, pattern: hold_interrupts() }

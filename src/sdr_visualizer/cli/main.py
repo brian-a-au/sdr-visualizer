@@ -15,6 +15,7 @@ import hashlib
 import json
 import re
 import sys
+from collections.abc import Callable
 from contextlib import nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,7 +24,7 @@ from sdr_visualizer import __version__
 from sdr_visualizer.adapters import aa as aa_adapter
 from sdr_visualizer.adapters import cja as cja_adapter
 from sdr_visualizer.analysis.diff import diff_implementations
-from sdr_visualizer.analysis.trend import TrendBuilder
+from sdr_visualizer.analysis.trend import Trend, TrendBuilder
 from sdr_visualizer.cli.exit_codes import (
     INPUT_VALIDATION_ERROR,
     RUNTIME_ERROR,
@@ -43,6 +44,7 @@ from sdr_visualizer.input.loader import STDIN_TOKEN, list_snapshot_candidates, l
 from sdr_visualizer.input.series import list_snapshot_series
 from sdr_visualizer.input.shell_out import shell_aa, shell_cja
 from sdr_visualizer.render.color_packs import COLOR_PACK_CODES
+from sdr_visualizer.render.data_payload import Payload
 from sdr_visualizer.render.renderer import build_payload_with_options, render_payload
 
 # Q4 (1.0.0): above the largest published tier the report is still valid, but its
@@ -82,11 +84,11 @@ _UNSAFE_FILENAME_RUN = re.compile(r"[^A-Za-z0-9._-]+")
 _STDIN_BASELINE_ERROR = "--compare-to does not accept stdin ('-'); pass a file or directory"
 
 
-class _ArgumentParser(argparse.ArgumentParser):
+class _ArgumentParser(argparse.ArgumentParser):  # noqa: TID251
     """Remap argparse's exit 2 to the public 0/1/3 CLI contract."""
 
     def error(self, message: str) -> None:  # type: ignore[override]
-        self.print_usage(sys.stderr)
+        self.print_usage(sys.stderr)  # noqa: TID251
         say(f"{self.prog}: error: {message}")
         raise SystemExit(INPUT_VALIDATION_ERROR)
 
@@ -99,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(
             "provide exactly one of: snapshot path/directory/'-', --dataview ID, or --rsid ID"
         )
-    for option in ("compare_to", "json", "output"):
+    for option in ("at", "compare_to", "dataview", "json", "output", "rsid"):
         # An unset shell variable arrives as an empty value.
         if getattr(args, option) == "":
             parser.error(f"--{option.replace('_', '-')} needs a value; it is empty")
@@ -150,12 +152,20 @@ def main(argv: list[str] | None = None) -> int:
 def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
     usage = None
     usage_output_path = None
+
+    def report(kind: str, text: str) -> None:
+        if kind == "info" and args.quiet:
+            return
+        prefix = "" if kind == "info" else f"{kind}: "
+        say(f"sdr-visualizer: {prefix}{text}")
+
     if live and not usage_enabled:
         for value in (args.output, args.json):
-            if value and not Path(value).parent.is_dir():
+            problem = _why_not_writable(Path(value)) if value else None
+            if problem:
                 # The same exit code as a failed write, but before the export.
                 say(
-                    f"sdr-visualizer: could not write {value}: its folder does not exist",
+                    f"sdr-visualizer: could not write {value}: {problem}",
                 )
                 return RUNTIME_ERROR
     try:
@@ -194,12 +204,10 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
             from sdr_visualizer.input.workspace_usage import load_workspace_usage
 
             usage = load_workspace_usage(args.workspace_usage)
-        if live:
-            _check_before_live_export(args)
+        baseline = _check_before_live_export(args) if live else None
         trend = None
         if args.trend:
             impl, trend, contributing_impls = _load_trend(args)
-            baseline = None
         else:
             snapshot, source = _load(args)
             impl = build_implementation(
@@ -209,7 +217,8 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
             )
             if args.compare_to:
                 _require_every_kind(impl, source=source)
-            baseline = _load_baseline(args, impl) if args.compare_to else None
+                baseline = baseline or _read_baseline(args)
+                _check_baseline(args, baseline, impl)
             contributing_impls = [impl, *([baseline] if baseline is not None else [])]
         output_path = _resolve_output_path(args.output, impl.instance_id)
         json_output_path = Path(args.json) if args.json else None
@@ -224,15 +233,12 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
                     else output_path.with_name(output_path.stem + ".workspace-usage.json")
                 )
                 outputs.append(("Workspace usage output", usage_output_path))
+            from sdr_visualizer.cli import workspace_usage as usage_cli
+
             usage_cli.validate_destinations(outputs, _protected_input_paths(args), args)
         if args.collect_workspace_usage:
+            from sdr_visualizer.cli import workspace_usage as usage_cli
             from sdr_visualizer.usage.collector import collect_workspace_usage
-
-            def report(kind: str, text: str) -> None:
-                if kind == "info" and args.quiet:
-                    return
-                prefix = "" if kind == "info" else f"{kind}: "
-                say(f"sdr-visualizer: {prefix}{text}")
 
             bound = collect_workspace_usage(
                 impl,
@@ -277,13 +283,13 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
         if trend is not None:
             payload["trend"] = trend
         count = payload["meta"]["component_count"]
-        if count > EXTREME_SIZE_WARNING:
+        if isinstance(count, int) and count > EXTREME_SIZE_WARNING:
             say(
                 f"sdr-visualizer: warning: {count:,} components — the report is "
                 "valid but degrades at this size; the graph view stays behind its "
                 "opt-in (--max-graph-nodes)",
             )
-        if args.collect_workspace_usage:
+        if args.collect_workspace_usage and usage is not None:
             usage, html, json_text = _render_collected(args, impl, payload, usage, report)
         else:
             html, json_text = _render_outputs(args, payload)
@@ -308,8 +314,10 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
         return RUNTIME_ERROR
 
     if usage_enabled:
+        from sdr_visualizer.cli import workspace_usage as usage_cli
+
         artifacts = [(output_path, html, False)]
-        if json_output_path is not None:
+        if json_output_path is not None and json_text is not None:
             artifacts.append((json_output_path, json_text, False))
         if usage_output_path is not None:
             artifacts.append((usage_output_path, _evidence_text(usage), True))
@@ -356,7 +364,7 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
     return SUCCESS
 
 
-def _render_outputs(args: argparse.Namespace, payload: dict) -> tuple[str, str | None]:
+def _render_outputs(args: argparse.Namespace, payload: Payload) -> tuple[str, str | None]:
     """Return the HTML, and the full report JSON when a report with usage needs it."""
     html = render_payload(payload, title=args.title, color_pack=args.color_pack)
     if not args.json or "workspace_usage" not in payload:
@@ -371,7 +379,13 @@ def _render_outputs(args: argparse.Namespace, payload: dict) -> tuple[str, str |
     return html, json_text
 
 
-def _render_collected(args, impl, payload, usage, report) -> tuple[dict, str, str | None]:
+def _render_collected(
+    args: argparse.Namespace,
+    impl: Implementation,
+    payload: Payload,
+    usage: dict[str, object],
+    report: Callable[[str, str], None],
+) -> tuple[dict[str, object], str, str | None]:
     """Render a report with new usage. Shorten the project lists if it is too large.
 
     The limit of a report depends on its size tier, its title and its comparison
@@ -407,13 +421,15 @@ def _render_collected(args, impl, payload, usage, report) -> tuple[dict, str, st
     return usage, *_render_outputs(args, payload)
 
 
-def _evidence_text(usage) -> str:
+def _evidence_text(usage: object) -> str:
     # Binding already held this envelope to the 2 MiB replay input cap in a
     # wider JSON spelling, so the compact file can be replayed.
     return json.dumps(usage, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n"
 
 
-def _keep_evidence_after_size_refusal(exc, usage, usage_output_path) -> int:
+def _keep_evidence_after_size_refusal(
+    exc: Exception, usage: object, usage_output_path: Path
+) -> int:
     """Save collected evidence when only the finished HTML or JSON is over its limit.
 
     The evidence passed its own checks and its destination was verified before
@@ -577,19 +593,33 @@ def _encodable(text: str) -> bool:
     return True
 
 
-def _check_before_live_export(args: argparse.Namespace) -> None:
-    """Report option errors before a live export, which can take minutes."""
-    if args.compare_to is not None:
-        if args.compare_to == STDIN_TOKEN:
-            raise InvalidSnapshotError(_STDIN_BASELINE_ERROR)
-        if not Path(args.compare_to).exists():
-            raise InvalidSnapshotError(f"snapshot path not found: {args.compare_to}")
+def _why_not_writable(path: Path) -> str | None:
+    """Say why no file can be written there, as far as that is known before the write."""
+    try:
+        if path.is_dir():
+            return "it is a folder"
+        if not path.parent.is_dir():
+            return "its folder does not exist"
+        path.lstat()
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return "it is not a valid filename"
+    return None
+
+
+def _check_before_live_export(args: argparse.Namespace) -> Implementation | None:
+    """Report option errors before a live export, which can take minutes.
+
+    Return the baseline, because only a complete read shows that it can be used."""
+    baseline = _read_baseline(args) if args.compare_to is not None else None
     json_output = Path(args.json) if args.json else None
     if args.output:
         _validate_output_destinations(Path(args.output), json_output, _protected_input_paths(args))
+    return baseline
 
 
-def _load(args: argparse.Namespace) -> tuple[dict, str]:
+def _load(args: argparse.Namespace) -> tuple[dict[str, object], str]:
     if args.dataview or args.rsid:
         if args.at:
             _report_unused_at(args)
@@ -620,8 +650,8 @@ def _report_unused_at(args: argparse.Namespace) -> None:
     )
 
 
-def _load_baseline(args: argparse.Namespace, impl: Implementation) -> Implementation:
-    """Load and validate the --compare-to baseline.
+def _read_baseline(args: argparse.Namespace) -> Implementation:
+    """Load the --compare-to baseline.
 
     Raised InvalidSnapshotError maps to exit 3 in main()'s except clause."""
     if args.compare_to == STDIN_TOKEN:
@@ -633,6 +663,13 @@ def _load_baseline(args: argparse.Namespace, impl: Implementation) -> Implementa
     snapshot, source = load_snapshot(args.compare_to, at=compare_at)
     baseline = build_implementation(snapshot, source=source, platform=args.platform)
     _require_every_kind(baseline, source=source)
+    return baseline
+
+
+def _check_baseline(
+    args: argparse.Namespace, baseline: Implementation, impl: Implementation
+) -> None:
+    """Refuse a baseline of another platform or instance."""
     if baseline.platform != impl.platform:
         raise InvalidSnapshotError(
             f"--compare-to platform mismatch: baseline is {baseline.platform}, "
@@ -651,10 +688,9 @@ def _load_baseline(args: argparse.Namespace, impl: Implementation) -> Implementa
             f"({baseline.instance_id} vs "
             f"{impl.instance_id}); --allow-instance-mismatch set",
         )
-    return baseline
 
 
-def _load_trend(args: argparse.Namespace) -> tuple[Implementation, dict, list[Implementation]]:
+def _load_trend(args: argparse.Namespace) -> tuple[Implementation, Trend, list[Implementation]]:
     """Load, adapt, and validate a single-implementation --trend series.
 
     Returns the newest implementation, trend payload, and accepted series. The
@@ -665,7 +701,7 @@ def _load_trend(args: argparse.Namespace) -> tuple[Implementation, dict, list[Im
     newest: Implementation | None = None
 
     def select_implementation(
-        snapshot: dict,
+        snapshot: dict[str, object],
         source: str,
     ) -> Implementation | None:
         nonlocal newest
@@ -736,7 +772,7 @@ def _identity_only(impl: Implementation) -> Implementation:
     )
 
 
-def _build_parser() -> argparse.ArgumentParser:
+def _build_parser() -> argparse.ArgumentParser:  # noqa: TID251
     p = _ArgumentParser(
         prog="sdr-visualizer",
         description="Generate a visual catalog of an Adobe CJA / AA implementation.",

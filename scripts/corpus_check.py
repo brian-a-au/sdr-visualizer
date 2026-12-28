@@ -84,7 +84,7 @@ def _check_one(path: Path, *, check_budgets: bool) -> tuple[str | None, str]:
         payload = build_payload_with_options(impl)
     except (InvalidSnapshotError, UnknownPlatformError) as exc:
         return f"rejected by pipeline: {exc}", ""
-    except Exception as exc:  # noqa: BLE001 — a crash IS the finding
+    except Exception as exc:
         return f"crashed: {type(exc).__name__}: {exc}", ""
     try:
         json.dumps(payload, allow_nan=False)
@@ -96,7 +96,7 @@ def _check_one(path: Path, *, check_budgets: bool) -> tuple[str | None, str]:
         html = render_payload(payload)
     except (InvalidSnapshotError, UnknownPlatformError) as exc:
         return f"rejected by pipeline: {exc}", ""
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         return f"crashed: {type(exc).__name__}: {exc}", ""
     match = _SDR_DATA_RE.search(html)
     if match is None:
