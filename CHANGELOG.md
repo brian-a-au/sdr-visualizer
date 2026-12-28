@@ -23,9 +23,9 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 - A live run now checks the output paths and the `--compare-to` file before it starts
   the exporter. Before, it found a folder in place of a file, or a baseline that it
   could not read, only after the export, and the exported data was lost.
-- A snapshot path or `--compare-to` path that is too long for the system now gives the
-  usual "not found" message and exit code 3. On Python 3.11 to 3.13 it ended with
-  "unexpected error" and exit code 1.
+- A snapshot path or `--compare-to` path that is too long for the system, or in a
+  folder that you cannot open, now gives the usual "not found" message and exit code 3.
+  On Python 3.11 to 3.13 it ended with "unexpected error" and exit code 1.
 - Anatomy now shows a plain number in a formula as that number. Before, it showed
   "Unrecognized".
 - The lineage command now refuses a discovery file that has the same key twice in one

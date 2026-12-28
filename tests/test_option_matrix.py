@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import signal
@@ -615,3 +616,39 @@ def test_a_difficult_path_never_breaks_the_catalog_command(
         if broken := _broken_rules(*run, allowed_codes={0, 3}, paths={"out.html"}):
             problems[kind] = broken
     assert problems == {}
+
+
+@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root opens all")
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["locked/x.json"],
+        ["locked/x.json", "--at", "2026-01-02"],
+        ["locked/x.json", "--trend"],
+        ["new.json", "--compare-to", "locked/x.json"],
+        ["new.json", "--json", "locked/y.json"],
+        ["new.json", "--output", "locked/y.html"],
+        ["new.json", "--workspace-usage", "locked/x.json", "--workspace-usage-org", "org"],
+        ["lineage", "--saved", "locked/x.json"],
+        ["lineage", "--saved", "lineage.json", "--output", "locked/y.html"],
+    ],
+    ids=" ".join,
+)
+def test_a_path_in_a_locked_folder_is_an_input_error(
+    argv: list[str], folder: Path, monkeypatch, capsys
+) -> None:
+    locked = folder / "locked"
+    locked.mkdir()
+    shutil.copy(folder / "new.json", locked / "x.json")
+    command = main.main
+    if argv[0] == "lineage":
+        command, argv = lineage.main, argv[1:]
+    if "--output" not in argv:
+        argv = [*argv, "--output", "out.html"]
+    locked.chmod(0)
+    try:
+        code, text, written = _run(command, argv, folder, monkeypatch, capsys)
+    finally:
+        locked.chmod(0o755)
+    assert "unexpected error" not in text and "Traceback" not in text
+    assert (code, written) == (3, {}), text
