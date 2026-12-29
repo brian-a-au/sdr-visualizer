@@ -846,6 +846,30 @@ def test_lists_are_shortened_until_the_report_fits(tmp_path, many_projects, caps
     assert main(replay + ["--output", str(tmp_path / "replay.html")]) == 0
 
 
+def test_a_replay_with_less_room_shortens_the_lists_again(tmp_path, many_projects, capsys):
+    args = command(tmp_path)
+    assert main(args) == 0
+    saved = tmp_path / "report.workspace-usage.json"
+    before = saved.read_bytes()
+    listed = len(json.loads(before)["results"][0]["projects"])
+    capsys.readouterr()
+
+    # Any option can leave less room than the collection had, here a long title.
+    replay = [args[0], "--workspace-usage", str(saved), "--workspace-usage-org", "org"]
+    replay += ["--title", "x" * 300_000, "--output", str(tmp_path / "replay.html")]
+    assert main(replay) == 0
+
+    assert "the report was over its size limit; " in capsys.readouterr().err
+    shown = extract_payload((tmp_path / "replay.html").read_text())["workspace_usage"]["evidence"]
+    for record in shown["results"]:
+        count = len(record["projects"])
+        assert 0 < count < listed
+        assert record["limitations"][-1].startswith(f"Only {count} of 200 matching projects")
+    # Only the report has shorter lists. The saved file is the user's evidence.
+    assert saved.read_bytes() == before
+    assert not (tmp_path / "replay.workspace-usage.json").exists()
+
+
 @pytest.mark.parametrize("refusals", [2, 3])
 def test_the_html_and_the_json_can_each_ask_for_shorter_lists(
     tmp_path, many_projects, monkeypatch, refusals

@@ -390,8 +390,17 @@ in 200 projects each. It then keeps every component and shortens the longest
 project lists to one common length, in project ID order. Each shortened component
 states how many projects matched, and the run prints a warning. The same happens
 when the finished HTML or full report JSON is over its own limit. The sidecar
-holds the same shortened lists as the report, so you can replay it. A supplied
-usage file over a limit still rejects.
+holds the same shortened lists as the report, so you can replay it.
+
+When one project for each component is already too much, e.g., 2,000 components
+that each match a project with a very long name, the run also cuts long project
+names to 80, 40 or 20 characters. The project IDs stay whole, the report says
+that names are cut, and the run prints a warning.
+
+A replay shortens the lists and names in its report in the same way when its
+options leave less room than the collection had, e.g., without `--compare-to`.
+It does not change the supplied file. A supplied usage file that is itself over
+a limit of the table still rejects.
 
 When the checked scope holds more than 1,000 projects, or their definitions are
 larger than 64 MiB, the run reads only a part of them. It then prints a warning,
@@ -435,7 +444,7 @@ each `<` in the usage data as one byte too, so names or IDs with many `<`
 characters do not put a report over its limit. The escape adds five bytes for
 each such `<`, so the written file can be up to 15,728,640 bytes over the
 limit. Full report JSON has
-the same 16,000,000-byte cap. Oversized supplied evidence rejects without
+the same 16,000,000-byte cap. A supplied usage file over its own limits rejects without
 truncation and asks for a narrower scope. No-usage acceptance behavior is unchanged.
 
 The HTML limit comes from the number of components and reference edges in the
@@ -443,9 +452,9 @@ snapshot, not from the usage scope. A narrower usage scope makes the evidence
 smaller, but it does not change the limit. A snapshot whose own report is
 large for its tier can still put a report with usage over the limit.
 
-A collection run first shortens its project lists to fit these limits. When the
-HTML or the full report JSON is still over its limit, or when a replay is over
-it, the run stops with exit 3 and writes no report. If the run collected usage with
+A run with usage first shortens its project lists to fit these limits. When the
+HTML or the full report JSON is still over its limit, the run stops with exit 3
+and writes no report. If the run collected usage with
 `--collect-workspace-usage`, it still writes the usage sidecar, and it prints
 the path of that file. The collection is then not lost. If that write fails,
 the run stops with exit 1.
@@ -462,7 +471,7 @@ The kept sidecar has two limits:
   the file.
 
 To make the usage itself smaller, collect again with a narrower component or
-project scope. A replay that is over the limit writes no file. When the
+project scope. A replay that cannot fit its limit writes no file. When the
 normalized usage is over its own 3,145,728-byte cap, the run writes no file at
 all, because that sidecar could never be replayed.
 
