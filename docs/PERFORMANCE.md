@@ -240,6 +240,10 @@ uv run playwright install chromium
 uv run python scripts/perf_browser_check.py
 ```
 
+Functional browser tests cover Chromium and WebKit. The Chromium-only performance
+gate measures all four component tiers; this is not a timing guarantee for every
+branded browser.
+
 CI runs `perf_check.py` after `pytest` in the test job. On a pull request, the browser
 gate runs in the `browser (chromium)` job after the browser functional tests, while
 `browser (webkit)` runs the same tests on WebKit. The required check `browser-perf`

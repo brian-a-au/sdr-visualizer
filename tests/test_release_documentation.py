@@ -28,18 +28,21 @@ def test_readme_distinguishes_saved_and_live_input_contracts():
         "Saved snapshots",
         "Live CJA",
         "Live AA",
-        "--include-all-inventory",
         "authentication",
         "PATH",
         "generator may require a newer Python version",
     ):
         assert phrase in readme
-    assert "cja_auto_sdr dv_prod_web --format json --output - | sdr-visualizer -" not in readme
+    assert "docs/CATALOG.md#live-modes" in readme
+    catalog = (REPO / "docs" / "CATALOG.md").read_text(encoding="utf-8")
+    assert "--include-all-inventory" in catalog
+    for text in (readme, catalog):
+        assert "cja_auto_sdr dv_prod_web --format json --output - | sdr-visualizer -" not in text
 
 
-def test_readme_scopes_aa_live_mode_to_the_normalized_catalog():
-    readme = (REPO / "README.md").read_text(encoding="utf-8")
-    live_modes = readme.split("## Live modes", 1)[1].split("## Optional Workspace", 1)[0]
+def test_catalog_guide_scopes_aa_live_mode_to_the_normalized_catalog():
+    catalog = (REPO / "docs" / "CATALOG.md").read_text(encoding="utf-8")
+    live_modes = catalog.split("## Live modes", 1)[1].split("### Credentials", 1)[0]
     live_aa = " ".join(live_modes.split("Live AA mode uses", 1)[1].split())
 
     assert "reads the generator's JSON snapshot from stdout" in live_aa
@@ -49,18 +52,15 @@ def test_readme_scopes_aa_live_mode_to_the_normalized_catalog():
     assert "complete inventory" not in live_aa
 
 
-def test_readme_describes_navigation_and_browser_evidence_precisely():
-    readme = (REPO / "README.md").read_text(encoding="utf-8")
-
-    for phrase in (
-        "two base top-level views",
-        "conditional top-level view",
-        "contextual detail",
-        "100 / 500 / 1,000 / 10,000",
-        "Chromium and WebKit",
-        "Chromium-only",
+def test_navigation_and_browser_evidence_are_described_precisely():
+    for name, phrases in (
+        ("README.md", ("two base top-level views", "one conditional top-level view")),
+        ("docs/CATALOG.md", ("contextual detail content, not separate navigation",)),
+        ("docs/PERFORMANCE.md", ("Chromium and WebKit", "Chromium-only")),
     ):
-        assert phrase in readme
+        text = " ".join((REPO / name).read_text(encoding="utf-8").split())
+        for phrase in phrases:
+            assert phrase in text, (name, phrase)
 
 
 def test_readme_troubleshooting_covers_public_failure_modes_and_safe_sharing():
@@ -452,8 +452,22 @@ def test_release_matrix_has_one_row_for_each_closure_requirement():
         needed = rows[0].strip().strip("|").split(" | ")[2]
         assert needed.startswith(("every tier", "minor when", "full")), rows[0]
     template = (REPO / "docs" / "RELEASE_EVIDENCE_TEMPLATE.md").read_text(encoding="utf-8")
-    for number in range(1, 38):
-        assert len(re.findall(rf"^\| R{number} ", template, flags=re.MULTILINE)) == 1
+    names = re.findall(r"^\| (R\d+ [^|]+) \|", full, flags=re.MULTILINE)
+    assert re.findall(r"^\| (R\d+ [^|]+) \| pending \|$", template, flags=re.MULTILINE) == names
+
+
+def test_the_checklist_names_sections_that_the_template_has():
+    """The checklist keeps the rules and sends the reader to the template for the forms."""
+    template = (REPO / "docs" / "RELEASE_EVIDENCE_TEMPLATE.md").read_text(encoding="utf-8")
+    for name in (
+        "Candidate identity",
+        "Assigned roles",
+        "Fresh and historical corpus aggregate",
+        "Authoritative artifact and retention",
+        "Historical findings",
+    ):
+        assert f'"{name}"' in _releasing(), name
+        assert f"\n## {name}\n" in template, name
 
 
 def test_release_rubric_freezes_durable_record_and_four_reopen_classes():
@@ -475,11 +489,9 @@ def test_release_rubric_freezes_durable_record_and_four_reopen_classes():
     assert "v1.0.6 closure patch" not in _releasing()
 
 
-def test_release_rubric_covers_documentation_patch_public_surfaces_generically():
+def test_release_rubric_covers_public_surfaces_generically():
     full = _section(_releasing(), "Full tier")
 
-    for number in range(1, 16):
-        assert len(re.findall(rf"^\| P{number} ", full, flags=re.MULTILINE)) == 1
     for phrase in (
         "current candidate version",
         "wheel and source distribution long descriptions",
@@ -513,13 +525,13 @@ def test_generated_examples_embed_the_current_project_version():
         assert extract_payload(html)["meta"]["visualizer_version"] == version, name
 
 
-def test_readme_performance_section_matches_enforced_browser_tiers():
+def test_readme_performance_section_names_the_published_limits():
     text = (REPO / "README.md").read_text(encoding="utf-8")
-    section = text.split("## Performance budget", 1)[1].split("\n## ", 1)[0]
-    browser = section.split("Browser-measured budgets", 1)[1].split(".", 1)[0]
-    for tier in ("100", "500", "1,000", "10,000"):
-        assert tier in browser
-    assert "tier table above" not in text
+    section = " ".join(text.split("## Performance budget", 1)[1].split("\n## ", 1)[0].split())
+    performance = " ".join((REPO / "docs/PERFORMANCE.md").read_text(encoding="utf-8").split())
+    assert "up to 10,000 components and 8,000 reference edges" in section
+    assert "through 10,000 components and 8,000 reference edges" in performance
+    assert "docs/PERFORMANCE.md" in section
 
 
 def test_the_tag_publishes_and_no_document_asks_for_an_approval():

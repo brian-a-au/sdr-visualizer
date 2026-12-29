@@ -4,6 +4,12 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- The README is shorter, and the CJA lineage command comes right after the first
+  report. The details of the live modes, the report views and the color packs are in
+  the new [catalog guide](docs/CATALOG.md).
+
 ### Fixed
 
 - The documents now agree with the code again. The main corrections are:

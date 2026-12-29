@@ -19,6 +19,8 @@ Read these documents for the area you are changing:
 - [Product contract](docs/PRODUCT_CONTRACT.md): supported inputs, stable public
   surfaces, integrity/resource bounds, confidentiality, and compatibility. Read
   before changing public behavior; do not silently expand or weaken the contract.
+- [Catalog guide](docs/CATALOG.md): live modes, report views, comparison and trend
+  rules, and color packs, for users.
 - [Architecture](docs/ARCHITECTURE.md): data flow, module responsibilities, and
   adding views or platforms.
 - [Adapter guide](docs/ADAPTER_GUIDE.md): snapshot shapes and sibling parity.
