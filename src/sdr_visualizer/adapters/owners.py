@@ -64,6 +64,9 @@ def _field_text(value: object) -> str | None:
 
 
 def _scalar_text(value: object) -> str | None:
+    """Return text or a number as text, as `_present` in the adapters does."""
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        return None
     if isinstance(value, float) and not math.isfinite(value):
         return None
-    return str(value) if value and isinstance(value, (str, int, float)) else None
+    return str(value) if value else None

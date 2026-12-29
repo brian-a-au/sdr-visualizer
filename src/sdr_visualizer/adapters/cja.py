@@ -42,19 +42,14 @@ def adapt(snapshot: dict[str, object], *, source: str = "<unknown>") -> Implemen
     metrics_raw = _require_list(snapshot, "metrics")
     dimensions_raw = _require_list(snapshot, "dimensions")
 
-    instance_id = (
-        metadata.get("Data View ID") or metadata.get("data_view_id") or metadata.get("dataViewId")
-    )
+    instance_id = _first_present(metadata, "Data View ID", "data_view_id", "dataViewId")
     if not instance_id:
         raise InvalidSnapshotError(
             "snapshot metadata is missing 'Data View ID'; not a CJA snapshot?"
         )
 
     instance_name = (
-        _present(metadata.get("Data View Name"))
-        or _present(metadata.get("data_view_name"))
-        or _present(metadata.get("dataViewName"))
-        or instance_id
+        _first_present(metadata, "Data View Name", "data_view_name", "dataViewName") or instance_id
     )
     snapshot_taken_at = (
         metadata.get("Generation Timestamp")
@@ -70,7 +65,7 @@ def adapt(snapshot: dict[str, object], *, source: str = "<unknown>") -> Implemen
     else:
         snapshot_taken_at = None
 
-    adapter_version = metadata.get("Tool Version") or metadata.get("tool_version") or "unknown"
+    adapter_version = _first_present(metadata, "Tool Version", "tool_version") or "unknown"
 
     metrics = [
         _component_from_record(r, "metric", index=index) for index, r in enumerate(metrics_raw)
@@ -85,11 +80,11 @@ def adapt(snapshot: dict[str, object], *, source: str = "<unknown>") -> Implemen
 
     return Implementation(
         platform="cja",
-        instance_id=str(instance_id),
-        instance_name=str(instance_name),
+        instance_id=instance_id,
+        instance_name=instance_name,
         snapshot_taken_at=snapshot_taken_at,
         snapshot_source=source,
-        adapter_version=str(adapter_version),
+        adapter_version=adapter_version,
         metrics=metrics,
         dimensions=dimensions,
         segments=segments,
@@ -115,16 +110,16 @@ def _component_from_record(
             f"got {type(record).__name__}"
         )
 
-    component_id = record.get("id") or record.get("component_id") or record.get("metric_id")
+    component_id = _first_present(record, "id", "component_id", "metric_id")
     if not component_id:
         raise InvalidSnapshotError(
             f"{context}: {component_type} record is missing 'id' "
             "(required identifier key: 'id', 'component_id', or 'metric_id')"
         )
 
-    name = _present(record.get("name")) or _present(record.get("title")) or component_id
+    name = _first_present(record, "name", "title") or component_id
     description = _normalize_description(record.get("description"))
-    data_type = _present(record.get("dataType")) or _present(record.get("type"))
+    data_type = _first_present(record, "dataType", "type")
     polarity = _normalize_polarity(record.get("polarity"))
 
     handled = {
@@ -145,11 +140,11 @@ def _component_from_record(
     platform_specific = {k: v for k, v in record.items() if k not in handled}
 
     return Component(
-        id=str(component_id),
-        name=str(name),
+        id=component_id,
+        name=name,
         description=description,
         component_type=component_type,  # type: ignore[arg-type]
-        data_type=_optional_str(data_type),
+        data_type=data_type,
         polarity=polarity,
         created_at=_optional_timestamp(record.get("created") or record.get("created_at")),
         modified_at=_optional_timestamp(record.get("modified") or record.get("modified_at")),
@@ -177,14 +172,14 @@ def _derived_field_from_record(record: dict[str, object], *, index: int | None =
         raise InvalidSnapshotError(
             f"{context}: expected derived field record to be an object, got {type(record).__name__}"
         )
-    component_id = record.get("component_id") or record.get("id")
+    component_id = _first_present(record, "component_id", "id")
     if not component_id:
         raise InvalidSnapshotError(
             f"{context}: derived field record is missing 'component_id' "
             "(required identifier key: 'component_id' or 'id')"
         )
 
-    name = _present(record.get("component_name")) or _present(record.get("name")) or component_id
+    name = _first_present(record, "component_name", "name") or component_id
     description = _normalize_description(record.get("description"))
     handled = {
         "component_id",
@@ -206,13 +201,11 @@ def _derived_field_from_record(record: dict[str, object], *, index: int | None =
         )
 
     return Component(
-        id=str(component_id),
-        name=str(name),
+        id=component_id,
+        name=name,
         description=description,
         component_type="derived_field",
-        data_type=_optional_str(
-            _present(record.get("output_type")) or _present(record.get("inferred_output_type"))
-        ),
+        data_type=_first_present(record, "output_type", "inferred_output_type"),
         polarity=None,
         created_at=_optional_timestamp(record.get("created") or record.get("created_at")),
         modified_at=_optional_timestamp(record.get("modified") or record.get("modified_at")),
@@ -242,14 +235,14 @@ def _calc_metric_from_record(
         raise InvalidSnapshotError(
             f"{context}: expected calculated metric record to be an object, got {type(record).__name__}"
         )
-    metric_id = record.get("metric_id") or record.get("id")
+    metric_id = _first_present(record, "metric_id", "id")
     if not metric_id:
         raise InvalidSnapshotError(
             f"{context}: calculated metric record is missing 'metric_id' "
             "(required identifier key: 'metric_id' or 'id')"
         )
 
-    name = _present(record.get("metric_name")) or _present(record.get("name")) or metric_id
+    name = _first_present(record, "metric_name", "name") or metric_id
     description = _normalize_description(record.get("description"))
     formula = _parse_definition_json(
         record.get("definition_json"),
@@ -270,8 +263,8 @@ def _calc_metric_from_record(
     attribution_model, allocation = _extract_attribution(formula)
 
     return CalculatedMetric(
-        id=str(metric_id),
-        name=str(name),
+        id=metric_id,
+        name=name,
         description=description,
         formula=formula,
         formula_text=formula_text,
@@ -331,14 +324,14 @@ def _segment_from_record(record: dict[str, object], *, index: int | None = None)
         raise InvalidSnapshotError(
             f"{context}: expected segment record to be an object, got {type(record).__name__}"
         )
-    segment_id = record.get("segment_id") or record.get("id")
+    segment_id = _first_present(record, "segment_id", "id")
     if not segment_id:
         raise InvalidSnapshotError(
             f"{context}: segment record is missing 'segment_id' "
             "(required identifier key: 'segment_id' or 'id')"
         )
 
-    name = _present(record.get("segment_name")) or _present(record.get("name")) or segment_id
+    name = _first_present(record, "segment_name", "name") or segment_id
     description = _normalize_description(record.get("description"))
     definition = _parse_definition_json(
         record.get("definition_json"),
@@ -354,8 +347,8 @@ def _segment_from_record(record: dict[str, object], *, index: int | None = None)
     references = list(dict.fromkeys(ref for refs in reference_types.values() for ref in refs))
 
     return Segment(
-        id=str(segment_id),
-        name=str(name),
+        id=segment_id,
+        name=name,
         description=description,
         definition=definition,
         nesting_depth=nesting_depth,
@@ -439,18 +432,6 @@ def _version_tuple(value: str) -> tuple[int, ...] | None:
         return tuple(int(p) for p in parts)
     except ValueError:
         return None
-
-
-def _optional_str(value: object) -> str | None:
-    """Coerce an optional scalar (data_type) to a string, or None.
-
-    cja_auto_sdr's dataType/output_type fields are declared str|None in the
-    internal model but the raw export can carry a truthy non-string scalar; a
-    bare passthrough leaks that shape straight into the payload (fuzz-surfaced:
-    $.components[*].data_type). Falsy input (including 0) stays None rather than
-    becoming the string "0" — matching the pre-existing `str(x) if x else None`
-    pattern this helper replaces."""
-    return str(value) if value else None
 
 
 def _optional_timestamp(value: object) -> str | None:
@@ -579,11 +560,23 @@ def _as_int(value: object) -> int:
         raise InvalidSnapshotError(f"expected an integer, got {type(value).__name__}") from exc
 
 
-def _present(value: object) -> object:
-    """Treat a non-finite float as missing; pandas writes NaN for empty cells."""
+def _present(value: object) -> str | None:
+    """Return text or a number as text; every other value is a missing one.
+
+    Pandas writes NaN for empty cells. A boolean, a list or an object names nothing,
+    and its Python repr would only look like a name. Behavior-identical to
+    sdr-grader's copy.
+    """
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        return None
     if isinstance(value, float) and not math.isfinite(value):
         return None
-    return value
+    return str(value) if value else None
+
+
+def _first_present(record: dict[str, object], *keys: str) -> str | None:
+    """Return the first of several spellings of a field that has a value."""
+    return next(filter(None, (_present(record.get(key)) for key in keys)), None)
 
 
 def _record_context(collection: str, index: int | None) -> str:

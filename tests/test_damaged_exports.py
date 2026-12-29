@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 import math
-import re
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -56,40 +55,6 @@ WRONG_VALUES: dict[str, Any] = {
     "half-character": "a\ud800b",
     "json-half-character": '["a\\ud800b"]',
 }
-# These cells become text with str(), also when they hold a list, an object, True or NaN.
-# The adapters of sdr-grader do the same, so both must change together
-# (docs/ADAPTER_GUIDE.md, "Vendoring parity"). The list can only get shorter: a path that
-# is fixed and still here fails the test, and so does a new one.
-KNOWN_GAP_KINDS = {"true", "nan", "infinity", "list", "object"}
-KNOWN_GAPS = {
-    "cja": {
-        *("metadata.Data View ID", "metadata.Data View Name", "metadata.Tool Version"),
-        *(
-            f"{section}[].{name}"
-            for section in ("metrics", "dimensions")
-            for name in ("id", "name", "dataType", "owner", "owner.name")
-        ),
-        "derived_fields.fields[].component_id",
-        "derived_fields.fields[].component_name",
-        "derived_fields.fields[].inferred_output_type",
-        *(f"calculated_metrics.metrics[].{name}" for name in ("metric_id", "metric_name", "owner")),
-        *(f"segments.segments[].{name}" for name in ("segment_id", "segment_name", "owner")),
-    },
-    "aa": {
-        *("report_suite.rsid", "report_suite.name", "tool_version"),
-        *(
-            f"{section}[].{name}"
-            for section in ("dimensions", "metrics")
-            for name in ("id", "name", "type")
-        ),
-        *(
-            f"{section}[].{name}"
-            for section in ("segments", "calculated_metrics")
-            for name in ("id", "name", "owner_id")
-        ),
-    },
-}
-NAN_GAPS = re.compile(r"(?<!owner_)(id|ID|[Vv]ersion)$")
 # These are never valid text in a report, wherever they come from.
 PYTHON_TEXT = ("None", "nan", "inf", "True", "False", "[]", "{}")
 PYTHON_TEXT_FOUND = "Python text in the report"
@@ -216,16 +181,6 @@ def test_a_wrong_value_at_any_path_is_handled(platform: str, kind: str) -> None:
         problem = _problem(platform, snapshot, before)
         if problem:
             problems[path] = problem
-    if kind in KNOWN_GAP_KINDS:
-        gaps = {path for path, problem in problems.items() if problem.startswith(PYTHON_TEXT_FOUND)}
-        problems = {path: problem for path, problem in problems.items() if path not in gaps}
-        known = KNOWN_GAPS[platform]
-        if kind in ("nan", "infinity"):
-            # A spreadsheet writes NaN for an empty cell, and only these cells still show it.
-            known = {path for path in known if NAN_GAPS.search(path)}
-        assert gaps - known == set(), "Python text in the report"
-        if kind == "true":
-            assert KNOWN_GAPS[platform] - gaps == set(), "take the fixed paths out of KNOWN_GAPS"
     assert problems == {}
 
 

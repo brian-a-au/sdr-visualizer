@@ -205,9 +205,12 @@ The fixtures may diverge from sdr-grader's over time — the visualizer wants mo
   mirrored from sdr-grader `2b18cd1` and `82c742e` in 1.2.8.
 - `input.detect` — AA detection reads `report_suite` whenever that key is
   present, the same key choice as the AA adapter (sdr-grader `5736d46`).
-- `_present` — component, derived-field, calculated-metric and segment names
-  and component types (plus the AA report suite name) treat a non-finite float
-  as missing, because pandas writes NaN for an empty cell (sdr-grader `7cf980b`).
+- `_present` — returns text, or a number as text. NaN, a boolean, a list and an object
+  are missing values, so an ID, a name, a type, a tool version, a classification name or
+  an owner never becomes Python text such as `"{'x': 1}"` (sdr-grader `6ee6d8b`). The next
+  spelling of the field is used if there is one. A name falls back to the ID, and a
+  record or snapshot without a usable ID raises `InvalidSnapshotError`. `_first_present`
+  (CJA) reads the spellings in order. `_scalar_text` in `owners.py` has the same rule.
 - `_parse_tag_list` / `_parse_ref_list` — parse `tags` and reference fields
   that `cja_auto_sdr` ships as JSON-encoded list strings (`'["a"]'`) while
   tolerating native lists. Ordinary JSON syntax failures drop to `[]`;
@@ -230,7 +233,6 @@ The fixtures may diverge from sdr-grader's over time — the visualizer wants mo
 - `_optional_list` (AA) — an absent/null optional section is `[]`, but a present non-list value raises `InvalidSnapshotError` (a malformed export, not an empty one). CJA gets the same guarantee through `_section_records`.
 - `generator_version_warning` / `_version_tuple` / `TESTED_THROUGH_GENERATOR_VERSION` — the Q5 version-compat warning mechanism (1.0.0). The helper bodies are behavior-identical; the constant's *value* is per-platform and per-release by design (the newest generator version that release was validated against). A new value also needs new files in `tests/contracts/`; see `scripts/refresh_export_contract.py`.
 - `_optional_timestamp` — guards `created_at`/`modified_at`: keeps the value only if it's already a non-empty string, else `None`, so `_compact` drops a non-string timestamp (an epoch int, say) instead of leaking it into the payload. Present in both `cja.py` and `aa.py` here, and mirrored into the grader's copies of both adapters — a non-string timestamp is *missing*, not a value worth coercing to a numeric string.
-- `_optional_str` (CJA only) — guards `owner` and the derived-field `data_type` at the CJA record builders that previously passed them straight through unguarded (`str(x) if x else None`, the same pattern the metric/dimension `data_type` path already used). No grader-side mirror needed for `owner`: the grader's `_normalize_owner` (governance helper, see below) already returns text or `None`, so grader `owner` needs no additional guard. AA needs no `_optional_str` mirror either: its three `owner_id` builder sites and its one `data_type` site were already cast (`str(x) if x else None`) before this cycle.
 
 - Definition limits and string-only values — mirrored with
   [sdr-grader #179](https://github.com/brian-a-au/sdr-grader/pull/179):
