@@ -21,6 +21,7 @@ They run in this order, from the fastest to the slowest.
 | Option matrix | `tests/test_option_matrix.py` | An option that crashes, is ignored, writes over an input or breaks the published schema. The options come from the parsers. |
 | Snapshot folders | `tests/test_snapshot_folders.py` | A damaged file or an unusual filename that changes which snapshot is read. |
 | Documented limits | `tests/test_documented_limits.py` | Valid work that is refused because two limits do not fit together. |
+| Documents | `tests/test_documentation_accuracy.py` | A document that names an option, a limit, a module, a payload field or an error code that the code does not have, or leaves one out. |
 | Browser sweep | `tests/test_browser_sweep.py` | Text that is cut off or faint, lost keyboard focus, wrong links, a hidden control edge, in every view, at two widths, in light, dark and print. |
 | Workflow policy | `scripts/check_workflow_policy.py` | A job that skips one of these checks. |
 | The guards themselves | `tests/test_guardrails.py` | A rule that no longer fires, or a test file that no job runs. |

@@ -60,9 +60,8 @@ TOP_DENSE_EDGES = 6_900
 TOP_COMPARE_BUILD_BUDGET_S = XL_BUILD_BUDGET_S * 1.5
 TOP_COMPARE_SIZE_BUDGET_BYTES = XL_SIZE_BUDGET_BYTES + 500_000
 
-# Small tiers (the fixed CSS+JS+D3
-# overhead alone is ~340 KB, i.e. ~68% of the 100-component size budget,
-# so static-asset growth is exactly what these tiers watch).
+# Small tiers. The CSS, the JavaScript and D3 make up most of a small report,
+# so these tiers show when those files grow.
 CJA_SMALL = REPO / "tests" / "fixtures" / "cja_snapshot_small.json"
 SMALL_BUILD_BUDGET_S = 1.0
 SMALL_SIZE_BUDGET_BYTES = 500_000

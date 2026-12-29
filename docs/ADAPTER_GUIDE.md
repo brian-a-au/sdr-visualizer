@@ -2,7 +2,7 @@
 
 Adapters take a parsed JSON snapshot from one of the upstream SDR generators and produce a normalized `Implementation` (see `core/models.py`). Most analysis and rendering code operates against that normalized model. Adding a platform still requires updating every dispatch, public-contract, payload, UI, and test seam listed below.
 
-This document covers the two adapters shipped in v0.1 and what to do if you want to add a third.
+This document covers the CJA and AA snapshot adapters and what to do if you want to add a third.
 
 ## CJA (`adapters/cja.py`)
 
@@ -40,32 +40,19 @@ Reads the JSON output of [`cja_auto_sdr`](https://github.com/brian-a-au/cja_auto
 
 ### CJA generator version provenance
 
-The adapter reads `metadata["Tool Version"]` or `metadata["tool_version"]`
-when declared; otherwise `adapter_version` is `unknown` and no
-newer-than-tested warning is possible. The example above illustrates accepted
-version metadata, not a field guaranteed by the exporter.
+The adapter reads `metadata["Tool Version"]` or `metadata["tool_version"]`.
+`cja_auto_sdr` 3.17.0 and newer writes `Tool Version`. A snapshot from an older
+version does not have it, so its `adapter_version` is `unknown`, and no
+newer-than-tested warning is possible.
 
-Public source inspection at `cja_auto_sdr` **v3.12.12**, commit
-`73c3f60e531358d339828abbbb94bbb0afb69b0b`, confirms that its
-[catalog metadata builder](https://github.com/brian-a-au/cja_auto_sdr/blob/73c3f60e531358d339828abbbb94bbb0afb69b0b/src/cja_auto_sdr/generator.py#L1160-L1308)
-omits the generator version. The
-[JSON payload builder](https://github.com/brian-a-au/cja_auto_sdr/blob/73c3f60e531358d339828abbbb94bbb0afb69b0b/src/cja_auto_sdr/output/sdr/__init__.py#L507-L575)
-passes that metadata through without adding a version. There is no additional
-catalog field for the adapter to read in this version.
+The adapter does not infer a version from the locally installed exporter,
+timestamps, or inventory schema versions.
 
-The separate
-[run summary](https://github.com/brian-a-au/cja_auto_sdr/blob/73c3f60e531358d339828abbbb94bbb0afb69b0b/src/cja_auto_sdr/generator.py#L2516-L2530)
-and
-[diff snapshot format](https://github.com/brian-a-au/cja_auto_sdr/blob/73c3f60e531358d339828abbbb94bbb0afb69b0b/src/cja_auto_sdr/diff/models.py#L300-L375)
-record `tool_version`, but those are different artifacts. sdr-visualizer does
-not read a diff snapshot. Given one from either generator, it stops before the
-platform is chosen, with or without `--platform`, and names the SDR JSON file
-that the generator writes with `--format json`. It reads only top-level keys
-and echoes no value from the file. This mirrors sdr-grader #208. The catalog adapter
-does not join external provenance or infer a version from the locally installed
-exporter, timestamps, or inventory schema versions. Existing undeclared catalog
-snapshots remain `unknown`; exporter-side version metadata would be needed to
-make their generator version available at export time.
+The run summary and the diff snapshots of `cja_auto_sdr` are different files, and
+sdr-visualizer does not read them. Given a diff snapshot from either generator, it
+stops before the platform is chosen, with or without `--platform`, and names the
+SDR JSON file that the generator writes with `--format json`. It reads only
+top-level keys and echoes no value from the file. This mirrors sdr-grader #208.
 
 The tested-through marker comes from recorded validation with an exact upstream
 version and the historical compatibility corpus, as required by the
@@ -258,12 +245,13 @@ The fixtures may diverge from sdr-grader's over time — the visualizer wants mo
   `{}`, `""`, `0`, or `false`. The grader also rejects an absent or null
   required list; the visualizer has not adopted that stricter rule.
 
-**Not yet reviewed:** sdr-grader #63 (`9687fcc`) moved the grader's CJA
-reference reading to `_inventory_ref_list`, which merges definition references
-with exporter inventory fields and splits comma-separated tabular strings. The
-visualizer still reads references through `_parse_ref_list` and its typed
-`reference_types`. Whether to adopt #63 is an open reference-correctness
-question, not a defensive-coercion fix.
+**Different on purpose since sdr-grader #63 (`9687fcc`):** the grader reads CJA
+references from the definitions and from the lists of the exporter. The visualizer
+reads only the lists of the exporter, through `_parse_ref_list` and its typed
+`reference_types`. The missing links were fixed in `cja_auto_sdr` 3.16.0 instead.
+Exporters before 3.13.7 left some of these lists empty, so an older snapshot can
+show fewer links. The grader also splits a list that is text with commas. Whether
+the visualizer should do that too is an open question.
 
 **Different on purpose since sdr-grader #261 (`20d09fe`):** both AA adapters
 read the segment that a `segment` node names by `segment_id`, as `aa_auto_sdr`

@@ -136,10 +136,9 @@ credential profile, e.g., `sdr-visualizer --dataview dv_prod_web --profile
 client-a`. The generator reads the profile from `~/.cja/orgs` or `~/.aa/orgs`.
 
 sdr-visualizer runs the generator in the folder where you run the command.
-`cja_auto_sdr` 3.14.0 and newer reads a `.env` file from that folder or from
-one of its parent folders, and `aa_auto_sdr` 1.26.0 and newer reads a `.env`
-file from that folder. Such a file can change the credential that the
-generator uses. See the generator's own documentation for its lookup order.
+Both generators can read a `.env` file from that folder, and such a file can
+change the credential that they use. `cja_auto_sdr` 3.14 also looks in the
+parent folders. See the generator's own documentation for its lookup order.
 
 sdr-visualizer hides the generator's error output, because it can quote
 implementation names and owners. It shows only the generator's credential
@@ -207,7 +206,7 @@ for collection scopes, offline replay, identity binding, limits, and privacy.
 | `--profile NAME`          | Use a named credential profile for the live generator and for Workspace usage collection. |
 | `--title TEXT`            | Override the document title. |
 | `--color-pack CODE`       | Select `default`, `ADBE`, `OMTR`, or `BLUE` for HTML presentation (case-sensitive). |
-| `--exclude-orphans`       | Default the catalog's references filter to "Referenced" — hides components nothing depends on. |
+| `--exclude-orphans`       | Open the catalog with the References filter on **Has incoming references**, which hides components that nothing depends on. |
 | `--max-graph-nodes N`     | Override the 1,000-node graph-rendering threshold. |
 | `--platform cja\|aa`      | Override platform auto-detection. |
 | `--at TIMESTAMP`          | When path is a directory, pick the snapshot closest to (and not after) this timestamp. |
@@ -247,7 +246,7 @@ when printed.
 Every report has two base top-level views:
 
 1. **Catalog** — a searchable, filterable, sortable table of every component. Click a row to slide out a detail panel with description, properties, references, and anatomy.
-2. **Reference graph** — a force-directed view of every component and the edges between them; small implementations (under 20 components) use a static radial layout instead. Hover dims unrelated nodes; click opens the same detail panel; drag pins; pan/zoom.
+2. **Reference graph** — a force-directed view of the components and the edges between them. It opens with **Connected only**; choose **All nodes** to add the components without a connection. Small implementations (under 20 components) use a static radial layout instead. Hover dims unrelated nodes; click opens the same detail panel; drag pins; pan/zoom.
 
 Segment anatomy and calculated-metric anatomy are contextual detail content,
 not separate navigation destinations. They open from the Catalog detail panel.
@@ -321,7 +320,7 @@ synthetic reproduction in a public issue.
 
 From 1.0.0, [semantic versioning](https://semver.org) covers the surface below. Anything not listed is internal and may change in any release.
 
-**Catalog CLI (`sdr-visualizer`).** The argument set: the positional `path` (snapshot file, snapshot directory, or `-` for stdin), `--dataview`, `--rsid`, `--platform`, `--at`, `--compare-to`, `--trend`, `--allow-instance-mismatch`, `--output`, `--title`, `--color-pack`, `--exclude-orphans`, `--max-graph-nodes`, `--json`, `--quiet`, `--version`, `--profile`. Removing or repurposing any of these is a major bump; adding flags is a minor one.
+**Catalog CLI (`sdr-visualizer`).** The argument set: the positional `path` (snapshot file, snapshot directory, or `-` for stdin), `--dataview`, `--rsid`, `--platform`, `--at`, `--compare-to`, `--trend`, `--allow-instance-mismatch`, `--output`, `--title`, `--color-pack`, `--exclude-orphans`, `--max-graph-nodes`, `--json`, `--quiet`, `--version`, `--profile`, `--collect-workspace-usage`, `--workspace-usage`, `--workspace-usage-org`, `--workspace-usage-company`, `--workspace-usage-config`, `--workspace-usage-scope`, `--workspace-usage-project`, `--workspace-usage-component`, `--workspace-usage-output`. Removing or repurposing any of these is a major bump; adding flags is a minor one.
 
 **Catalog exit codes.** `0` success, `1` runtime error, `3` invalid input. `2` is never used.
 

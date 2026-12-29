@@ -31,6 +31,9 @@ Read these documents for the area you are changing:
 - [Guardrails](docs/GUARDRAILS.md): the checks that stop past bugs from coming back,
   and what to do when one fails. Read before you fix a bug or silence a check.
 - [Releasing](docs/RELEASING.md): candidate, publication, and announcement evidence.
+- [Dependabot](docs/DEPENDABOT_AUTOMATION.md): which updates merge with no person, and
+  how to update such a branch.
+- [README slideshow](docs/SHOWCASE.md): how to make the animation of the README again.
 
 ## Setup and everyday development
 

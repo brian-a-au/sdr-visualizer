@@ -51,46 +51,81 @@ boundary is enforced by renderer and payload tests.
 ```text
 src/sdr_visualizer/
 ├── cli/
-│   ├── main.py               # arguments, mode orchestration, safe output, exits
-│   └── exit_codes.py         # public 0 / 1 / 3 contract
+│   ├── main.py                    # arguments, mode orchestration, safe output, exits
+│   ├── exit_codes.py              # public 0 / 1 / 3 contract
+│   ├── workspace_usage.py         # Workspace usage options and staged output files
+│   ├── lineage.py                 # the separate cja-lineage command
+│   ├── lineage_output.py          # checked, complete-or-nothing write of the lineage report
+│   └── output_safety.py           # checks that an output is not also an input
 ├── core/
-│   ├── models.py             # normalized Implementation and component models
-│   ├── visualizer.py         # detect/adapt and ordinary visualization entry points
-│   ├── structure_limits.py   # iterative hostile-input depth/node budgets
-│   ├── collection_pause.py   # no garbage-collector passes in an offline build
+│   ├── models.py                  # normalized Implementation and component models
+│   ├── visualizer.py              # detect/adapt and ordinary visualization entry points
+│   ├── structure_limits.py        # iterative hostile-input depth/node budgets
+│   ├── collection_pause.py        # no garbage-collector passes in an offline build
+│   ├── interrupts.py              # termination signals stop the run and its child process
+│   ├── terminal.py                # control characters shown as text in messages
+│   ├── attribution.py             # attribution model of a calculated metric
+│   ├── workspace_usage.py         # contract and binding of Workspace usage
+│   ├── lineage.py                 # normalized CJA lineage model
 │   └── exceptions.py
 ├── input/
-│   ├── loader.py             # file, directory, stdin, and cutoff selection
-│   ├── series.py             # usable-snapshot trend selection and 60-window cap
-│   ├── detect.py             # CJA/AA top-level shape detection
-│   └── shell_out.py          # live cja_auto_sdr / aa_auto_sdr execution
+│   ├── loader.py                  # file, directory, stdin, and cutoff selection
+│   ├── series.py                  # usable-snapshot trend selection and 60-window cap
+│   ├── detect.py                  # CJA/AA top-level shape detection
+│   ├── shell_out.py               # live cja_auto_sdr / aa_auto_sdr execution
+│   ├── json_io.py                 # rejects a JSON object with a repeated key
+│   ├── workspace_usage.py         # saved Workspace usage file
+│   └── lineage_discovery.py       # saved or live CJA lineage discovery
 ├── adapters/
-│   ├── base.py               # adapter protocol
-│   ├── cja.py                # CJA snapshot → Implementation
-│   └── aa.py                 # AA snapshot → Implementation
+│   ├── base.py                    # adapter protocol
+│   ├── cja.py                     # CJA snapshot → Implementation
+│   ├── aa.py                      # AA snapshot → Implementation
+│   ├── owners.py                  # owner cell → display text
+│   └── cja_lineage.py             # lineage discovery → lineage model
 ├── analysis/
-│   ├── references.py         # graph edges and in/out degrees
-│   ├── segment_tree.py       # bounded segment anatomy tree
-│   ├── formula_tree.py       # bounded calculated-metric formula tree
-│   ├── diff.py               # typed, field-level snapshot comparison
-│   └── trend.py              # aggregate series and interval changes
+│   ├── references.py              # graph edges and in/out degrees
+│   ├── segment_tree.py            # bounded segment anatomy tree
+│   ├── formula_tree.py            # bounded calculated-metric formula tree
+│   ├── diff.py                    # typed, field-level snapshot comparison
+│   ├── trend.py                   # aggregate series and interval changes
+│   └── lineage_layout.py          # positions in the lineage diagram
+├── usage/
+│   ├── collector.py               # collection process, its limits, and the result
+│   ├── credential_source.py       # choice and description of the credential source
+│   ├── auth.py                    # credential values and SDK authentication
+│   ├── transport.py               # bounded requests to Adobe
+│   ├── aa_api.py                  # AA identity checks
+│   ├── cja_api.py                 # CJA identity checks
+│   ├── normalize.py               # the parts of a project that the matching may see
+│   ├── sdk_worker.py              # matching process without credentials or network
+│   ├── aa_sdk.py                  # AA matcher
+│   ├── cja_sdk.py                 # CJA matcher
+│   └── fit.py                     # shortens project lists and names to fit the limits
 └── render/
-    ├── data_payload.py       # sparse public payload
-    ├── trend_charts.py       # precomputed trend SVG geometry
-    ├── color_packs.py        # immutable semantic HTML color registry
-    ├── document.py           # JSON guard and templates of both HTML reports
-    ├── renderer.py           # self-contained catalog HTML
+    ├── data_payload.py            # sparse public payload
+    ├── trend_charts.py            # precomputed trend SVG geometry
+    ├── color_packs.py             # immutable semantic HTML color registry
+    ├── document.py                # JSON guard and templates of both HTML reports
+    ├── renderer.py                # self-contained catalog HTML
+    ├── workspace_usage.py         # Workspace usage display states and size limits
+    ├── lineage_payload.py         # lineage payload
+    ├── lineage_renderer.py        # self-contained lineage HTML
     ├── templates/
     │   ├── index.html.j2
     │   ├── catalog.html.j2
     │   ├── graph.html.j2
     │   ├── changes.html.j2
-    │   └── trend.html.j2
+    │   ├── trend.html.j2
+    │   └── cja_lineage.html.j2    # the whole lineage report
     └── static/
         ├── visualizer.css
-        ├── visualizer.js     # parent controller, other views, and URL state
-        ├── visualizer_trend.js # lazy Trend interval controller factory
-        └── d3.min.js         # the vendored parts of D3 v7 that the graph uses
+        ├── visualizer.js          # parent controller, other views, and URL state
+        ├── visualizer_trend.js    # lazy Trend interval controller factory
+        ├── d3.min.js              # the vendored parts of D3 v7 that the graph uses
+        ├── cja_lineage.css
+        ├── cja_lineage.js         # lineage lists, details, and controls
+        ├── cja_lineage_graph.js   # lineage diagram
+        └── cja_lineage_roles.js   # Connection role selection
 ```
 
 ## Design principles

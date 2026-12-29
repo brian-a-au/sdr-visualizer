@@ -91,7 +91,7 @@ catalog only. Graph and component counts exclude Workspace projects.
   "type":            "metric" | "dimension" | "derived_field",
   "name":            "Sessions",
   "description":     "Distinct sessions in the period.",          // omitted when absent
-  "data_type":       "integer" | "decimal" | "string",           // omitted when absent
+  "data_type":       "double",                                   // as exported; omitted when absent
   "derived_kind":   "dimension" | "metric",                      // omitted when absent
   "polarity":        "positive" | "negative" | "neutral",        // omitted when absent
   "tags":            ["custom", "approved"],
@@ -142,8 +142,8 @@ the field is absent.
   "name":               "Revenue per Visit",
   "description":        "...",
   "formula_text":       "Revenue / Visits",
-  "attribution_model":  "last-touch",                            // omitted when absent
-  "allocation":         "linear",                                // omitted when absent
+  "attribution_model":  "lastTouch",                             // omitted when absent
+  "allocation":         "visitors, 30 day lookback",             // omitted when absent
   "complexity_score":   42.0,
   "references":         ["metrics/revenue", "metrics/visits"],
   "tags":               ["finance"],                             // omitted when absent
@@ -156,8 +156,9 @@ the field is absent.
 }
 ```
 
-`attribution_model` and `allocation` come from the formula. CJA sets a model for
-each metric in it, so the two fields can hold several values, separated by `; `.
+`attribution_model` and `allocation` come from the formula. `allocation` holds the
+container and the lookback window of the model. Each metric in a formula can have its
+own model, so the two fields can hold several values, separated by `; `.
 Anatomy shows the model next to its metric.
 
 ## `graph`
@@ -172,7 +173,8 @@ Edges are directed (source → target), deduplicated by source/target pair, and
 only emitted when the target resolves within this snapshot. Exact IDs take
 precedence within the declared reference type. CJA also resolves the established
 `dimensions/` ↔ `variables/` alias using the entire suffix path and an exported
-dimension target; metric namespaces remain distinct. For CJA, a shortened reference
+dimension target; metric namespaces remain distinct. An AA formula can name another
+calculated metric with or without `metrics/`, and both spellings resolve. For CJA, a shortened reference
 may resolve to a unique inventory ID of that type: the part after the last
 slash, or after the last dot when the ID contains no slash. Untyped references
 require uniqueness across all component types. Legacy derived fields without a
@@ -231,7 +233,9 @@ and `meta.compared_to.taken_at`:
 
 `added` and `removed` entries contain `id`, `type`, and `name`. A `modified`
 entry also contains `fields`. Scalar changes use `{field, old, new}` records;
-list-valued changes use `{field, added, removed}` records.
+list-valued changes use `{field, added, removed}` records. A component whose type
+changed and whose ID did not is in `removed` with the old type and in `added` with
+the new one.
 
 A CJA derived field that also has a metric or dimension row with the same ID is
 one component here. It is added or removed once, as a `derived_field`. A
@@ -325,7 +329,8 @@ usable selected snapshot exists.
 }
 ```
 
-Each interval is a diff of adjacent snapshots. Its three change arrays contain
+`from` and `to` hold the capture times of the two snapshots. For a snapshot without a
+capture time, they hold its `source`. Each interval is a diff of adjacent snapshots. Its three change arrays contain
 component IDs only; the browser materializes those IDs lazily when the interval
 is expanded.
 

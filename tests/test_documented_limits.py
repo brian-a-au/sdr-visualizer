@@ -200,7 +200,9 @@ def test_every_limit_has_a_test() -> None:
         "\n".join(
             path.read_text(encoding="utf-8")
             for path in Path(__file__).parent.glob("*.py")
-            if path != Path(__file__)
+            # That file compares a limit with the documents. It does not reach the limit.
+            if path
+            not in (Path(__file__), Path(__file__).with_name("test_documentation_accuracy.py"))
         )
         + Path(__file__).read_text(encoding="utf-8").split("TESTED_BY_BEHAVIOR")[0]
     )
