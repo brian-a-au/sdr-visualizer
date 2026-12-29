@@ -50,9 +50,6 @@ Do not make a rule weaker for all files because of one line.
 
 ## Known gaps
 
-- **Usage for 2,000 components with very long project names.** When one project for each
-  component is already larger than the usage file may be, the collection is refused. Three
-  cases in `tests/test_documented_limits.py` are marked as expected failures.
 - **Timing between processes.** A worker that ends at the wrong moment, and a request that
   fails once, have regression tests only. No simple rule finds the next one.
 - **Upstream behavior.** The contracts say what the exporters write, and not how their

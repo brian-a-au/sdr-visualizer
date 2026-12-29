@@ -31,6 +31,12 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   showed it as Python text, e.g., `{'x': 1}`. A name then falls back to the ID. A
   snapshot in which a component or the data view or report suite has no other ID is now
   refused with exit code 3.
+- Saved Workspace usage can now be replayed with options that leave less room in the
+  report, e.g., without the `--compare-to` of the collection. The replay shortens the
+  project lists in its report and prints a warning, as a collection does. Before, it
+  stopped with exit code 3. The saved file is not changed.
+- A collection for up to 2,000 components is no longer refused when the project names
+  are very long. The report then shows shortened names, and says so.
 - Anatomy now shows a plain number in a formula as that number. Before, it showed
   "Unrecognized".
 - The lineage command now refuses a discovery file that has the same key twice in one

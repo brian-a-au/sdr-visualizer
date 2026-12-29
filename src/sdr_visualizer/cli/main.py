@@ -20,6 +20,7 @@ from collections.abc import Callable
 from contextlib import nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from sdr_visualizer import __version__
 from sdr_visualizer.adapters import aa as aa_adapter
@@ -262,12 +263,15 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
         elif usage is not None:
             from sdr_visualizer.core.workspace_usage import bind_workspace_usage
 
-            impl.supplementary_data["workspace_usage"] = bind_workspace_usage(
+            bound = bind_workspace_usage(
                 usage,
                 impl,
                 organization_context=args.workspace_usage_org,
                 company_context=args.workspace_usage_company,
             )
+            impl.supplementary_data["workspace_usage"] = bound
+            # A supplied file can list a project twice, or in another order.
+            usage = bound.evidence
         _emit_compatibility_warnings(contributing_impls)
         if impl.not_fetched:
             say(
@@ -290,8 +294,8 @@ def _run(args: argparse.Namespace, *, usage_enabled: bool, live: bool) -> int:
                 "valid but degrades at this size; the graph view stays behind its "
                 "opt-in (--max-graph-nodes)",
             )
-        if args.collect_workspace_usage and usage is not None:
-            usage, html, json_text = _render_collected(args, impl, payload, usage, report)
+        if usage is not None:
+            usage, html, json_text = _render_with_usage(args, impl, payload, usage, report)
         else:
             html, json_text = _render_outputs(args, payload)
         _validate_output_destinations(
@@ -380,21 +384,22 @@ def _render_outputs(args: argparse.Namespace, payload: Payload) -> tuple[str, st
     return html, json_text
 
 
-def _render_collected(
+def _render_with_usage(
     args: argparse.Namespace,
     impl: Implementation,
     payload: Payload,
-    usage: dict[str, object],
+    usage: dict[str, Any],
     report: Callable[[str, str], None],
-) -> tuple[dict[str, object], str, str | None]:
-    """Render a report with new usage. Shorten the project lists if it is too large.
+) -> tuple[dict[str, Any], str, str | None]:
+    """Render a report with usage. Shorten the project lists if it is too large.
 
     The limit of a report depends on its size tier, its title and its comparison
-    data, so only the finished report shows how much has to go.
+    data, so only the finished report shows how much has to go. A replay can have
+    less room than the run that collected the usage, so it does the same.
     """
     from sdr_visualizer.core.workspace_usage import bind_workspace_usage
     from sdr_visualizer.render.workspace_usage import ReportSizeError, project_usage
-    from sdr_visualizer.usage.fit import shorten_project_lists
+    from sdr_visualizer.usage.fit import NAMES_LIMITATION, shorten_project_lists
 
     context = {
         "organization_context": args.workspace_usage_org,
@@ -409,16 +414,21 @@ def _render_collected(
             fitted, shortened = shorten_project_lists(
                 usage, impl, generated_at=generated_at, excess=error.excess, **context
             )
-            if not shortened or fitted is usage:
+            if fitted is usage:
                 raise
+        short_names = NAMES_LIMITATION in fitted["collection"]["limitations"]
+        short_names = short_names and NAMES_LIMITATION not in usage["collection"]["limitations"]
         usage = fitted
         impl.supplementary_data["workspace_usage"] = bind_workspace_usage(usage, impl, **context)
         payload["workspace_usage"] = project_usage(impl, generated_at)
-        report(
-            "warning",
-            f"the report was over its size limit; {shortened:,} project lists are shortened "
-            "to fit, and each one states its full count",
-        )
+        if shortened:
+            report(
+                "warning",
+                f"the report was over its size limit; {shortened:,} project lists are shortened "
+                "to fit, and each one states its full count",
+            )
+        if short_names:
+            report("warning", NAMES_LIMITATION)
     return usage, *_render_outputs(args, payload)
 
 

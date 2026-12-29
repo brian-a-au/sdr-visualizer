@@ -22,7 +22,7 @@ from sdr_visualizer.core import workspace_usage as core
 from sdr_visualizer.core.structure_limits import MAX_STRUCTURE_NODES, measure_structure
 from sdr_visualizer.input import lineage_discovery
 from sdr_visualizer.render import lineage_renderer
-from sdr_visualizer.usage import collector
+from sdr_visualizer.usage import collector, fit
 from sdr_visualizer.usage.normalize import MatchResult
 from sdr_visualizer.usage.sdk_worker import match_projects
 
@@ -75,21 +75,8 @@ def _collect_everything(
     )
 
 
-# With this many components, one project each is already over the size of the usage file
-# when each name takes 500 bytes. Then no shorter list exists, and the collection is lost.
-KNOWN_GAP = pytest.mark.xfail(strict=True, reason="no list length fits; see docs/GUARDRAILS.md")
-
-
-@pytest.mark.parametrize(
-    ("count", "character"),
-    [
-        pytest.param(
-            count, character, marks=[KNOWN_GAP] if count == 2000 and character not in "n<" else []
-        )
-        for count in TIERS
-        for character in ("n", "<", "é", "\u2028", '"')
-    ],
-)
+@pytest.mark.parametrize("count", TIERS)
+@pytest.mark.parametrize("character", ["n", "<", "é", "\u2028", '"', "\U0001f600"])
 def test_a_full_collection_always_gives_a_report(
     count: int, character: str, tmp_path: Path, monkeypatch, capsys
 ) -> None:
@@ -105,12 +92,31 @@ def test_a_full_collection_always_gives_a_report(
     )
 
     assert code == 0, capsys.readouterr().err[-500:]
-    # The saved evidence can be replayed with the same options. A comparison allows a
-    # larger report, so a replay without it may be refused.
+    # The saved evidence can be replayed, also with options that leave less room for usage:
+    # a comparison allows a larger report.
     replay = [str(snapshot), "--workspace-usage", str(tmp_path / "r.workspace-usage.json")]
-    replay += ["--compare-to", str(older)]
-    again = [*replay, "--workspace-usage-org", "org", "--output", str(tmp_path / "again.html")]
-    assert main(again) == 0, capsys.readouterr().err[-500:]
+    replay += ["--workspace-usage-org", "org", "--output", str(tmp_path / "again.html")]
+    for options in (["--compare-to", str(older)], []):
+        assert main([*replay, *options]) == 0, capsys.readouterr().err[-500:]
+
+
+def test_a_replay_with_less_room_cuts_long_names(tmp_path: Path, monkeypatch, capsys) -> None:
+    """With one project for each component, no list can get shorter."""
+    _collect_everything(monkeypatch, components=500, character="é", projects=1)
+    snapshot, output = tmp_path / "new.json", tmp_path / "r.html"
+    snapshot.write_text(json.dumps(_snapshot(500, "Metric")), encoding="utf-8")
+    argv = [str(snapshot), "--workspace-usage-org", "org", "--output", str(output)]
+    assert main([*argv, "--collect-workspace-usage", "--title", "Report"]) == 0
+    room = 2_000_000 - output.stat().st_size
+    copies = output.read_text(encoding="utf-8").count("Report</")
+    capsys.readouterr()
+
+    replay = [*argv, "--workspace-usage", str(tmp_path / "r.workspace-usage.json")]
+    assert main([*replay, "--title", "x" * (room // copies + 10_000)]) == 0
+
+    err = capsys.readouterr().err
+    assert f"warning: {fit.NAMES_LIMITATION}\n" in err
+    assert "project lists are shortened" not in err
 
 
 @pytest.mark.parametrize("projects", [3, None], ids=["few", "most"])

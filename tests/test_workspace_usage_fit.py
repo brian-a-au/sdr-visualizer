@@ -70,6 +70,61 @@ def test_long_names_are_held_to_the_file_size(name):
     assert 1_900_000 < size <= 2_097_152
 
 
+@pytest.mark.parametrize(("character", "excess", "length"), [("本", 0, 80), ("é", 100_000, 40)])
+def test_names_are_cut_when_one_project_each_is_too_much(character, excess, length):
+    impl, value = large_catalog(2000, ["Some projects were unavailable"])
+    for index, record in enumerate(value["results"]):
+        name = f"{index:05d} " + character * (100 if excess else 250)
+        record["projects"] = [{"id": f"p{index:05d}", "name": name}]
+
+    context = {"generated_at": GENERATED, "organization_context": "org"}
+    fitted, shortened = fit.shorten_project_lists(value, impl, excess=excess, **context)
+    bind_workspace_usage(fitted, impl, organization_context="org").project(GENERATED)
+
+    assert shortened == 0
+    names = [record["projects"][0]["name"] for record in fitted["results"]]
+    assert names[7] == "00007 " + character * (length - 7) + "…"
+    assert {len(name) for name in names} == {length}
+    assert [r["projects"][0]["id"] for r in fitted["results"]] == [
+        f"p{index:05d}" for index in range(2000)
+    ]
+    assert fitted["collection"]["limitations"][-1] == fit.NAMES_LIMITATION
+    # The caller's evidence is not changed.
+    assert len(value["results"][0]["projects"][0]["name"]) > 100
+    assert fit.NAMES_LIMITATION not in value["collection"]["limitations"]
+    # A later round can cut more, and says it once.
+    again, _ = fit.shorten_project_lists(fitted, impl, excess=10_000, **context)
+    assert len(again["results"][0]["projects"][0]["name"]) < length
+    assert again["collection"]["limitations"].count(fit.NAMES_LIMITATION) == 1
+
+
+def test_long_names_stay_whole_while_shorter_lists_are_enough():
+    impl, value = large_catalog(1000, ["Some projects were unavailable"])
+    for record in value["results"]:
+        record["projects"] = projects(10, "é" * 200)
+    fitted, shortened = shorten(impl, value)
+    assert shortened == 1000
+    assert fitted["results"][0]["projects"][0]["name"] == "é" * 200 + " 00000"
+    assert fit.NAMES_LIMITATION not in fitted["collection"]["limitations"]
+
+
+@pytest.mark.parametrize("full", ["results", "collection"])
+def test_a_full_list_of_limitations_gets_no_other_one(full):
+    """Supplied evidence can already have the most limitations that a list may hold."""
+    impl, value = large_catalog(1000, ["Some projects were unavailable"])
+    most = [f"Limitation {index}" for index in range(20)]
+    for record in value["results"]:
+        # Shorter lists would help the first, and shorter names the second.
+        record["projects"] = projects(10) if full == "results" else projects(1, "n" * 200)
+        if full == "results":
+            record["limitations"] = most
+    if full == "collection":
+        value["collection"]["limitations"] = most
+    assert fit.shorten_project_lists(
+        value, impl, generated_at=GENERATED, excess=50_000, organization_context="org"
+    ) == (value, 0)
+
+
 def test_a_collection_within_its_limits_is_untouched():
     impl, value = example()
     value["results"][0]["projects"] = projects(200)

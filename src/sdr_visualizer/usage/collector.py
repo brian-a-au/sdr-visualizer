@@ -35,7 +35,7 @@ from sdr_visualizer.usage.credential_source import (
     mask_client_id,
     select_source,
 )
-from sdr_visualizer.usage.fit import shorten_project_lists
+from sdr_visualizer.usage.fit import NAMES_LIMITATION, shorten_project_lists
 from sdr_visualizer.usage.normalize import (
     API_SECONDS,
     CANDIDATE_LIMITATION,
@@ -890,6 +890,8 @@ def collect_workspace_usage(
             f"{shortened:,} components have more matching projects than the report can hold; "
             "their lists are shortened, and each one states its full count",
         )
+    if NAMES_LIMITATION in evidence["collection"]["limitations"] and report is not None:
+        report("warning", NAMES_LIMITATION)
     return bind_workspace_usage(evidence, implementation, **context)
 
 
