@@ -67,15 +67,6 @@ Or with pip:
 pip install sdr-visualizer
 ```
 
-For development, run from a clone:
-
-```bash
-git clone https://github.com/brian-a-au/sdr-visualizer
-cd sdr-visualizer
-uv sync
-uv run sdr-visualizer --help
-```
-
 ## Quickstart with a saved snapshot
 
 Saved snapshots are the simplest and most reproducible input. You do not need
@@ -95,7 +86,7 @@ sdr-visualizer snapshot_new.json --compare-to snapshot_old.json
 sdr-visualizer ./snapshots/ --trend
 ```
 
-The output lands at `./visualize-{instance_id}-{timestamp}.html` by default. Open it in a browser. That is the whole experience.
+The output lands at `./visualize-{instance_id}-{timestamp}.html` by default. Open it in a browser.
 
 Standard input is also supported when another process already emits a complete
 compatible snapshot:
@@ -103,6 +94,37 @@ compatible snapshot:
 ```bash
 some-snapshot-command | sdr-visualizer -
 ```
+
+## CJA dataset lineage
+
+See which Adobe Experience Platform (AEP) datasets feed your CJA Connections
+and which Data Views use those Connections. The **`cja-lineage`** command is
+included when you install `sdr-visualizer`.
+
+Start with a saved dataset discovery JSON file from
+`cja_auto_sdr --list-datasets --format json --output -`. This file lists datasets
+and their Connections and Data Views; it is different from the component
+snapshots used by the catalog command.
+
+Generate a report from your saved file:
+
+```bash
+cja-lineage --saved discovery.json --output lineage.html
+cja-lineage --help
+```
+
+Open `lineage.html` in your browser to search datasets, Connections, and Data
+Views, inspect how they connect, and filter datasets by their role in a
+Connection. Choose **Draw full topology** to see a diagram of all connections;
+large reports show a size warning. The report works offline, and generating it
+from a saved file requires no credentials.
+
+To fetch current data from CJA, use `--live` with your `cja_auto_sdr` credentials.
+See the [CJA lineage guide](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/LINEAGE.md)
+for setup, supported generator versions, report navigation, and troubleshooting.
+
+Dataset lineage supports CJA only. Use the `sdr-visualizer` command to generate
+component catalogs for either CJA or Adobe Analytics (AA).
 
 ## Live modes
 
@@ -112,58 +134,24 @@ your `PATH`. Either generator may require a newer Python version than
 sdr-visualizer's Python 3.11 minimum. The upstream repository is authoritative
 for credentials, permissions, and generator compatibility.
 
-Live CJA mode uses the
-[`cja_auto_sdr`](https://github.com/brian-a-au/cja_auto_sdr) executable:
-
 ```bash
+# Live CJA, with cja_auto_sdr
 sdr-visualizer --dataview dv_prod_web
-```
 
-sdr-visualizer runs the generator with JSON output, a temporary output
-directory, and `--include-all-inventory`, then selects the generated snapshot.
-It removes the temporary source data after the report is built. This is not a
-stdin pipeline. CJA's complete inventory comes from a directory of files.
-
-Live AA mode uses the
-[`aa_auto_sdr`](https://github.com/brian-a-au/aa_auto_sdr) executable:
-
-```bash
+# Live AA, with aa_auto_sdr
 sdr-visualizer --rsid prod_us
 ```
 
-Add `--profile NAME` to either live command to run the generator with a named
-credential profile, e.g., `sdr-visualizer --dataview dv_prod_web --profile
-client-a`. The generator reads the profile from `~/.cja/orgs` or `~/.aa/orgs`.
-
-sdr-visualizer runs the generator in the folder where you run the command.
-Both generators can read a `.env` file from that folder, and such a file can
-change the credential that they use. `cja_auto_sdr` 3.14 also looks in the
-parent folders. See the generator's own documentation for its lookup order.
-
-sdr-visualizer hides the generator's error output, because it can quote
-implementation names and owners. It shows only the generator's credential
-notice lines and error lines, on its own stderr. These lines have one of three
-forms: `Notice [code]: message`, `notice: message` and `Error [code]: message`.
-They hold no implementation names or owners and no part of the secret. Each
-line is shown once, with its terminal control characters removed, and at most
-20 lines of up to 2,000 characters are shown. An `Error [code]` line tells you
-why the generator could not find a complete credential. Every other line stays
-hidden, so when a run fails, run the generator directly to see its full output.
-If `LOG_FORMAT=json` is set in your environment, `cja_auto_sdr` writes a JSON
-log record in place of a notice line or an error line, and sdr-visualizer does
-not show it. sdr-visualizer does not change the environment of the generator.
-
-AA live mode reads the generator's JSON snapshot from stdout and embeds the
-supported normalized component catalog in the report. Keep the original
-generator snapshot when you need platform-specific details that the visualizer
-does not embed.
+Add `--profile NAME` to either command to run the generator with a named
+credential profile. See
+[Live modes in the catalog guide](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/CATALOG.md#live-modes)
+for what is run, which credentials are used, and which messages are shown.
 
 ## Optional Workspace project usage
 
-Add project-usage evidence while generating the HTML. Install the independent
-extra for your platform with uv, then opt in to collection using an existing
-credential source. The CJA and AA extras are independent; use the one that
-matches your snapshot:
+The catalog can also show which Workspace projects possibly reference each
+component. Install the extra for your platform, `workspace-cja` or
+`workspace-aa`, then opt in to collection with an existing credential source:
 
 ```bash
 uv tool install 'sdr-visualizer[workspace-cja]'
@@ -172,28 +160,13 @@ sdr-visualizer snapshots/cja.json --collect-workspace-usage \
   --workspace-usage-config ../credentials/adobe.json --output cja.html
 ```
 
-```bash
-uv tool install 'sdr-visualizer[workspace-aa]'
-sdr-visualizer snapshots/aa.json --collect-workspace-usage \
-  --workspace-usage-org 'EXAMPLE@AdobeOrg' --workspace-usage-company example-company \
-  --workspace-usage-config ../credentials/adobe.json --output aa.html
-```
+The command writes the HTML and `<html-stem>.workspace-usage.json`. Opening the
+HTML and replaying the saved usage file need no credentials or network access.
+SDK matches remain unverified candidates. Empty results never mean a component is
+unused or safe to delete.
 
-You can replace `--workspace-usage-config PATH` with `--profile NAME` to use a
-profile from `~/.cja/orgs` or `~/.aa/orgs`. The run prints the credential source
-and the masked client ID on stderr. See
-[Configure credentials and scope](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/WORKSPACE_USAGE.md#configure-credentials-and-scope).
-
-Each command automatically writes HTML and `<html-stem>.workspace-usage.json`.
-Existing snapshots and live exporter modes work without exporter changes.
-The catalog shows possible project references separately from component
-dependencies, with check time and coverage limits. SDK matches remain
-unverified candidates. Empty results never mean a component is unused or safe
-to delete.
-Opening the HTML and replaying the saved usage file need no credentials or
-network access. See the
-[Workspace usage guide](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/WORKSPACE_USAGE.md)
-for collection scopes, offline replay, identity binding, limits, and privacy.
+See the [Workspace usage guide](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/WORKSPACE_USAGE.md)
+for AA, credentials, collection scopes, offline replay, limits, and privacy.
 
 ## Useful flags
 
@@ -212,88 +185,33 @@ for collection scopes, offline replay, identity binding, limits, and privacy.
 | `--at TIMESTAMP`          | When path is a directory, pick the snapshot closest to (and not after) this timestamp. |
 | `--quiet`                 | Suppress informational stderr output. |
 
-## Color packs
-
-Every report uses one built-in color pack. The exact catalog, in CLI order, is
-`default`, `ADBE`, `OMTR`, and `BLUE`; identifiers are case-sensitive. Select a
-pack on the command line:
-
-```bash
-sdr-visualizer snapshot.json --color-pack ADBE
-```
-
-Or pass the same identifier through the Python rendering API:
-
-```python
-from sdr_visualizer.core.visualizer import visualize
-
-html = visualize(snapshot, source="snapshot.json", color_pack="BLUE")
-```
-
-Color-pack selection changes HTML presentation only. It does not add to or
-alter the embedded JSON or a `--json` sidecar. The pack CSS, report data, and
-runtime remain embedded in the single offline HTML file.
-
-The named packs are alternative palettes. They are not official brand assets or
-claims of affiliation or endorsement, and they contain no company or product
-logos. Each pack is checked against the project's declared WCAG text
-and essential-graphics contrast pairs. Text labels and other non-color cues
-continue to communicate state, and reviewed print colors keep reports legible
-when printed.
+Run `sdr-visualizer --help` for every option.
 
 ## What's in the output
 
-Every report has two base top-level views:
+Every report has two base top-level views, and at most one conditional top-level
+view is added:
 
-1. **Catalog** — a searchable, filterable, sortable table of every component. Click a row to slide out a detail panel with description, properties, references, and anatomy.
-2. **Reference graph** — a force-directed view of the components and the edges between them. It opens with **Connected only**; choose **All nodes** to add the components without a connection. Small implementations (under 20 components) use a static radial layout instead. Hover dims unrelated nodes; click opens the same detail panel; drag pins; pan/zoom.
+| View | When | What it shows |
+|---|---|---|
+| Catalog | always | A searchable, filterable, sortable table of every component. A click on a row opens its details, with segment or formula anatomy. |
+| Reference graph | always | The components and the references between them. It opens with **Connected only**; choose **All nodes** to add the components without a connection. |
+| Changes | with `--compare-to` | Components added, removed, and modified relative to a baseline snapshot. |
+| Trend | with `--trend` | Charts of component counts and a change log across up to 60 snapshots of a directory. |
 
-Segment anatomy and calculated-metric anatomy are contextual detail content,
-not separate navigation destinations. They open from the Catalog detail panel.
-Segment anatomy renders nested containers and references. Calculated-metric
-anatomy renders operations, operands, and metric references.
-
-You can restore an exact view from its address. The catalog's filters, sort,
-view, and open detail panel are encoded in the URL hash, so within an
-authorized report location you can copy the address bar to reload the same
-filtered view.
-
-At most one conditional top-level view is added. With `--compare-to`, a
-**Changes** view appears, listing components
-added, removed, and modified relative to a baseline snapshot, with
-field-level before/after detail.
-
-With `--trend` on a snapshot directory, a **Trend** view appears: sparkline
-charts of descriptive aggregates (component counts, orphans, undocumented
-components, reference edges) across the directory's snapshots, plus a
-per-interval change log. The window is capped at the 60 most recent
-snapshots.
-
-A trend directory must hold snapshots of a single implementation. If it mixes
-CJA and AA snapshots, pass `--platform cja|aa` to select one, or point at a
-single-platform directory. Without that, the run stops rather than guess. If it
-mixes data views or report suites, the run also stops. `--compare-to` behaves
-the same way and refuses both a platform mismatch and an instance mismatch, so
-neither view ever diffs unrelated inventories. To compare or chart across
-different data views or report suites on purpose, for example staging versus
-prod drift, pass `--allow-instance-mismatch`. The run then proceeds with a
-warning. Platform mismatches are always rejected. The report shown alongside
-the trend is the newest usable snapshot in the directory.
+You can restore an exact view from its address, because the URL hash holds the
+filters, the sort, the view, and the open details. The
+[catalog guide](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/CATALOG.md) describes the views, the rules for
+comparisons and trends, and the color packs.
 
 ## Performance budget
 
-The output is CI-gated against the budgets in
-[`docs/PERFORMANCE.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/PERFORMANCE.md).
-Build time and HTML size are enforced at every published tier
-(100 / 500 / 1,000 / 10,000 components). Browser-measured budgets for initial render and filter/search are
-enforced at all four tiers, from 100 components (< 200ms, < 50ms) and 500
-components (< 500ms, < 100ms) up to 1,000 (< 1s, < 150ms) and 10,000
-(< 2s, < 300ms), plus a 700ms cap on the graph view's main-thread block.
-These guarantees cover up to 8,000 reference edges. Denser valid reports use an
-explicit graph opt-in and sit outside the published size and latency limits.
-Functional browser tests cover Chromium and WebKit. A separate Chromium-only
-performance gate measures all four component tiers; this is not a timing
-guarantee for every branded browser.
+Reports of up to 10,000 components and 8,000 reference edges are inside the
+published limits for build time, file size, first display, and search. CI checks
+these limits. Denser valid reports use an explicit graph opt-in and sit outside
+the published size and latency limits. See
+[`docs/PERFORMANCE.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/PERFORMANCE.md)
+for the table.
 
 ## Troubleshooting
 
@@ -346,62 +264,30 @@ catalog schema or JSON sidecar contract.
 
 Warnings (snapshot generator newer than the tested version; reports with more than 10,000 components) are informational and never make a valid snapshot fail.
 
-## Develop
+## Documentation
 
-See [AGENTS.md](https://github.com/brian-a-au/sdr-visualizer/blob/main/AGENTS.md) for the canonical contributor and AI-agent guide: Python/uv setup, development commands, validation, architecture, and contribution instructions.
+Guides for users:
 
-## CJA dataset lineage
+- [Catalog guide](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/CATALOG.md): live modes, report views, comparisons, trends, and color packs.
+- [CJA lineage](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/LINEAGE.md): the `cja-lineage` command, its report, and its limits.
+- [Workspace usage](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/WORKSPACE_USAGE.md): optional collection, saved usage files, offline replay, and evidence limits.
+- [Performance](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/PERFORMANCE.md): the published budgets and how CI checks them.
+- [Product contract](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/PRODUCT_CONTRACT.md): supported inputs, stable surfaces, limits, and compatibility policy.
+- [Embedded data format](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/EMBEDDED_DATA_FORMAT.md): the JSON payload in the HTML and in the `--json` file.
 
-See which Adobe Experience Platform (AEP) datasets feed your CJA Connections
-and which Data Views use those Connections. The **`cja-lineage`** command is
-included when you install `sdr-visualizer`.
+Guides for contributors:
 
-Start with a saved dataset discovery JSON file from
-`cja_auto_sdr --list-datasets --format json --output -`. This file lists datasets
-and their Connections and Data Views; it is different from the component
-snapshots used by the catalog command.
-
-Generate a report from your saved file:
-
-```bash
-cja-lineage --saved discovery.json --output lineage.html
-cja-lineage --help
-```
-
-Open `lineage.html` in your browser to search datasets, Connections, and Data
-Views, inspect how they connect, and filter datasets by their role in a
-Connection. Choose **Draw full topology** to see a diagram of all connections;
-large reports show a size warning. The report works offline, and generating it
-from a saved file requires no credentials.
-
-To fetch current data from CJA, use `--live` with your `cja_auto_sdr` credentials.
-See the [CJA lineage guide](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/LINEAGE.md)
-for setup, supported generator versions, report navigation, and troubleshooting.
-
-Dataset lineage supports CJA only. Use the `sdr-visualizer` command to generate
-component catalogs for either CJA or Adobe Analytics (AA).
+- [AGENTS.md](https://github.com/brian-a-au/sdr-visualizer/blob/main/AGENTS.md): setup, development commands, validation, and contribution rules for people and coding agents.
+- [Architecture](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/ARCHITECTURE.md): module layout, data flow, and design principles.
+- [Adapter guide](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/ADAPTER_GUIDE.md): how the CJA and AA adapters work, and how to add a platform.
+- [Guardrails](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/GUARDRAILS.md): the checks that stop past bugs from coming back.
+- [Releasing](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASING.md): release tiers, checks, publication, and announcement.
 
 ## See also
 
 - [`sdr-grader`](https://github.com/brian-a-au/sdr-grader) — deterministic, rule-based linter for the same input format.
 - [`cja_auto_sdr`](https://github.com/brian-a-au/cja_auto_sdr) — generates CJA snapshots.
 - [`aa_auto_sdr`](https://github.com/brian-a-au/aa_auto_sdr) — generates AA snapshots.
-
-## Documentation
-
-- [`AGENTS.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/AGENTS.md) — canonical contributor and coding-agent working guide.
-
-- [`docs/WORKSPACE_USAGE.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/WORKSPACE_USAGE.md) — optional AA/CJA collection, generated usage files, offline replay, and evidence limits.
-
-- [`docs/LINEAGE.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/LINEAGE.md) — CJA-only lineage generation, navigation, compatibility, and limits.
-
-- [`docs/ARCHITECTURE.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/ARCHITECTURE.md) — module layout, one-way data flow, design principles.
-- [`docs/ADAPTER_GUIDE.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/ADAPTER_GUIDE.md) — how the CJA and AA adapters work, and how to add a new platform.
-- [`docs/PERFORMANCE.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/PERFORMANCE.md) — performance budgets and how they're enforced.
-- [`docs/EMBEDDED_DATA_FORMAT.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/EMBEDDED_DATA_FORMAT.md) — the JSON payload format embedded in the HTML output.
-- [`docs/GUARDRAILS.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/GUARDRAILS.md) — the checks that stop past bugs from coming back, and what to do when one fails.
-- [`docs/PRODUCT_CONTRACT.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/PRODUCT_CONTRACT.md) — supported inputs, stable surfaces, limits, and compatibility policy.
-- [`docs/RELEASING.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/RELEASING.md) — release tiers, candidate, corpus, repository-control, publication, and announcement gates.
 
 ## Community
 

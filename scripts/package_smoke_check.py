@@ -42,6 +42,7 @@ REQUIRED_SDIST_PATHS = {
     "SECURITY.md",
     "docs/ADAPTER_GUIDE.md",
     "docs/ARCHITECTURE.md",
+    "docs/CATALOG.md",
     "docs/EMBEDDED_DATA_FORMAT.md",
     "docs/PERFORMANCE.md",
     "docs/PRODUCT_CONTRACT.md",

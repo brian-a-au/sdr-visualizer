@@ -5,11 +5,9 @@ This is the record template for the full tier of the
 templates that the checklist names.
 
 Copy this template into the release pull request and replace every `pending`
-with evidence for one frozen candidate. This tracked file is a reusable copy
-source only; it is **not authoritative release evidence**. The release pull
-request and its durable permalinks are the authoritative record. Follow the
-complete [release checklist](RELEASING.md) rather than treating this template
-as a substitute for its instructions.
+with evidence for one frozen candidate. This file is a copy source; it is **not
+authoritative release evidence**. The release pull request and its durable
+permalinks are the authoritative record, and the checklist has the rules.
 
 Do not combine evidence from different candidate SHAs or artifact sets. Keep
 customer data, credentials, local paths, and private corpus identifiers out of
@@ -85,14 +83,6 @@ the field below and still fill in the table.
 Record commands, results, and durable exact-SHA evidence separately for each
 surface. Use `pending` until the required work has actually completed.
 
-Automated browser accessibility and keyboard checks are required for catalog and
-lineage reports. Manual assistive-technology testing, including VoiceOver, is
-optional; its absence is not a blocker or a pending required approval. Results do
-not certify accessibility or screen-reader use. License signoff covers the project
-LICENSE and the vendored D3 notices (ISC and BSD-3-Clause); no separate resolved or optional Python
-license review or license-owner approval is required. Third-party license
-obligations still apply.
-
 ### CLI and package surface
 
 | Evidence | Value |
@@ -166,10 +156,8 @@ obligations still apply.
 
 ## Fresh and historical corpus aggregate
 
-This section is the only public corpus record. Complete it only after the
-assigned corpus operator and privacy reviewer approve the aggregate. Do not
-include snapshot contents, paths, instance IDs, customer names, owners,
-component names, formulas, or other identifiers.
+This section is the only public corpus record. The corpus operator and the
+privacy reviewer approve it first.
 
 | Field | Value |
 |---|---|
@@ -243,49 +231,49 @@ cannot be closed by recording the current delta as diff-backed N/A.
 
 ## Requirement evidence matrix
 
-Replace every result with a durable test, workflow run, document section, pull
-request, digest, or settings inspection tied to the candidate SHA. Do not
-renumber these requirements.
+The [checklist](RELEASING.md#requirement-evidence-matrix) has the evidence that
+each row needs. Replace every result with a durable test, workflow run, document
+section, pull request, digest, or settings inspection tied to the candidate SHA.
 
-| Requirement | Required evidence | Result |
-|---|---|---|
-| R1 complete live CJA inventory | exact argv test + fresh live CJA run | pending |
-| R2 nullable compare timestamps | schema/CLI tests | pending |
-| R3 derived reference integrity | adapter/graph/payload tests | pending |
-| R4 selection-first trend cap | mixed-platform and corrupt-series tests | pending |
-| R5 UTC cutoff behavior | multi-time-zone tests | pending |
-| R6 hostile structure budgets | boundary/CLI/corpus tests | pending |
-| R7 safe identifiers/diagnostics | filename and terminal-control tests | pending |
-| R8 graph threshold validation | CLI tests | pending |
-| R9 bounded Changes/Trend DOM | functional + high-churn browser gate | pending |
-| R10 user-visible timing | cold/warm layout-inclusive browser gate | pending |
-| R11 immutable action pins | workflow-policy check | pending |
-| R12 PyPI-before-GitHub ordering | workflow-policy check + authorized tag run | pending |
-| R13 installed artifacts | wheel/sdist smoke + installed Workspace collection for each extra and all extras + digests | pending |
-| R14 minimal runtime dependencies | metadata/export/audit and project/D3 notice evidence | pending |
-| R15 shipped, consistent docs | Markdown links + source-distribution check | pending |
-| R16 safe sharing guidance | README review | pending |
-| R17 current compatibility | privacy-safe fresh/corpus record | pending |
-| R18 sibling parity | full sibling review; linked green merged sibling PR/commit unless the marker-only disposition applies; shared-contract comparator when color packs change | pending |
-| R19 protected/monitored `main` | settings/API inspection | pending |
-| R20 complete community surface | community profile + advertised public-link resolution | pending |
-| R21 one traced candidate | this matrix + final go/no-go | pending |
-| R22 decoder resource containment | focused adapter/CLI regressions | pending |
-| R23 Unicode-scalar input boundary | structure/adapter/render/trend regressions | pending |
-| R24 all shipped languages scanned | two successful CodeQL contexts + required-check inspection | pending |
-| R25 complete browser tier matrix | required 100/500/1,000/10,000 tier gate + missing-fixture tests | pending |
-| R26 output/input collision safety | lexical/symlink/hard-link/directory-candidate regressions | pending |
-| R27 unambiguous platform detection | hybrid direct/override/compare/trend tests | pending |
-| R28 bounded live generators | exact 600-second CJA/AA timeout and cleanup tests | pending |
-| R29 documented `derived_kind` | guide/schema/payload agreement tests | pending |
-| R30 all-input compatibility warnings | comparison/trend ordering, dedup, and exclusion tests | pending |
-| R31 decoded list structure budgets | exact decoded tag/reference depth and node boundary tests | pending |
-| R32 non-drifting test status | live workflow badge and fixed-count absence test | pending |
-| R33 one frozen announcement candidate | exact-SHA matrix, three decisions, public verification, and reopen rule | pending |
-| R34 portable built/public package metadata | wheel and source distribution long descriptions, Warehouse-rendered long description, and project URLs | pending |
-| R35 Pages content and provenance | required landing links, examples track current `main` disclosure, Pages deployment SHA, and the version of every example | pending |
-| R36 synchronized current release identity | project/module/lock/changelog/example version checks derived from the current candidate version | pending |
-| R37 reusable patch-release policy | generic release-language regression, upstream-freshness check, and diff-backed sibling-parity applicability | pending |
+| Requirement | Result |
+|---|---|
+| R1 complete live CJA inventory | pending |
+| R2 nullable compare timestamps | pending |
+| R3 derived reference integrity | pending |
+| R4 selection-first trend cap | pending |
+| R5 UTC cutoff behavior | pending |
+| R6 hostile structure budgets | pending |
+| R7 safe identifiers/diagnostics | pending |
+| R8 graph threshold validation | pending |
+| R9 bounded Changes/Trend DOM | pending |
+| R10 user-visible timing | pending |
+| R11 immutable action pins | pending |
+| R12 PyPI-before-GitHub ordering | pending |
+| R13 installed artifacts | pending |
+| R14 minimal runtime dependencies | pending |
+| R15 shipped, consistent docs | pending |
+| R16 safe sharing guidance | pending |
+| R17 current compatibility | pending |
+| R18 sibling parity | pending |
+| R19 protected/monitored `main` | pending |
+| R20 complete community surface | pending |
+| R21 one traced candidate | pending |
+| R22 decoder resource containment | pending |
+| R23 Unicode-scalar input boundary | pending |
+| R24 all shipped languages scanned | pending |
+| R25 complete browser tier matrix | pending |
+| R26 output/input collision safety | pending |
+| R27 unambiguous platform detection | pending |
+| R28 bounded live generators | pending |
+| R29 documented `derived_kind` | pending |
+| R30 all-input compatibility warnings | pending |
+| R31 decoded list structure budgets | pending |
+| R32 non-drifting test status | pending |
+| R33 one frozen announcement candidate | pending |
+| R34 portable built/public package metadata | pending |
+| R35 Pages content and provenance | pending |
+| R36 synchronized current release identity | pending |
+| R37 reusable patch-release policy | pending |
 
 ## Historical findings
 
@@ -325,14 +313,9 @@ renumber these requirements.
 
 ## Authoritative artifact and retention
 
-Use one artifact set throughout. Record every retry separately; never combine
-evidence from different attempts or manifests. Inspect retention settings before
-tagging. No approval waits between the build and the upload, so inspect the
-created artifact's actual expiry after the run. A configured duration does not
-establish the actual recovery deadline. The actual expiry must cover the
-recorded full 90-day policy window; if it falls short, repair the recovery path
-before the next release. Record the window start and its basis rather than inferring them
-from a previous release's retention behavior.
+Use one artifact set throughout. Record every retry separately, and never combine
+evidence from different attempts or manifests. The
+[checklist](RELEASING.md#publication-and-recovery) has the retention rules.
 
 | Field | Value |
 |---|---|
@@ -379,10 +362,9 @@ from a previous release's retention behavior.
 
 ## Decision records
 
-These are three distinct decisions. Pushing the tag publishes with no further
-approval, so the tag authorization is also the publication decision. Each
-remains pending until its own reviewer,
-UTC timestamp, decision, and durable release-PR permalink are recorded.
+Each decision remains pending until its own reviewer, UTC timestamp, decision,
+and durable release-PR permalink are recorded. Decision 2 is also the publication
+decision, because the tag publishes with no further approval.
 
 | Decision | Reviewer | UTC | Decision | Durable release-PR permalink |
 |---|---|---|---|---|
