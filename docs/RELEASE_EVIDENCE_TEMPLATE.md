@@ -89,7 +89,7 @@ Automated browser accessibility and keyboard checks are required for catalog and
 lineage reports. Manual assistive-technology testing, including VoiceOver, is
 optional; its absence is not a blocker or a pending required approval. Results do
 not certify accessibility or screen-reader use. License signoff covers the project
-LICENSE and vendored D3 ISC notices; no separate resolved or optional Python
+LICENSE and the vendored D3 notices (ISC and BSD-3-Clause); no separate resolved or optional Python
 license review or license-owner approval is required. Third-party license
 obligations still apply.
 
@@ -101,7 +101,7 @@ obligations still apply.
 | Lock, lint, format, documentation-link, and workflow-policy results | pending |
 | Focused input-boundary result | pending |
 | Non-browser suite and coverage result | pending |
-| Package metadata, dependency export, audit, and project LICENSE / vendored D3 ISC notice signoff | pending |
+| Package metadata, dependency export, audit, and project LICENSE / vendored D3 notices signoff | pending |
 | Wheel and source-distribution smoke result | pending |
 | Installed Workspace collection result for each extra and all extras | pending |
 | Catalog automated browser accessibility and keyboard result | pending |

@@ -4,6 +4,16 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- The documents now agree with the code again. The main corrections are:
+  - The lineage guide says that `--binary` refuses a symbolic link, which is what
+    `uv tool install` puts on your `PATH`, and how to find the program file.
+  - The README names the References filter as the report does, and says that the
+    graph opens with the connected components only.
+  - The payload page shows `data_type`, `attribution_model` and `allocation` with
+    values that a report can hold.
+
 ## [1.10.0] - 2026-12-29
 
 ### Added

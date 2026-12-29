@@ -298,8 +298,8 @@ uv run ast-grep test --skip-snapshot-tests
 uv run ast-grep scan src
 uv run python scripts/check_markdown_links.py
 uv run python scripts/check_workflow_policy.py
-uv run python scripts/check_color_pack_parity.py \\
-  --visualizer-sha <candidate-commit-sha> \\
+uv run python scripts/check_color_pack_parity.py \
+  --visualizer-sha <candidate-commit-sha> \
   --grader-root ../sdr-grader --grader-sha <linked-grader-commit-sha>
 uv run pytest tests/test_structure_limits.py tests/test_adapters_cja.py \
   tests/test_adapters_aa.py tests/test_cli.py tests/test_analysis_trend.py \
@@ -409,7 +409,7 @@ uvx --python 3.12 pip-audit --disable-pip --no-deps \
 The audit must report no known vulnerabilities. Record the `pip-audit`
 version, vulnerability database date if reported, exact exported dependency
 set, and result. Release license signoff covers the project `LICENSE` and the
-vendored D3 ISC notice in
+vendored D3 notices (ISC and BSD-3-Clause) in
 [`THIRD_PARTY_LICENSES`](../THIRD_PARTY_LICENSES), including their presence in
 shipped artifacts. No separate resolved or optional Python dependency license
 review or license-owner approval is a release gate. This signoff scope does not
@@ -519,8 +519,8 @@ role values are intentionally excluded. Record the linked sibling PR and
 commit, then run:
 
 ```bash
-uv run python scripts/check_color_pack_parity.py \\
-  --visualizer-sha <candidate-commit-sha> \\
+uv run python scripts/check_color_pack_parity.py \
+  --visualizer-sha <candidate-commit-sha> \
   --grader-root ../sdr-grader --grader-sha <linked-grader-commit-sha>
 ```
 

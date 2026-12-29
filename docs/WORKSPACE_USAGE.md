@@ -425,19 +425,18 @@ point-in-time project snapshot. Partial traversal retains usable earlier project
 These are engineering limits for optional report generation, not Adobe service
 limits or completeness guarantees. Collection may take up to 720 seconds plus
 process cleanup. The time depends mostly on the number of projects, because each
-one needs a request. In one live CJA run, 570 projects took about three minutes.
-The run prints a line before it starts. This time is counted separately from exporter time and the local
+one needs a request. In one live CJA run, about 570 projects took a minute and a
+half. The run prints a line before it starts. This time is counted separately
+from exporter time and the local
 [build/render budgets](PERFORMANCE.md). With usage enabled, HTML must fit the
 limit for its size, plus the existing comparison/trend allowance. The limits are
 2,000,000 bytes up to 500 components, 4,000,000 up to 1,000, and 8,000,000 up
 to 2,000. Above 2,000 components or 8,000 reference edges, the limit is
 16,000,000 bytes. The comparison/trend allowance adds 500,000 bytes. The 100-component
 tier uses the same 2,000,000-byte limit as the 500-component tier, which is
-larger than the 500,000-byte budget for a report without usage. Every report
-holds the D3 parts that the graph uses and the report JavaScript, and these two
-files alone use about 138,000 bytes. The usage cap has room for a result for each of the 2,000
-components that a run may request. A small report reaches its HTML limit first:
-a 100-component report has room for about 1,800,000 bytes of usage. The HTML
+larger than the 500,000-byte budget for a report without usage. The usage cap
+has room for a result for each of the 2,000 components that a run may request.
+A small report reaches its HTML limit first: a 100-component report has room for about 1,800,000 bytes of usage. The HTML
 writes each `<` as a six-byte
 escape, while the usage cap counts it as one byte. The HTML size check counts
 each `<` in the usage data as one byte too, so names or IDs with many `<`
@@ -513,7 +512,8 @@ and activity measurement are outside this feature. `sdr-grader` supplementary
 input compatibility is a future consumer consideration: no grader changes,
 penalties, orphan-rule activation, or unresolved-reference policy changes occur.
 
-Local tests use fake HTTP with each actual pinned SDK separately. Fresh live
-Adobe qualification, universal permission coverage, exact-match promotion,
-reliable project links, broader SDK versions, and exporter/grader enrichment
-remain separate work.
+Local tests use fake HTTP with each actual pinned SDK separately. The
+[release checklist](RELEASING.md) says when a release also needs a live
+collection. Universal permission coverage, exact-match promotion, reliable
+project links, broader SDK versions, and exporter/grader enrichment remain
+separate work.

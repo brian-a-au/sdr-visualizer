@@ -42,7 +42,15 @@ cja-lineage --live --binary /absolute/path/to/cja_auto_sdr \
 Alternatively use `--profile profile-name`, or omit both credential selectors
 to use the upstream default credential route. `--profile` and `--config-file`
 are mutually exclusive and apply only to `--live`. The executable and explicit
-configuration paths must be absolute. Live discovery accepts
+configuration paths must be absolute. The executable must be the program file
+itself, because the command refuses a symbolic link. `uv tool install` puts a
+link on your `PATH`, so use the path that this command prints:
+
+```bash
+realpath "$(command -v cja_auto_sdr)"
+```
+
+Live discovery accepts
 `cja_auto_sdr` 3.11.8 or newer, reported as a plain `X.Y.Z` version. Older
 versions, pre-release or local builds, and other tools fail closed before
 credentials are used. Versions newer than 3.18.0 run with a warning. Live and
@@ -50,9 +58,9 @@ saved discovery output are both validated by shape. No generator is installed
 automatically.
 
 Live discovery runs `cja_auto_sdr` in the folder where you run the command.
-`cja_auto_sdr` 3.14.0 and newer reads a `.env` file from that folder or from
-one of its parent folders, and such a file can change the credential that it
-uses. See the `cja_auto_sdr` documentation for its lookup order.
+`cja_auto_sdr` can read a `.env` file from that folder, and such a file can
+change the credential that it uses. Version 3.14 also looks in the parent
+folders. See the `cja_auto_sdr` documentation for its lookup order.
 
 The command currently targets macOS and Linux, using POSIX process and
 owner-only output protections. Windows execution is not qualified. The generated
@@ -127,17 +135,18 @@ Keep live reports private to their authorized audience. The repository
 | Result | Next step |
 |---|---|
 | `invalid-structure` | Supply CJA `--list-datasets` discovery JSON; AA and CJA component snapshots are unsupported. A file with more than 3,000,000 JSON values is also rejected with this code; reduce the discovery scope. |
-| `invalid-json` / `invalid-utf8` | Save complete UTF-8 JSON output, without terminal messages mixed into it. |
+| `invalid-json` / `invalid-utf8` | Save complete UTF-8 JSON output, without terminal messages mixed into it. A file that has the same key twice in one object is also rejected with `invalid-json`. |
 | `saved-read-failed` | Check that the saved file exists and is readable. |
-| `executable-invalid` | Use an absolute, current-user-owned executable that is not group/world writable. |
+| `executable-invalid` | Use the absolute path of the program file, not of a link to it. Your user must own the file, and the group and other users must not be able to write to it. |
 | `executable-version-mismatch` | Use a `cja_auto_sdr` release at 3.11.8 or newer that reports a plain `X.Y.Z` version. |
 | `selector-invalid` | Check the profile or absolute configuration path and use one credential selector. |
 | `process-failed` / `timeout` | Check upstream authentication and discovery independently; acquisition has a 600-second limit. |
 | `saved-too-large` / `stdout-limit-exceeded` / `stderr-limit-exceeded` | Reduce the discovery scope; capture is bounded at 64 MiB for saved/stdout and 1 MiB for stderr. |
 | `unsafe-destination` / `write-failed` | Choose a separate regular output file in a writable existing directory. |
 
-`cja-lineage` returns **0** on success, **1** for rendering/output failures,
-**2** for argument errors, and **3** for rejected input or destination preflight.
+`cja-lineage` returns **0** on success, **1** for rendering/output failures and
+for a live run that is stopped, **2** for argument errors, and **3** for rejected
+input or destination preflight.
 Errors omit raw arguments, discovery content, and upstream stderr. These are
 the lineage command's codes; the existing catalog command's codes are unchanged.
 
