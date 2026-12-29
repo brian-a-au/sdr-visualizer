@@ -120,8 +120,10 @@ speed targets hold up to 10,000 components and 8,000 edges, with or without usag
 Full JSON output with usage is capped at 16,000,000 bytes, and its normalized
 usage branch at 3,145,728 bytes. The HTML size is counted as described under
 [Published performance budgets](#published-performance-budgets), with each `<`
-in the usage data as one byte. Oversized input rejects rather than dropping
-evidence; no-usage acceptance remains unchanged.
+in the usage data as one byte. A report over its limit gets shorter project
+lists, and shorter project names when that is not enough, and it says so. It is
+refused only when it still does not fit. A supplied usage file over its own
+limits is refused, and a report without usage has no hard size limit.
 
 The local build budget includes usage validation and rendering. Optional network
 collection has separate 600-second API and 120-second SDK-process deadlines,
