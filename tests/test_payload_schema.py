@@ -259,9 +259,8 @@ def test_component_polarity_validates():
 
 
 def test_owner_as_integer_validates():
-    """The CJA adapter now guards owner with `_optional_str` (`str(x) if x
-    else None`) at all four record builders — the same established pattern
-    the component/dimension `data_type` path already used. A raw snapshot
+    """The CJA adapter reads owner with `cja_owner_text` at all four record
+    builders, and that turns a number into text. A raw snapshot
     with a numeric owner is adapter-accepted, but the defensive coercion
     stringifies it before it reaches the payload; the fuzz render-path property
     (tests/test_adapter_fuzz.py) found the uncoerced shape via its replace_int
@@ -312,12 +311,9 @@ def test_created_modified_at_as_integer_validates():
 
 
 def test_derived_field_output_type_as_integer_validates():
-    """Derived fields resolve data_type via `_optional_str(record.get("output_type")
-    or record.get("inferred_output_type"))` — mirroring the metric/dimension
-    path's established `str(x) if x else None` cast, which the derived-field
-    path previously skipped entirely. When output_type is absent, Python's
-    `or` falls through to inferred_output_type; a falsy value there (0) is
-    None after the cast, so `_compact` drops the key just like a genuinely
+    """Derived fields read data_type with `_first_present(record, "output_type",
+    "inferred_output_type")`. When output_type is absent, inferred_output_type
+    is next; a falsy value there (0) is a missing one, so `_compact` drops the key just like a genuinely
     absent data_type. The fuzz render-path property found the uncoerced shape
     at $.components[*].data_type via its replace_int mutation landing on
     inferred_output_type, prior to the guard landing."""

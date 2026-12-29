@@ -279,8 +279,7 @@ def _cja_owner(snapshot: Snapshot) -> None:
             fields = {
                 key: value
                 for key, value in fields.items()
-                if not isinstance(value, bool)
-                and _text(value).lower() not in ("-", "unknown", "unknown user")
+                if _text(value).lower() not in ("-", "unknown", "unknown user")
             }
             # JSON text stays text, so a tool that cannot read it still differs.
             record["owner"] = json.dumps(fields) if isinstance(owner, str) else fields

@@ -50,10 +50,6 @@ Do not make a rule weaker for all files because of one line.
 
 ## Known gaps
 
-- **Wrong types in IDs, names, types and owners.** A list or an object in one of these cells
-  shows as Python text. The adapters of sdr-grader do the same, so both must change
-  together. `KNOWN_GAPS` in `tests/test_damaged_exports.py` lists the cells and can only get
-  shorter.
 - **Usage for 2,000 components with very long project names.** When one project for each
   component is already larger than the usage file may be, the collection is refused. Three
   cases in `tests/test_documented_limits.py` are marked as expected failures.

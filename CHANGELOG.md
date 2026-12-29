@@ -26,6 +26,11 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 - A snapshot path or `--compare-to` path that is too long for the system, or in a
   folder that you cannot open, now gives the usual "not found" message and exit code 3.
   On Python 3.11 to 3.13 it ended with "unexpected error" and exit code 1.
+- An ID, name, type, owner, tool version or classification name that is a list, an
+  object, `true` or NaN is now a missing value, as in sdr-grader. Before, the report
+  showed it as Python text, e.g., `{'x': 1}`. A name then falls back to the ID. A
+  snapshot in which a component or the data view or report suite has no other ID is now
+  refused with exit code 3.
 - Anatomy now shows a plain number in a formula as that number. Before, it showed
   "Unrecognized".
 - The lineage command now refuses a discovery file that has the same key twice in one

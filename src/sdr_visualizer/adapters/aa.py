@@ -61,7 +61,7 @@ def adapt(snapshot: dict[str, object], *, source: str = "<unknown>") -> Implemen
         raise InvalidSnapshotError(
             f"AA snapshot 'report_suite' must be an object; got {type(rs).__name__}"
         )
-    instance_id = rs.get("rsid") or rs.get("RSID")
+    instance_id = _present(rs.get("rsid")) or _present(rs.get("RSID"))
     if not instance_id:
         raise InvalidSnapshotError("AA snapshot 'report_suite' missing 'rsid'")
     instance_name = _present(rs.get("name")) or instance_id
@@ -70,7 +70,7 @@ def adapt(snapshot: dict[str, object], *, source: str = "<unknown>") -> Implemen
         snapshot_taken_at = snapshot_taken_at.strip() or None
     else:
         snapshot_taken_at = None
-    adapter_version = str(snapshot.get("tool_version") or "unknown")
+    adapter_version = _present(snapshot.get("tool_version")) or "unknown"
 
     dims_raw = _ensure_list(snapshot, "dimensions")
     metrics_raw = _ensure_list(snapshot, "metrics")
@@ -95,8 +95,8 @@ def adapt(snapshot: dict[str, object], *, source: str = "<unknown>") -> Implemen
 
     return Implementation(
         platform="aa",
-        instance_id=str(instance_id),
-        instance_name=str(instance_name),
+        instance_id=instance_id,
+        instance_name=instance_name,
         snapshot_taken_at=snapshot_taken_at,
         snapshot_source=source,
         adapter_version=adapter_version,
@@ -127,7 +127,7 @@ def _component_from_record(
             f"{context}: expected {component_type} record to be an object, "
             f"got {type(record).__name__}"
         )
-    component_id = record.get("id")
+    component_id = _present(record.get("id"))
     if not component_id:
         raise InvalidSnapshotError(
             f"{context}: {component_type} record is missing 'id' (required key)"
@@ -139,7 +139,7 @@ def _component_from_record(
     polarity = _normalize_polarity(record.get("polarity"))
     tags = _parse_tag_list(record.get("tags"))
     # Pick up classifications attached to this component as tags.
-    extra_class_tags = classifications_by_parent.get(str(component_id), [])
+    extra_class_tags = classifications_by_parent.get(component_id, [])
     if extra_class_tags:
         tags = sorted(set([*tags, *extra_class_tags]))
 
@@ -147,14 +147,14 @@ def _component_from_record(
     platform_specific = {k: v for k, v in record.items() if k not in handled}
     # Adobe ships every component that is not a numbered custom slot, and a
     # customer cannot rename one. Same platform_specific key as sdr-grader.
-    platform_specific["aa_builtin"] = _CUSTOM_SLOT_ID.match(str(component_id)) is None
+    platform_specific["aa_builtin"] = _CUSTOM_SLOT_ID.match(component_id) is None
 
     return Component(
-        id=str(component_id),
-        name=str(name),
+        id=component_id,
+        name=name,
         description=description,
         component_type=component_type,  # type: ignore[arg-type]
-        data_type=str(data_type) if data_type else None,
+        data_type=data_type,
         polarity=polarity,
         created_at=_optional_timestamp(record.get("created")),
         modified_at=_optional_timestamp(record.get("modified")),
@@ -172,13 +172,13 @@ def _index_classifications(classifications: object) -> dict[str, list[str]]:
     for entry in classifications:
         if not isinstance(entry, dict):
             continue
-        parent = entry.get("parent")
+        parent = _present(entry.get("parent"))
         if not parent:
             continue
-        label = entry.get("name") or entry.get("id")
+        label = _present(entry.get("name")) or _present(entry.get("id"))
         if not label:
             continue
-        out.setdefault(str(parent), []).append(str(label))
+        out.setdefault(parent, []).append(label)
     return out
 
 
@@ -235,7 +235,7 @@ def _calc_from_record(record: object, *, index: int | None = None) -> Calculated
         raise InvalidSnapshotError(
             f"{context}: expected calculated metric to be an object, got {type(record).__name__}"
         )
-    metric_id = record.get("id")
+    metric_id = _present(record.get("id"))
     if not metric_id:
         raise InvalidSnapshotError(f"{context}: calc metric missing 'id' (required key)")
     name = _present(record.get("name")) or metric_id
@@ -262,8 +262,8 @@ def _calc_from_record(record: object, *, index: int | None = None) -> Calculated
         attribution_model, allocation = allocation_models(formula)
 
     return CalculatedMetric(
-        id=str(metric_id),
-        name=str(name),
+        id=metric_id,
+        name=name,
         description=description,
         formula=formula if isinstance(formula, dict) else {},
         formula_text=formula_text,
@@ -341,7 +341,7 @@ def _segment_from_record(record: object, *, index: int | None = None) -> Segment
         raise InvalidSnapshotError(
             f"{context}: expected segment to be an object, got {type(record).__name__}"
         )
-    segment_id = record.get("id")
+    segment_id = _present(record.get("id"))
     if not segment_id:
         raise InvalidSnapshotError(f"{context}: segment missing 'id' (required key)")
     name = _present(record.get("name")) or segment_id
@@ -355,8 +355,8 @@ def _segment_from_record(record: object, *, index: int | None = None) -> Segment
     references, reference_types = _extract_aa_references(definition)
 
     return Segment(
-        id=str(segment_id),
-        name=str(name),
+        id=segment_id,
+        name=name,
         description=description,
         definition=definition,
         nesting_depth=nesting_depth,
@@ -451,9 +451,7 @@ def _optional_timestamp(value: object) -> str | None:
     client renders the em-dash it already shows for a genuinely absent
     timestamp — which beats both a stringified epoch and the 1970-date bug a
     raw int would cause downstream. Same helper as cja.py's copy (adapters
-    stay standalone reference examples, so it's intentionally duplicated;
-    see cja.py's `_optional_str` for the parallel owner/data_type guard,
-    which AA doesn't need — its owner_id path is already cast)."""
+    stay standalone reference examples, so it's intentionally duplicated)."""
     return value if isinstance(value, str) and value else None
 
 
@@ -542,11 +540,18 @@ def _text(value: object) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
-def _present(value: object) -> object:
-    """Treat a non-finite float as missing; pandas writes NaN for empty cells."""
+def _present(value: object) -> str | None:
+    """Return text or a number as text; every other value is a missing one.
+
+    Pandas writes NaN for empty cells. A boolean, a list or an object names nothing,
+    and its Python repr would only look like a name. Behavior-identical to
+    sdr-grader's copy.
+    """
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        return None
     if isinstance(value, float) and not math.isfinite(value):
         return None
-    return value
+    return str(value) if value else None
 
 
 def _str_or_none(value: object) -> str | None:
