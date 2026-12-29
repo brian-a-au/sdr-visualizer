@@ -106,6 +106,13 @@ def test_every_option_is_documented(program: str, pages: tuple[str, ...]) -> Non
     assert {name for name in _options(program) if name.startswith("--")} <= named
 
 
+def test_the_stability_list_of_the_readme_has_every_option() -> None:
+    """The README calls an option that is not in this list internal."""
+    section = _read("README.md").split("**Catalog CLI (`sdr-visualizer`).**", 1)[1]
+    listed = set(re.findall(r"`(--[a-z-]+)`", section.split("\n\n", 1)[0]))
+    assert listed == {name for name in _options("sdr-visualizer") if name[:2] == "--"} - {"--help"}
+
+
 def test_the_module_map_is_complete() -> None:
     """Read the tree of ARCHITECTURE.md by its indentation, and compare it with the folder."""
     tree = next(

@@ -11,6 +11,8 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
     `uv tool install` puts on your `PATH`, and how to find the program file.
   - The README names the References filter as the report does, and says that the
     graph opens with the connected components only.
+  - The list of stable options in the README has the Workspace usage options, which
+    the product contract already covered.
   - The payload page shows `data_type`, `attribution_model` and `allocation` with
     values that a report can hold.
 

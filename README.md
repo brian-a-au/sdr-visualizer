@@ -320,7 +320,7 @@ synthetic reproduction in a public issue.
 
 From 1.0.0, [semantic versioning](https://semver.org) covers the surface below. Anything not listed is internal and may change in any release.
 
-**Catalog CLI (`sdr-visualizer`).** The argument set: the positional `path` (snapshot file, snapshot directory, or `-` for stdin), `--dataview`, `--rsid`, `--platform`, `--at`, `--compare-to`, `--trend`, `--allow-instance-mismatch`, `--output`, `--title`, `--color-pack`, `--exclude-orphans`, `--max-graph-nodes`, `--json`, `--quiet`, `--version`, `--profile`. Removing or repurposing any of these is a major bump; adding flags is a minor one.
+**Catalog CLI (`sdr-visualizer`).** The argument set: the positional `path` (snapshot file, snapshot directory, or `-` for stdin), `--dataview`, `--rsid`, `--platform`, `--at`, `--compare-to`, `--trend`, `--allow-instance-mismatch`, `--output`, `--title`, `--color-pack`, `--exclude-orphans`, `--max-graph-nodes`, `--json`, `--quiet`, `--version`, `--profile`, `--collect-workspace-usage`, `--workspace-usage`, `--workspace-usage-org`, `--workspace-usage-company`, `--workspace-usage-config`, `--workspace-usage-scope`, `--workspace-usage-project`, `--workspace-usage-component`, `--workspace-usage-output`. Removing or repurposing any of these is a major bump; adding flags is a minor one.
 
 **Catalog exit codes.** `0` success, `1` runtime error, `3` invalid input. `2` is never used.
 
