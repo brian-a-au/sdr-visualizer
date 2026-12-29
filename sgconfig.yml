@@ -1,0 +1,8 @@
+# Rules for patterns that ruff and mypy cannot express. Each one names the bug it is for.
+# `uv run ast-grep test` proves that every rule still fires; see docs/GUARDRAILS.md.
+ruleDirs:
+  - lint/rules
+testConfigs:
+  - testDir: lint/tests
+languageGlobs:
+  JavaScript: ["*.js"]

@@ -1,0 +1,10 @@
+id: js-search-waits
+valid:
+  - |
+    search.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(apply, 80);
+    });
+invalid:
+  - search.addEventListener("input", apply);
+  - search.addEventListener("input", function (event) { apply(event.target.value); });

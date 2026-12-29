@@ -409,10 +409,10 @@ def test_shell_cja_output_inspection_error_is_domain_error(monkeypatch):
         lambda cmd, **_kwargs: subprocess.CompletedProcess(cmd, 0, stdout=""),
     )
 
-    def fail_glob(_path, _pattern):
+    def fail_iterdir(_path):
         raise PermissionError("inspection denied")
 
-    monkeypatch.setattr(Path, "glob", fail_glob)
+    monkeypatch.setattr(Path, "iterdir", fail_iterdir)
 
     with pytest.raises(InvalidSnapshotError, match="JSON outputs could not be inspected"):
         shell_cja("dv_xyz")

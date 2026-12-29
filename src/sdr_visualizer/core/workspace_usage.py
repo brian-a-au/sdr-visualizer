@@ -6,13 +6,14 @@ import hashlib
 import json
 import math
 import re
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Any
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
-from sdr_visualizer.core.models import Implementation
+from sdr_visualizer.core.models import CalculatedMetric, Component, Implementation, Segment
 from sdr_visualizer.core.structure_limits import MAX_SNAPSHOT_NODES, MAX_STRUCTURE_DEPTH
 
 MAX_INPUT_BYTES = 2_097_152
@@ -351,20 +352,22 @@ def _retrieval(collection):
 
 def component_inventory(implementation: Implementation) -> list[dict[str, str]]:
     """Return full typed catalog identities in stable catalog order, before filtering."""
-    return [
-        {"type": kind, "id": c.id}
-        for kind, components in [
-            ("metric", implementation.metrics),
-            ("dimension", implementation.dimensions),
-            ("derived_field", implementation.derived_fields),
-            ("segment", implementation.segments),
-            ("calculated_metric", implementation.calculated_metrics),
-        ]
-        for c in components
-    ]
+    kinds: tuple[tuple[str, Sequence[Component | Segment | CalculatedMetric]], ...] = (
+        ("metric", implementation.metrics),
+        ("dimension", implementation.dimensions),
+        ("derived_field", implementation.derived_fields),
+        ("segment", implementation.segments),
+        ("calculated_metric", implementation.calculated_metrics),
+    )
+    return [{"type": kind, "id": c.id} for kind, components in kinds for c in components]
 
 
-def shared_component_ids(identities):
+Identity = tuple[str, str]
+
+
+def shared_component_ids(
+    identities: Iterable[Identity],
+) -> tuple[dict[Identity, Identity], list[tuple[str, list[str]]]]:
     """Split repeated IDs into derived-field pairs and every other repeat.
 
     cja_auto_sdr writes each derived field twice by design: as a metric or
@@ -373,10 +376,11 @@ def shared_component_ids(identities):
     typed identity of such a pair to the other one, and ``conflicts`` lists every
     other repeated ID with all of its types, in first-seen order.
     """
-    kinds_by_id = {}
+    kinds_by_id: dict[str, list[str]] = {}
     for kind, identity in identities:
         kinds_by_id.setdefault(identity, []).append(kind)
-    pairs, conflicts = {}, []
+    pairs: dict[Identity, Identity] = {}
+    conflicts: list[tuple[str, list[str]]] = []
     for identity, kinds in kinds_by_id.items():
         if len(kinds) == 1:
             continue
@@ -399,10 +403,12 @@ def bind_workspace_usage(
     """Validate and bind evidence atomically against the complete catalog inventory."""
     validate_json_value(value)
     _validate(value, SCHEMA)
-    text = json.dumps(value, ensure_ascii=False)
+    text = json.dumps(value, ensure_ascii=False, allow_nan=False)
     if len(text.encode("utf-8")) > MAX_INPUT_BYTES:
         _reject("$", "input byte limit exceeded")
     # A copy of its own: the schema accepts only values that JSON keeps exactly.
+    # json.dumps wrote this text above, so no key occurs twice.
+    # ast-grep-ignore: json-loads-unique
     data = json.loads(text)
     target, collection = data["target"], data["collection"]
     platform = implementation.platform
@@ -442,7 +448,9 @@ def bind_workspace_usage(
     source = collection.get("source")
     if source and source["sdk"] != ("cjapy" if platform == "cja" else "aanalytics2"):
         _reject("collection.source", "SDK platform mismatch")
-    seen, names, occurrences = {}, {}, 0
+    seen: dict[Identity, dict[str, Any]] = {}
+    names: dict[str, Any] = {}
+    occurrences = 0
     allowed_projects = set(collection["project_scope"].get("project_ids", ()))
     for record in data["results"]:
         key = (record["component"]["type"], record["component"]["id"])
@@ -486,7 +494,9 @@ def bind_workspace_usage(
     for key, partner in pairs.items():
         mine, theirs = seen.get(key), seen.get(partner)
         if (mine is None) != (theirs is None) or (
-            mine is not None and {**mine, "component": None} != {**theirs, "component": None}
+            mine is not None
+            and theirs is not None
+            and {**mine, "component": None} != {**theirs, "component": None}
         ):
             _reject("results", "one shared component has different results")
     if collection["status"] == "complete" and len(seen) != len(data["requested_components"]):
@@ -497,7 +507,9 @@ def bind_workspace_usage(
         and NO_RESULTS_LIMITATION not in collection["limitations"]
     ):
         _reject("collection.limitations", "no results collected requires explicit limitation")
-    return BoundWorkspaceUsage(json.dumps(data, ensure_ascii=False), tuple(inventory))
+    return BoundWorkspaceUsage(
+        json.dumps(data, ensure_ascii=False, allow_nan=False), tuple(inventory)
+    )
 
 
 @dataclass(frozen=True)
@@ -509,6 +521,8 @@ class BoundWorkspaceUsage:
 
     @property
     def evidence(self):
+        # json.dumps wrote this text, so no key occurs twice.
+        # ast-grep-ignore: json-loads-unique
         return json.loads(self._json)
 
     def project(self, generated_at: str) -> dict[str, Any]:
@@ -534,7 +548,7 @@ class BoundWorkspaceUsage:
                 continue
             r = records.get(key)
             failed = collection["status"] == "failed"
-            row = {
+            row: dict[str, Any] = {
                 "component": {"type": kind, "id": identity},
                 "state": "failed" if failed else "not_checked",
                 "reason": "collection_failed" if failed else "no_result_collected",
@@ -616,6 +630,9 @@ class BoundWorkspaceUsage:
             "summary": summary,
             "display": components,
         }
-        if len(json.dumps(payload, ensure_ascii=False).encode("utf-8")) > MAX_PAYLOAD_BYTES:
+        if (
+            len(json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8"))
+            > MAX_PAYLOAD_BYTES
+        ):
             _reject("$", "normalized payload byte limit exceeded; choose a narrower scope")
         return payload

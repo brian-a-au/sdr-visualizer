@@ -49,6 +49,8 @@ dev = [
     "pyyaml>=6.0",
     "pytest-xdist>=3.8.0",
     "markdown-it-py>=4.0",
+    "mypy>=2.5.0",
+    "ast-grep-cli>=0.51.4",
 ]
 browser = [
     "playwright>=1.43",
@@ -80,6 +82,8 @@ include = [
     "src/sdr_visualizer",
     "tests",
     "scripts",
+    "lint",
+    "sgconfig.yml",
     "docs/*.md",
     "docs/payload-schema.json",
     "docs/workspace-usage-schema.json",
@@ -125,5 +129,89 @@ target-version = "py311"
 extend-exclude = ["scripts/dependabot_review.py"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM"]
+preview = true  # for PLW1514; explicit-preview-rules keeps every other preview rule off
+explicit-preview-rules = true
+select = [
+    "E", "F", "I", "UP", "B", "SIM",
+    # Each rule below is here for a bug that reached a release (docs/GUARDRAILS.md).
+    "PGH004",   # a noqa comment names its rule
+    "PLE",      # e.g., invisible text direction characters in the source
+    "PLW1510",  # subprocess.run without check
+    "PLW1514",  # open() without encoding
+    "RUF100",   # a noqa comment that hides nothing
+    "S602", "S604", "S605",  # a shell
+    "S701",     # Jinja without autoescape
+    "T20",      # print: terminal text goes through core.terminal.say
+    "TID251",   # the functions below
+]
 ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"{scripts,tests}/*" = ["T20", "TID251"]
+
+# Each of these has one owner module, which has a noqa comment.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"argparse.ArgumentParser".msg = "Its errors repeat raw option text. Use the parser classes in cli."
+"jinja2.Environment".msg = "Use template_environment from render.document, which escapes text."
+"jinja2.Template".msg = "Use template_environment from render.document, which escapes text."
+"markupsafe.Markup".msg = "It turns escaping off."
+"os.popen".msg = "Use run_child from core.interrupts."
+"os.system".msg = "Use run_child from core.interrupts."
+"signal.signal".msg = "Use core.interrupts, which keeps an inherited ignore, e.g., under nohup."
+"subprocess.call".msg = "Use run_child from core.interrupts, which stops the child on a signal."
+"subprocess.check_call".msg = "Use run_child from core.interrupts, which stops the child on a signal."
+"subprocess.check_output".msg = "Use run_child from core.interrupts, which stops the child on a signal."
+"subprocess.run".msg = "Use run_child from core.interrupts, which stops the child on a signal."
+"sys.executable".msg = "Use worker_command from usage.normalize. A plain start imports from the current folder."
+"sys.stderr".msg = "Use say from core.terminal, which shows control characters as text."
+"sys.stdout".msg = "Use say from core.terminal, which shows control characters as text."
+
+# JSON from a snapshot is `object` until a check narrows it. So a value of the wrong type
+# cannot reach a field of the model, a loop or a call without that check. `Any` turns this
+# off without a word, so the modules that read or shape snapshots may not use it.
+[tool.mypy]
+files = ["src/sdr_visualizer"]
+python_version = "3.11"
+strict = true
+enable_error_code = ["possibly-undefined", "ignore-without-code"]
+untyped_calls_exclude = [
+    "sdr_visualizer.cli.workspace_usage",
+    "sdr_visualizer.core.workspace_usage",
+    "sdr_visualizer.input.workspace_usage",
+    "sdr_visualizer.render.workspace_usage",
+    "sdr_visualizer.usage",
+]
+
+[[tool.mypy.overrides]]
+module = [
+    "sdr_visualizer.adapters.*",
+    "sdr_visualizer.analysis.*",
+    "sdr_visualizer.core.*",
+    "sdr_visualizer.input.*",
+    "sdr_visualizer.render.*",
+]
+disallow_any_explicit = true
+
+# The Workspace usage code has few annotations. mypy still checks its bodies. A module may
+# leave this list, and none may join it (tests/test_guardrails.py).
+[[tool.mypy.overrides]]
+module = [
+    "sdr_visualizer.cli.workspace_usage",
+    "sdr_visualizer.core.workspace_usage",
+    "sdr_visualizer.input.workspace_usage",
+    "sdr_visualizer.render.workspace_usage",
+    "sdr_visualizer.usage.*",
+]
+disallow_any_explicit = false
+disallow_any_generics = false
+disallow_untyped_calls = false
+disallow_untyped_decorators = false
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+warn_return_any = false
+
+# Only the optional extras install these. Skip them, so the result is the same without.
+[[tool.mypy.overrides]]
+module = ["aanalytics2.*", "cjapy.*", "requests.*"]
+ignore_missing_imports = true
+follow_imports = "skip"

@@ -1,0 +1,3 @@
+id: js-no-date-parse
+valid: ["new Date()"]
+invalid: ["new Date(entry.modified_at)", "Date.parse(value)"]

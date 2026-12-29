@@ -1,0 +1,13 @@
+id: js-null-map
+language: JavaScript
+severity: error
+message: 'Use Object.create(null) or a Map. In {} the ID "constructor" already has a value.'
+note: 'Bug: ec9abbd.'
+files: [src/sdr_visualizer/render/static/*.js]
+ignores: [src/sdr_visualizer/render/static/d3.min.js]
+rule:
+  any:
+    - kind: variable_declarator
+      has: { field: value, kind: object, regex: '^\{\s*\}$' }
+    - kind: assignment_expression
+      has: { field: right, kind: object, regex: '^\{\s*\}$' }

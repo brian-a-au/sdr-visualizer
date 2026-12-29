@@ -40,7 +40,11 @@ def _run(tmp_path, outcomes, mirrors, **variables):
         **variables,
     }
     done = subprocess.run(
-        ["bash", str(SCRIPT), "--locked"], env=environment, capture_output=True, text=True
+        ["bash", str(SCRIPT), "--locked"],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     return done, log.read_text(encoding="utf-8").splitlines(), listing.read_text(encoding="utf-8")
 

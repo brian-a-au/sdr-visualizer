@@ -1,0 +1,3 @@
+id: no-glob
+valid: ["directory.iterdir()"]
+invalid: ['directory.glob("*.json")', 'directory.rglob("*")']

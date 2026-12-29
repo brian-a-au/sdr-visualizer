@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from functools import cache
 from importlib import resources
-from typing import Any
 
 from sdr_visualizer import __version__ as VISUALIZER_VERSION
 from sdr_visualizer.analysis.lineage_layout import LineageLayoutError
@@ -30,7 +29,7 @@ def render(
 
 
 def render_payload(
-    payload: dict[str, Any], *, title: str | None = None, color_pack: str = "default"
+    payload: dict[str, object], *, title: str | None = None, color_pack: str = "default"
 ) -> str:
     """Render a prepared payload, retaining the same defensive boundary."""
     pack = resolve_color_pack(color_pack)
@@ -56,7 +55,6 @@ def render_payload(
             counts=payload["counts"],
             gating=payload["gating"],
             empty=payload["empty"],
-            gated=payload["gating"]["full_graph_gated"],
         )
     except (KeyError, TypeError, ValueError):
         raise LineageLayoutError("CJA lineage render failed") from None

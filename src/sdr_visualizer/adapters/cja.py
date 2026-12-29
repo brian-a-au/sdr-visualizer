@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import json
 import math
-from typing import Any
 
 from sdr_visualizer.adapters.owners import cja_owner_text
 from sdr_visualizer.core.attribution import allocation_models
@@ -21,6 +20,7 @@ from sdr_visualizer.core.models import (
     CalculatedMetric,
     Component,
     Implementation,
+    Polarity,
     Segment,
 )
 from sdr_visualizer.core.structure_limits import (
@@ -32,7 +32,7 @@ from sdr_visualizer.core.structure_limits import (
 from sdr_visualizer.input.json_io import DuplicateJSONKeyError, unique_object
 
 
-def adapt(snapshot: dict[str, Any], *, source: str = "<unknown>") -> Implementation:
+def adapt(snapshot: dict[str, object], *, source: str = "<unknown>") -> Implementation:
     """Convert a parsed cja_auto_sdr JSON snapshot into an Implementation."""
     if not isinstance(snapshot, dict):
         raise InvalidSnapshotError(f"expected top-level JSON object, got {type(snapshot).__name__}")
@@ -106,7 +106,7 @@ def adapt(snapshot: dict[str, Any], *, source: str = "<unknown>") -> Implementat
 
 
 def _component_from_record(
-    record: dict[str, Any], component_type: str, *, index: int | None = None
+    record: object, component_type: str, *, index: int | None = None
 ) -> Component:
     context = _record_context(f"{component_type}s", index)
     if not isinstance(record, dict):
@@ -164,14 +164,14 @@ def _component_from_record(
 # ---------------------------------------------------------------------------
 
 
-def _adapt_derived_fields(section: Any) -> list[Component]:
+def _adapt_derived_fields(section: object) -> list[Component]:
     if section is None:
         return []
     fields = _section_records(section, "fields")
     return [_derived_field_from_record(r, index=index) for index, r in enumerate(fields)]
 
 
-def _derived_field_from_record(record: dict[str, Any], *, index: int | None = None) -> Component:
+def _derived_field_from_record(record: dict[str, object], *, index: int | None = None) -> Component:
     context = _record_context("derived_fields", index)
     if not isinstance(record, dict):
         raise InvalidSnapshotError(
@@ -227,7 +227,7 @@ def _derived_field_from_record(record: dict[str, Any], *, index: int | None = No
 # ---------------------------------------------------------------------------
 
 
-def _adapt_calculated_metrics(section: Any) -> list[CalculatedMetric]:
+def _adapt_calculated_metrics(section: object) -> list[CalculatedMetric]:
     if section is None:
         return []
     records = _section_records(section, "metrics")
@@ -235,7 +235,7 @@ def _adapt_calculated_metrics(section: Any) -> list[CalculatedMetric]:
 
 
 def _calc_metric_from_record(
-    record: dict[str, Any], *, index: int | None = None
+    record: dict[str, object], *, index: int | None = None
 ) -> CalculatedMetric:
     context = _record_context("calculated_metrics", index)
     if not isinstance(record, dict):
@@ -287,7 +287,7 @@ def _calc_metric_from_record(
     )
 
 
-def _extract_attribution(formula: dict[str, Any]) -> tuple[str | None, str | None]:
+def _extract_attribution(formula: dict[str, object]) -> tuple[str | None, str | None]:
     """Extract attribution model and allocation from a parsed CJA formula.
 
     CJA stores the setting on each metric of the formula, as `allocation-model`.
@@ -318,14 +318,14 @@ def _extract_attribution(formula: dict[str, Any]) -> tuple[str | None, str | Non
 # ---------------------------------------------------------------------------
 
 
-def _adapt_segments(section: Any) -> list[Segment]:
+def _adapt_segments(section: object) -> list[Segment]:
     if section is None:
         return []
     records = _section_records(section, "segments")
     return [_segment_from_record(r, index=index) for index, r in enumerate(records)]
 
 
-def _segment_from_record(record: dict[str, Any], *, index: int | None = None) -> Segment:
+def _segment_from_record(record: dict[str, object], *, index: int | None = None) -> Segment:
     context = _record_context("segments", index)
     if not isinstance(record, dict):
         raise InvalidSnapshotError(
@@ -369,7 +369,9 @@ def _segment_from_record(record: dict[str, Any], *, index: int | None = None) ->
     )
 
 
-def _extract_container_types(declared_container: Any, definition: dict[str, Any]) -> list[str]:
+def _extract_container_types(
+    declared_container: object, definition: dict[str, object]
+) -> list[str]:
     """Collect distinct container 'context' values from a CJA segment definition.
 
     Falls back to the upstream-declared container_type if the definition shape
@@ -377,8 +379,9 @@ def _extract_container_types(declared_container: Any, definition: dict[str, Any]
     """
     found: list[str] = []
     _walk_for_contexts(definition, found)
-    if not found and _text(declared_container):
-        found = [declared_container]
+    declared = _text(declared_container)
+    if not found and declared:
+        found = [declared]
     seen: set[str] = set()
     ordered: list[str] = []
     for ctx in found:
@@ -388,7 +391,7 @@ def _extract_container_types(declared_container: Any, definition: dict[str, Any]
     return ordered
 
 
-def _walk_for_contexts(node: Any, out: list[str]) -> None:
+def _walk_for_contexts(node: object, out: list[str]) -> None:
     if isinstance(node, dict):
         if node.get("func") == "container" and _text(node.get("context")):
             out.append(node["context"])
@@ -438,7 +441,7 @@ def _version_tuple(value: str) -> tuple[int, ...] | None:
         return None
 
 
-def _optional_str(value: Any) -> str | None:
+def _optional_str(value: object) -> str | None:
     """Coerce an optional scalar (data_type) to a string, or None.
 
     cja_auto_sdr's dataType/output_type fields are declared str|None in the
@@ -450,7 +453,7 @@ def _optional_str(value: Any) -> str | None:
     return str(value) if value else None
 
 
-def _optional_timestamp(value: Any) -> str | None:
+def _optional_timestamp(value: object) -> str | None:
     """Keep created_at/modified_at only if they're already a non-empty string.
 
     A non-string timestamp (e.g. an epoch int) is treated as *missing*
@@ -462,7 +465,7 @@ def _optional_timestamp(value: Any) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
-def _parse_tag_list(value: Any) -> list[str]:
+def _parse_tag_list(value: object) -> list[str]:
     """cja_auto_sdr ships `tags` as a JSON-encoded list string (e.g. `'["a"]'`).
 
     The naive `list(record.get("tags") or [])` iterates that string as
@@ -492,7 +495,7 @@ def _parse_tag_list(value: Any) -> list[str]:
     return []
 
 
-def _tag_names(values: list[Any]) -> list[str]:
+def _tag_names(values: list[object]) -> list[str]:
     """Keep string tags and reduce API tag objects to their useful identity.
 
     Null, numbers, booleans and empty strings are not tags. Turning them into
@@ -507,7 +510,7 @@ def _tag_names(values: list[Any]) -> list[str]:
     return tags
 
 
-def _parse_ref_list(value: Any) -> list[str]:
+def _parse_ref_list(value: object) -> list[str]:
     """Reference lists arrive as native lists or (like tags) as JSON-encoded
     list strings; anything else contributes nothing. Behavior-identical to
     sdr-grader's copy."""
@@ -533,12 +536,12 @@ def _parse_ref_list(value: Any) -> list[str]:
     return []
 
 
-def _reference_strings(items: list[Any]) -> list[str]:
+def _reference_strings(items: list[object]) -> list[str]:
     """Keep non-empty string IDs; null, objects, and numbers are not references."""
     return [item for item in items if isinstance(item, str) and item.strip()]
 
 
-def _as_float(value: Any) -> float:
+def _as_float(value: object) -> float:
     """The visualizer's variant of sdr-grader's `_safe_float`.
     Two intentional deltas from the grader, both driven by visualizer-only
     behavior — do NOT reconcile them away to match the sibling:
@@ -555,24 +558,28 @@ def _as_float(value: Any) -> float:
     if not value:
         return 0.0
     try:
+        if not isinstance(value, (str, int, float)):
+            raise TypeError
         return float(value)
     except (TypeError, ValueError, OverflowError) as exc:
         raise InvalidSnapshotError(f"expected a number, got {type(value).__name__}") from exc
 
 
-def _as_int(value: Any) -> int:
+def _as_int(value: object) -> int:
     """The visualizer's variant of sdr-grader's `_safe_int`; see _as_float for
     the intentional raise-on-unconvertible delta. Falsy input keeps the old
     `value or 0` default."""
     if not value:
         return 0
     try:
+        if not isinstance(value, (str, int, float)):
+            raise TypeError
         return int(value)
     except (TypeError, ValueError, OverflowError) as exc:
         raise InvalidSnapshotError(f"expected an integer, got {type(value).__name__}") from exc
 
 
-def _present(value: Any) -> Any:
+def _present(value: object) -> object:
     """Treat a non-finite float as missing; pandas writes NaN for empty cells."""
     if isinstance(value, float) and not math.isfinite(value):
         return None
@@ -585,7 +592,7 @@ def _record_context(collection: str, index: int | None) -> str:
     return f"CJA {collection}{suffix}"
 
 
-def _require_dict(snapshot: dict[str, Any], key: str) -> dict[str, Any]:
+def _require_dict(snapshot: dict[str, object], key: str) -> dict[str, object]:
     value = snapshot.get(key)
     if not isinstance(value, dict):
         raise InvalidSnapshotError(
@@ -595,7 +602,7 @@ def _require_dict(snapshot: dict[str, Any], key: str) -> dict[str, Any]:
     return value
 
 
-def _require_list(snapshot: dict[str, Any], key: str) -> list[Any]:
+def _require_list(snapshot: dict[str, object], key: str) -> list[object]:
     value = snapshot.get(key)
     if not isinstance(value, list):
         raise InvalidSnapshotError(
@@ -605,7 +612,7 @@ def _require_list(snapshot: dict[str, Any], key: str) -> list[Any]:
     return value
 
 
-def _section_records(section: Any, records_key: str) -> list[dict[str, Any]]:
+def _section_records(section: object, records_key: str) -> list[dict[str, object]]:
     """Pull the records list out of a cja_auto_sdr section.
 
     cja_auto_sdr writes either { records_key: [...] } (records-only mode) or
@@ -630,7 +637,7 @@ def _section_records(section: Any, records_key: str) -> list[dict[str, Any]]:
 _INVENTORIES = {"derived_fields": "fields", "calculated_metrics": "metrics", "segments": "segments"}
 
 
-def _inventory_status(section: Any, records_key: str) -> str | None:
+def _inventory_status(section: object, records_key: str) -> str | None:
     """Return the status that cja_auto_sdr writes in place of records, or None.
 
     An inventory that failed, or that is empty in some exports, holds one row such
@@ -644,7 +651,7 @@ def _inventory_status(section: Any, records_key: str) -> str | None:
     return str(records[0]["Status"])
 
 
-def _not_fetched(snapshot: dict[str, Any]) -> tuple[str, ...]:
+def _not_fetched(snapshot: dict[str, object]) -> tuple[str, ...]:
     """Name the kinds of component that cja_auto_sdr tried to fetch and could not.
 
     Their lists are empty, but that says nothing about the data view. The coverage
@@ -666,7 +673,7 @@ def _not_fetched(snapshot: dict[str, Any]) -> tuple[str, ...]:
     return tuple(name for name in ("metrics", "dimensions", *_INVENTORIES) if name in failed)
 
 
-def _parse_definition_json(value: Any, *, label: str = "definition") -> dict[str, Any]:
+def _parse_definition_json(value: object, *, label: str = "definition") -> dict[str, object]:
     """cja_auto_sdr ships definitions as JSON-encoded strings; tolerate dicts too."""
     if value is None or value == "":
         return {}
@@ -691,12 +698,12 @@ def _parse_definition_json(value: Any, *, label: str = "definition") -> dict[str
     return parsed if isinstance(parsed, dict) else {}
 
 
-def _text(value: Any) -> str | None:
+def _text(value: object) -> str | None:
     """Return a non-empty string; other JSON values are absent, never a repr."""
     return value if isinstance(value, str) and value else None
 
 
-def _normalize_description(value: Any) -> str | None:
+def _normalize_description(value: object) -> str | None:
     """cja_auto_sdr writes '-' for missing descriptions; treat that as None."""
     if value is None:
         return None
@@ -708,10 +715,12 @@ def _normalize_description(value: Any) -> str | None:
     return stripped
 
 
-def _normalize_polarity(value: Any):
-    if not isinstance(value, str):
-        return None
-    lowered = value.strip().lower()
-    if lowered in {"positive", "negative", "neutral"}:
-        return lowered  # type: ignore[return-value]
-    return None
+_POLARITIES: dict[object, Polarity] = {
+    "positive": "positive",
+    "negative": "negative",
+    "neutral": "neutral",
+}
+
+
+def _normalize_polarity(value: object) -> Polarity | None:
+    return _POLARITIES.get(value.strip().lower()) if isinstance(value, str) else None

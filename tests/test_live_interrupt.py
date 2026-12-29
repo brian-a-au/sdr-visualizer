@@ -121,14 +121,14 @@ def _start_exporter(monkeypatch):
 
 
 def _start_discovery(monkeypatch):
-    lineage_discovery._run_bounded(  # noqa: SLF001 - process boundary
+    lineage_discovery._run_bounded(
         SLEEPER, env=dict(os.environ), stdout_limit=1, stderr_limit=1, timeout_seconds=30
     )
 
 
 def _start_collector(monkeypatch):
     monkeypatch.setattr(collector, "worker_command", lambda _name: SLEEPER)
-    collector._acquire({})  # noqa: SLF001 - process boundary
+    collector._acquire({})
 
 
 def _start_matcher(monkeypatch):
@@ -214,6 +214,7 @@ def test_signal_while_writing_leaves_only_a_complete_report(command, number, tmp
         [sys.executable, "-c", SIGNAL_WHILE_WRITING, str(int(number)), command]
         + [str(FIXTURES / fixture), str(output)],
         capture_output=True,
+        check=False,
         text=True,
         timeout=60,
     )

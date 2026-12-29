@@ -1,0 +1,20 @@
+id: atomic-write
+language: Python
+severity: error
+message: 'Write reports with write_report or write_artifacts. A plain write can leave half a file.'
+note: 'Bug: 64589e8. cli/workspace_usage.py and cli/lineage_output.py hold the writers.'
+files: [src/**/*.py]
+ignores: [src/sdr_visualizer/cli/workspace_usage.py, src/sdr_visualizer/cli/lineage_output.py]
+rule:
+  any:
+    - pattern: $PATH.write_text($$$ARGS)
+    - pattern: $PATH.write_bytes($$$ARGS)
+    - pattern: os.replace($$$ARGS)
+    - all:
+        - any:
+            - pattern: open($$$ARGS)
+            - pattern: $PATH.open($$$ARGS)
+        - has:
+            kind: argument_list
+            has: { kind: string, regex: '^.[rbt]*[wax+][bt+]*.$' }
+        - not: { has: { stopBy: end, pattern: os.devnull } }

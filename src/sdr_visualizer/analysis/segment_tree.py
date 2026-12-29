@@ -21,8 +21,6 @@ client renderer switches on:
 
 from __future__ import annotations
 
-from typing import Any
-
 from sdr_visualizer.core.models import Segment
 from sdr_visualizer.core.structure_limits import validate_definition_structure
 
@@ -58,7 +56,7 @@ COMPARISON_OPS = {
 }
 
 
-def text_or_none(value: Any) -> str | None:
+def text_or_none(value: object) -> str | None:
     """Return a snapshot string, or None for any other JSON value.
 
     Untrusted definitions can put lists, objects, or numbers where a func, id,
@@ -68,14 +66,14 @@ def text_or_none(value: Any) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def parse_segment_tree(segment: Segment) -> dict[str, Any]:
+def parse_segment_tree(segment: Segment) -> dict[str, object]:
     """Return a tree dict suitable for embedding in the HTML payload."""
     definition = segment.definition or {}
     validate_definition_structure(definition, label=f"segment definition {segment.id!r}")
     return _walk(definition)
 
 
-def parse_validated_segment_subtree(node: Any) -> dict[str, Any]:
+def parse_validated_segment_subtree(node: object) -> dict[str, object]:
     """Parse a segment subtree for internal callers in the analysis layer.
 
     The caller must already have validated the complete enclosing definition
@@ -87,7 +85,7 @@ def parse_validated_segment_subtree(node: Any) -> dict[str, Any]:
     return _walk(node)
 
 
-def _walk(node: Any) -> dict[str, Any]:
+def _walk(node: object) -> dict[str, object]:
     if not isinstance(node, dict):
         return _unknown(node)
 
@@ -147,7 +145,7 @@ def _walk(node: Any) -> dict[str, Any]:
     return _unknown(node)
 
 
-def _container(node: dict[str, Any]) -> dict[str, Any]:
+def _container(node: dict[str, object]) -> dict[str, object]:
     context = text_or_none(node.get("context")) or "unspecified"
     pred = node.get("pred")
     child = _walk(pred) if pred is not None else _unknown({})
@@ -158,14 +156,14 @@ def _container(node: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _sequence(node: dict[str, Any], op: str) -> dict[str, Any]:
+def _sequence(node: dict[str, object], op: str) -> dict[str, object]:
     """Steps in their order. `sequence-suffix` can also carry its own scope."""
     steps = _logical(node, op)
     context = text_or_none(node.get("context"))
     return {"kind": "container", "context": context, "child": steps} if context else steps
 
 
-def _logical(node: dict[str, Any], op: str) -> dict[str, Any]:
+def _logical(node: dict[str, object], op: str) -> dict[str, object]:
     raw_children = node.get("args") or node.get("preds") or node.get("stream") or []
     if not isinstance(raw_children, list):
         raw_children = [raw_children]
@@ -180,7 +178,7 @@ def _logical(node: dict[str, Any], op: str) -> dict[str, Any]:
     }
 
 
-def _criterion(node: dict[str, Any], op: str) -> dict[str, Any]:
+def _criterion(node: dict[str, object], op: str) -> dict[str, object]:
     """A leaf comparison. Tries both the CJA shape (`val` is a dict that
     points to an attr) and the AA shape (`val` is a literal string)."""
     target_id, target_label, scope = _criterion_target(node.get("val") or node.get("evt"))
@@ -188,8 +186,8 @@ def _criterion(node: dict[str, Any], op: str) -> dict[str, Any]:
 
 
 def _leaf(
-    op: str, target_id: str | None, target_label: str, value: Any, scope: str = "metric"
-) -> dict[str, Any]:
+    op: str, target_id: str | None, target_label: str, value: object, scope: str = "metric"
+) -> dict[str, object]:
     return {
         "kind": "criterion",
         "reference_type": scope,
@@ -202,7 +200,7 @@ def _leaf(
     }
 
 
-def _restriction(node: dict[str, Any], func: str) -> dict[str, Any]:
+def _restriction(node: dict[str, object], func: str) -> dict[str, object]:
     """The time, containers, or dimension values allowed between two steps."""
     op = text_or_none(node.get("limit")) or "within"
     target_id, scope = None, "metric"
@@ -216,7 +214,7 @@ def _restriction(node: dict[str, Any], func: str) -> dict[str, Any]:
     return _leaf(op, target_id, f"{label} between steps", node.get("count"), scope)
 
 
-def _criterion_target(val: Any) -> tuple[str | None, str, str]:
+def _criterion_target(val: object) -> tuple[str | None, str, str]:
     """Pull the dimension/metric reference, its label and its type out of an operand."""
     prefix = ""
     if isinstance(val, dict):
@@ -235,7 +233,7 @@ def _criterion_target(val: Any) -> tuple[str | None, str, str]:
     return None, "value", "metric"
 
 
-def _criterion_value(node: dict[str, Any]) -> Any:
+def _criterion_value(node: dict[str, object]) -> object:
     for key in ("str", "list", "glob"):
         if key in node:
             return node[key]
@@ -251,7 +249,7 @@ def _criterion_value(node: dict[str, Any]) -> Any:
     return None
 
 
-def _criterion_summary(op: str, target_label: str, value: Any) -> str:
+def _criterion_summary(op: str, target_label: str, value: object) -> str:
     op_label = {
         "eq": "equals",
         "neq": "≠",
@@ -277,7 +275,7 @@ def _criterion_summary(op: str, target_label: str, value: Any) -> str:
     return f"{target_label} {op_label} {value!r}"
 
 
-def _unknown(node: Any) -> dict[str, Any]:
+def _unknown(node: object) -> dict[str, object]:
     func = text_or_none(node.get("func")) if isinstance(node, dict) else None
     return {
         "kind": "unknown",

@@ -11,13 +11,13 @@ lines. See :func:`_pass_child_lines`.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
 import tempfile
 import unicodedata
 from pathlib import Path
-from typing import Any
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.interrupts import run_child
@@ -142,7 +142,7 @@ def shell_cja(
     *,
     extra_args: list[str] | None = None,
     profile: str | None = None,
-) -> tuple[dict[str, Any], str]:
+) -> tuple[dict[str, object], str]:
     """Shell out to cja_auto_sdr against a CJA data view ID.
 
     ``profile`` is a profile name for the child. It is checked against the
@@ -177,7 +177,7 @@ def shell_aa(
     *,
     extra_args: list[str] | None = None,
     profile: str | None = None,
-) -> tuple[dict[str, Any], str]:
+) -> tuple[dict[str, object], str]:
     """Shell out to aa_auto_sdr against an AA report suite ID.
 
     ``profile`` is handled as in :func:`shell_cja`.
@@ -208,7 +208,7 @@ def _shell_out(
     flag: str,
     json_output_dir: Path | None = None,
     profile: str | None = None,
-) -> tuple[dict[str, Any], str]:
+) -> tuple[dict[str, object], str]:
     binary = shutil.which(tool)
     if not binary:
         raise InvalidSnapshotError(
@@ -251,7 +251,11 @@ def _shell_out(
             raise InvalidSnapshotError(f"{tool} output is not valid UTF-8: {exc}") from exc
     else:
         try:
-            json_outputs = [path for path in json_output_dir.glob("*.json") if path.is_file()]
+            json_outputs = [
+                path
+                for path in json_output_dir.iterdir()
+                if path.suffix == ".json" and os.path.isfile(path)
+            ]
         except OSError as exc:
             raise InvalidSnapshotError(
                 f"{tool} JSON outputs could not be inspected: {exc}"

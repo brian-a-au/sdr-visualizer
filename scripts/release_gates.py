@@ -67,7 +67,7 @@ class GateFailure(RuntimeError):
 def fetch_json(url: str, headers: dict[str, str]) -> object:
     """Return the decoded JSON of one GET request."""
     request = urllib.request.Request(url, headers={"User-Agent": "release-gates", **headers})
-    with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 (fixed https hosts)
+    with urllib.request.urlopen(request, timeout=30) as response:
         return json.loads(response.read().decode("utf-8"))
 
 

@@ -1,0 +1,13 @@
+id: css-no-edge-filter
+language: Css
+severity: error
+message: 'Do not use filter on an edge. An exactly straight SVG line has no box, so it disappears.'
+note: 'Bug: 6d35227.'
+files: [src/sdr_visualizer/render/static/*.css]
+rule:
+  kind: declaration
+  has: { kind: property_name, regex: '^(-webkit-)?filter$' }
+  inside:
+    stopBy: end
+    kind: rule_set
+    has: { kind: selectors, regex: 'edge|line\b|path' }

@@ -1,0 +1,3 @@
+id: json-loads-unique
+valid: ["json.loads(text, object_pairs_hook=unique_object)"]
+invalid: ["json.loads(text)", "json.load(stream)"]

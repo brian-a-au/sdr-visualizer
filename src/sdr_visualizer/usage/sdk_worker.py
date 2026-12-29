@@ -70,7 +70,7 @@ def _run_matching(request, emit):
     class DeniedSocket(socket.socket):
         connect = connect_ex = deny
 
-    socket.socket = DeniedSocket
+    socket.socket = DeniedSocket  # type: ignore[misc]
     socket.create_connection = deny
     requests.sessions.Session.request = deny
     adapter = importlib.import_module(f"sdr_visualizer.usage.{request['platform']}_sdk")
@@ -121,7 +121,7 @@ def _child():
 
 
 def _match_child():
-    protocol = sys.stdout.buffer
+    protocol = sys.stdout.buffer  # noqa: TID251
     size = 0
 
     def emit(value):
@@ -135,7 +135,7 @@ def _match_child():
 
     logging.disable(logging.CRITICAL)
     with (
-        open(os.devnull, "w") as sink,
+        open(os.devnull, "w", encoding="utf-8") as sink,
         contextlib.redirect_stdout(sink),
         contextlib.redirect_stderr(sink),
     ):
@@ -143,6 +143,8 @@ def _match_child():
             data = sys.stdin.buffer.read(MAX_IPC_BYTES + 1)
             if len(data) > MAX_IPC_BYTES:
                 return
+            # The parent process wrote this text with json.dumps.
+            # ast-grep-ignore: json-loads-unique
             request = json.loads(data)
             _run_matching(request, emit)
         except Exception:
@@ -201,6 +203,8 @@ def _receive(process, components, checked_at, metadata, timeout):
                 line, _, rest = buffer.partition(b"\n")
                 buffer = bytearray(rest)
                 try:
+                    # The child process wrote this text with json.dumps.
+                    # ast-grep-ignore: json-loads-unique
                     message = json.loads(line)
                     kind = message["kind"]
                     if kind == "limitation" and set(message) == {"kind", "value"}:

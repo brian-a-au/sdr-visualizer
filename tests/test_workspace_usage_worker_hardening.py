@@ -311,10 +311,12 @@ def test_unfingerprintable_snapshot_rejected_before_collection(tmp_path, monkeyp
     monkeypatch.setattr(collector, "_acquire", lambda request: calls.append(request))
     args = command(tmp_path)
     snapshot = Path(args[0])
-    text = snapshot.read_text()
+    text = snapshot.read_text(encoding="utf-8")
     assert text.rstrip().endswith("}")
-    snapshot.write_text(text.rstrip()[:-1] + ', "zz_extra": NaN}')
-    json.loads(snapshot.read_text())  # Python accepts NaN; only the digest rejects it.
+    snapshot.write_text(text.rstrip()[:-1] + ', "zz_extra": NaN}', encoding="utf-8")
+    json.loads(
+        snapshot.read_text(encoding="utf-8")
+    )  # Python accepts NaN; only the digest rejects it.
     assert main(args) == 3
     assert calls == []
     assert not (tmp_path / "report.html").exists()

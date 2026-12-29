@@ -1,0 +1,13 @@
+id: text-needs-encoding
+language: Python
+severity: error
+message: 'Pass encoding with text=True. The default is the locale, which is not UTF-8 everywhere.'
+note: 'Bug: 3a7b5d5.'
+files: [src/**/*.py]
+rule:
+  kind: argument_list
+  has: { pattern: { context: 'f(text=True)', selector: keyword_argument } }
+  not:
+    has:
+      kind: keyword_argument
+      has: { field: name, regex: ^encoding$ }

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+from typing import NoReturn
 
 from sdr_visualizer import __version__
 from sdr_visualizer.adapters.cja_lineage import BIDI_CONTROLS, MAX_SCOPE_LABEL_LENGTH
@@ -20,13 +21,13 @@ from sdr_visualizer.render.color_packs import COLOR_PACK_CODES
 from sdr_visualizer.render.lineage_renderer import render
 
 
-class _Parser(argparse.ArgumentParser):
-    def error(self, _message: str) -> None:
+class _Parser(argparse.ArgumentParser):  # noqa: TID251
+    def error(self, _message: str) -> NoReturn:
         # argparse errors may include raw arguments; never echo selectors or credentials.
         self.exit(2, "cja-lineage: invalid arguments; use --help for source and output options.\n")
 
 
-def main(argv: list[str] | None = None) -> int:
+def _build_parser() -> _Parser:
     parser = _Parser(prog="cja-lineage", description=__doc__, allow_abbrev=False)
     sources = parser.add_mutually_exclusive_group(required=True)
     sources.add_argument("--saved", type=Path, help="Saved --list-datasets JSON discovery file")
@@ -55,6 +56,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--color-pack", choices=COLOR_PACK_CODES, default="default")
     parser.add_argument("--quiet", action="store_true", help="Suppress success output")
     parser.add_argument("--version", action="version", version=f"cja-lineage {__version__}")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = _build_parser()
     args = parser.parse_args(argv)
     if args.live:
         if args.binary is None or not args.binary.is_absolute():

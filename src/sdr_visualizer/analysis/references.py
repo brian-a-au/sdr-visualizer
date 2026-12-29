@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable
-from typing import Any, NamedTuple
+from typing import NamedTuple, TypedDict
 
-from sdr_visualizer.core.models import Implementation
+from sdr_visualizer.core.models import CalculatedMetric, Implementation, Segment
 
 
 def _short_id(component_id: str) -> str:
@@ -20,13 +20,21 @@ ResolveReference = Callable[[str, str | None], tuple[str | None, str | None]]
 
 
 class ReferenceIndex(NamedTuple):
-    nodes: list[dict[str, Any]]
+    nodes: list[dict[str, str]]
     resolve: ResolveReference
+
+
+class ReferenceGraph(TypedDict):
+    nodes: list[dict[str, str]]
+    edges: list[dict[str, str]]
+    in_degree: dict[str, int]
+    out_degree: dict[str, int]
+    unresolved: list[dict[str, str | None]]
 
 
 def reference_index(impl: Implementation) -> ReferenceIndex:
     """Build one snapshot-local resolver shared by graph and anatomy links."""
-    nodes: list[dict[str, Any]] = []
+    nodes: list[dict[str, str]] = []
     seen: set[str] = set()
     typed: dict[str, set[str]] = {
         "metric": set(),
@@ -64,7 +72,8 @@ def reference_index(impl: Implementation) -> ReferenceIndex:
     # Legacy inventories omit functional kind. Preserve exact links,
     # but do not make their shortened IDs eligible for typed matching.
     exact: dict[str | None, set[str]] = {
-        **typed,
+        "derived_field": typed["derived_field"],
+        "segment": segments,
         None: seen,
         "metric": metrics | legacy_derived,
         "dimension": dimensions | legacy_derived,
@@ -111,11 +120,11 @@ def _aliases(impl: Implementation, typed: dict[str, set[str]]) -> dict[str, list
 
 def build_reference_graph(
     impl: Implementation, *, index: ReferenceIndex | None = None
-) -> dict[str, Any]:
+) -> ReferenceGraph:
     """Exact-first typed edges; only established, unambiguous inventory aliases."""
     nodes, resolve = index if index is not None else reference_index(impl)
-    edges: list[dict[str, Any]] = []
-    unresolved: list[dict[str, Any]] = []
+    edges: list[dict[str, str]] = []
+    unresolved: list[dict[str, str | None]] = []
     edge_keys: set[tuple[str, str]] = set()
     ref_keys: set[tuple[str, str, str | None]] = set()
     in_degree = dict.fromkeys((node["id"] for node in nodes), 0)
@@ -128,7 +137,11 @@ def build_reference_graph(
         ref_keys.add(key)
         target, reason = resolve(ref, scope)
         if target is None:
-            diagnostic = {"source": source, "reference": ref, "reason": reason}
+            diagnostic: dict[str, str | None] = {
+                "source": source,
+                "reference": ref,
+                "reason": reason,
+            }
             if scope:
                 diagnostic["reference_type"] = scope
             unresolved.append(diagnostic)
@@ -139,7 +152,8 @@ def build_reference_graph(
             out_degree[source] += 1
             in_degree[target] += 1
 
-    for component in [*impl.segments, *impl.calculated_metrics]:
+    components: list[Segment | CalculatedMetric] = [*impl.segments, *impl.calculated_metrics]
+    for component in components:
         typed_refs: set[str] = set()
         for scope, refs in component.reference_types.items():
             for ref in refs:

@@ -1,0 +1,5 @@
+id: js-shortcut-modifiers
+valid:
+  - 'document.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });'
+  - 'document.addEventListener("keydown", (event) => { if (event.metaKey) return; if (event.key === "0") reset(); });'
+invalid: ['document.addEventListener("keydown", (event) => { if (event.key === "0") reset(); });']

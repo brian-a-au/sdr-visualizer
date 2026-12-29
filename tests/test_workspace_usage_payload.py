@@ -33,7 +33,7 @@ def test_usage_evidence_embedded_once_with_exact_generation_instant():
     html = render_payload(payload)
     assert extract_payload(html) == payload
     assert "</script><img src=x>" not in html
-    schema = json.loads(Path("docs/payload-schema.json").read_text())
+    schema = json.loads(Path("docs/payload-schema.json").read_text(encoding="utf-8"))
     Draft202012Validator(schema).validate(payload)
 
 
@@ -189,7 +189,7 @@ def test_real_renderer_rejects_oversize_without_dropping_evidence():
 def test_embedded_usage_schema_matches_published_input_contract():
     from sdr_visualizer.core.workspace_usage import SCHEMA
 
-    schema = json.loads(Path("docs/payload-schema.json").read_text())
+    schema = json.loads(Path("docs/payload-schema.json").read_text(encoding="utf-8"))
     assert schema["$defs"]["workspaceEvidence"] == {
         k: v for k, v in SCHEMA.items() if k != "$schema"
     }
@@ -258,7 +258,9 @@ def test_cli_html_and_report_json_retain_same_evidence(tmp_path, platform):
     payload = json.loads(sidecar.read_text())
     assert extract_payload(html.read_text()) == payload
     assert payload["workspace_usage"]["evidence"] == json.loads(usage.read_text())
-    Draft202012Validator(json.loads(Path("docs/payload-schema.json").read_text())).validate(payload)
+    Draft202012Validator(
+        json.loads(Path("docs/payload-schema.json").read_text(encoding="utf-8"))
+    ).validate(payload)
 
 
 @pytest.mark.parametrize("checked", [None, "", "invalid", "9999-12-31T23:59:59Z"])
@@ -271,4 +273,6 @@ def test_uncertain_time_and_failed_rows_validate_schema(checked):
     )
     payload = build_payload_with_options(impl)
     assert payload["workspace_usage"]["display"][0]["state"] == "failed"
-    Draft202012Validator(json.loads(Path("docs/payload-schema.json").read_text())).validate(payload)
+    Draft202012Validator(
+        json.loads(Path("docs/payload-schema.json").read_text(encoding="utf-8"))
+    ).validate(payload)

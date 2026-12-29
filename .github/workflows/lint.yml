@@ -37,6 +37,15 @@ jobs:
       - name: Ruff format
         run: uv run --locked ruff format --check
 
+      - name: Types
+        run: uv run --locked mypy
+
+      # Rules for patterns that ruff and mypy cannot express (docs/GUARDRAILS.md).
+      - name: Pattern rules
+        run: |
+          uv run --locked ast-grep test --skip-snapshot-tests
+          uv run --locked ast-grep scan src
+
       - name: Markdown links
         run: uv run --locked python scripts/check_markdown_links.py
 

@@ -13,18 +13,30 @@ judgment is attached to any of them.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 from sdr_visualizer.analysis.diff import diff_implementations
 from sdr_visualizer.analysis.references import build_reference_graph
-from sdr_visualizer.core.models import Implementation
+from sdr_visualizer.core.models import CalculatedMetric, Component, Implementation, Segment
+
+
+class TrendSnapshot(TypedDict):
+    source: str
+    taken_at: str | None
+    aggregates: dict[str, int]
+
+
+class Trend(TypedDict):
+    snapshots: list[TrendSnapshot]
+    intervals: list[dict[str, object]]
+    capped: bool
 
 
 def compute_aggregates(impl: Implementation) -> dict[str, int]:
     """One row of descriptive counts for a single snapshot."""
     graph = build_reference_graph(impl)
     in_degree = graph["in_degree"]
-    entries = [
+    entries: list[Component | Segment | CalculatedMetric] = [
         *impl.metrics,
         *impl.dimensions,
         *impl.derived_fields,
@@ -44,7 +56,7 @@ def compute_aggregates(impl: Implementation) -> dict[str, int]:
     }
 
 
-def _interval(prev: Implementation, curr: Implementation) -> dict[str, Any]:
+def _interval(prev: Implementation, curr: Implementation) -> dict[str, object]:
     diff = diff_implementations(prev, curr)
     return {
         "from": prev.snapshot_taken_at or prev.snapshot_source,
@@ -66,8 +78,8 @@ class TrendBuilder:
 
     def __init__(self) -> None:
         self._newer: Implementation | None = None
-        self._snapshots: list[dict[str, Any]] = []
-        self._intervals: list[dict[str, Any]] = []
+        self._snapshots: list[TrendSnapshot] = []
+        self._intervals: list[dict[str, object]] = []
 
     def add_older(self, impl: Implementation) -> None:
         if self._newer is not None:
@@ -81,14 +93,14 @@ class TrendBuilder:
         )
         self._newer = impl
 
-    def build(self, *, capped: bool, count: int | None = None) -> dict[str, Any]:
+    def build(self, *, capped: bool, count: int | None = None) -> Trend:
         """Return the section, oldest first, for the ``count`` newest snapshots."""
         snapshots = self._snapshots[:count]
         intervals = self._intervals[: max(0, len(snapshots) - 1)]
         return {"snapshots": snapshots[::-1], "intervals": intervals[::-1], "capped": capped}
 
 
-def build_trend(impls: list[Implementation], *, capped: bool) -> dict[str, Any]:
+def build_trend(impls: list[Implementation], *, capped: bool) -> Trend:
     """Return the payload `trend` section for an ordered snapshot series."""
     builder = TrendBuilder()
     for impl in reversed(impls):

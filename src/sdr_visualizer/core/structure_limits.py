@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from typing import Any
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 
@@ -15,7 +14,7 @@ MAX_DEFINITION_NODES = 10_000
 _SURROGATE_RE = re.compile(r"[\ud800-\udfff]")
 
 
-def measure_structure(value: Any) -> tuple[int, int]:
+def measure_structure(value: object) -> tuple[int, int]:
     """Return ``(node_count, maximum_depth)`` without recursive Python calls.
 
     Container keys are labels rather than child values and therefore do not
@@ -23,7 +22,7 @@ def measure_structure(value: Any) -> tuple[int, int]:
     """
     nodes = 0
     maximum_depth = 0
-    stack: list[tuple[Any, int]] = [(value, 0)]
+    stack: list[tuple[object, int]] = [(value, 0)]
     while stack:
         node, depth = stack.pop()
         nodes += 1
@@ -35,7 +34,7 @@ def measure_structure(value: Any) -> tuple[int, int]:
     return nodes, maximum_depth
 
 
-def validate_snapshot_structure(value: Any, *, label: str) -> None:
+def validate_snapshot_structure(value: object, *, label: str) -> None:
     """Reject a snapshot that exceeds the public input structure budget."""
     _validate_structure(
         value,
@@ -45,12 +44,12 @@ def validate_snapshot_structure(value: Any, *, label: str) -> None:
     )
 
 
-def validate_structure(value: Any, *, label: str, max_nodes: int = MAX_STRUCTURE_NODES) -> None:
+def validate_structure(value: object, *, label: str, max_nodes: int = MAX_STRUCTURE_NODES) -> None:
     """Reject a value over the public depth budget or ``max_nodes``."""
     _validate_structure(value, label=label, max_depth=MAX_STRUCTURE_DEPTH, max_nodes=max_nodes)
 
 
-def validate_decoded_structure(value: Any, *, label: str) -> None:
+def validate_decoded_structure(value: object, *, label: str) -> None:
     """Reject decoded embedded JSON outside the tighter structure budget."""
     _validate_structure(
         value,
@@ -60,12 +59,12 @@ def validate_decoded_structure(value: Any, *, label: str) -> None:
     )
 
 
-def validate_definition_structure(value: Any, *, label: str) -> None:
+def validate_definition_structure(value: object, *, label: str) -> None:
     """Compatibility wrapper for decoded formula and segment definitions."""
     validate_decoded_structure(value, label=label)
 
 
-def validate_unicode_scalars(value: Any, *, label: str) -> None:
+def validate_unicode_scalars(value: object, *, label: str) -> None:
     """Reject surrogate code points in JSON-like string values and mapping keys.
 
     This walk intentionally adds no size or depth budget. It is used for
@@ -74,7 +73,7 @@ def validate_unicode_scalars(value: Any, *, label: str) -> None:
     """
     active_containers: set[int] = set()
     validated_containers: set[int] = set()
-    stack: list[tuple[Any, bool]] = [(value, False)]
+    stack: list[tuple[object, bool]] = [(value, False)]
     while stack:
         node, exiting = stack.pop()
         is_container = isinstance(node, (dict, list))
@@ -99,18 +98,18 @@ def validate_unicode_scalars(value: Any, *, label: str) -> None:
             for key in node:
                 _validate_string(key, label=label)
             stack.extend((child, False) for child in node.values())
-        else:
+        elif isinstance(node, (list, tuple)):
             stack.extend((child, False) for child in node)
 
 
-def _validate_string(value: Any, *, label: str) -> None:
+def _validate_string(value: object, *, label: str) -> None:
     # Surrogates are never ASCII, and isascii() is O(1) on CPython strings.
     if isinstance(value, str) and not value.isascii() and _SURROGATE_RE.search(value):
         raise InvalidSnapshotError(f"{label} contains a Unicode surrogate code point")
 
 
 def _validate_structure(
-    value: Any,
+    value: object,
     *,
     label: str,
     max_depth: int,
@@ -120,7 +119,7 @@ def _validate_structure(
     # value, so the string check is written out here: a call per value, or a
     # generator that yields each node, is much slower.
     nodes = 0
-    stack: list[tuple[Any, int]] = [(value, 0)]
+    stack: list[tuple[object, int]] = [(value, 0)]
     pop, extend, has_surrogate = stack.pop, stack.extend, _SURROGATE_RE.search
     while stack:
         node, depth = pop()

@@ -121,14 +121,14 @@ def build_lineage_layout(topology: LineageTopology) -> LineageLayout:
                 _ref("connection", edge.connection_id),
             )
         )
-    for index, edge in enumerate(topology.connection_data_views):
-        views_by_connection[edge.connection_id].append(edge.data_view_id)
-        edges_by_connection[edge.connection_id].append(
+    for index, view in enumerate(topology.connection_data_views):
+        views_by_connection[view.connection_id].append(view.data_view_id)
+        edges_by_connection[view.connection_id].append(
             (
                 f"connection-data-view:{index}",
                 "connection-data-view",
-                _ref("connection", edge.connection_id),
-                _ref("data-view", edge.data_view_id),
+                _ref("connection", view.connection_id),
+                _ref("data-view", view.data_view_id),
             )
         )
     local_layouts = tuple(
@@ -239,11 +239,11 @@ def validate_lineage_layout(topology: LineageTopology, layout: LineageLayout) ->
             target_ref = _ref("connection", edge.connection_id)
             expected_local_refs[edge.connection_id].add(source_ref)
             expected_local_edges[edge.connection_id].add((source_ref, target_ref))
-        for edge in topology.connection_data_views:
-            source_ref = _ref("connection", edge.connection_id)
-            target_ref = _ref("data-view", edge.data_view_id)
-            expected_local_refs[edge.connection_id].add(target_ref)
-            expected_local_edges[edge.connection_id].add((source_ref, target_ref))
+        for view in topology.connection_data_views:
+            source_ref = _ref("connection", view.connection_id)
+            target_ref = _ref("data-view", view.data_view_id)
+            expected_local_refs[view.connection_id].add(target_ref)
+            expected_local_edges[view.connection_id].add((source_ref, target_ref))
 
         for canvas in (
             layout.global_layout,

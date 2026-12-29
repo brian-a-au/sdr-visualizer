@@ -14,9 +14,10 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from itertools import chain
-from typing import Any
+from typing import NotRequired, TypedDict
 
 from sdr_visualizer import __version__ as VISUALIZER_VERSION
+from sdr_visualizer.analysis.diff import Changes
 from sdr_visualizer.analysis.formula_tree import parse_formula_tree
 from sdr_visualizer.analysis.references import (
     ResolveReference,
@@ -24,6 +25,7 @@ from sdr_visualizer.analysis.references import (
     reference_index,
 )
 from sdr_visualizer.analysis.segment_tree import parse_segment_tree
+from sdr_visualizer.analysis.trend import Trend
 from sdr_visualizer.core.models import (
     CalculatedMetric,
     Component,
@@ -31,17 +33,32 @@ from sdr_visualizer.core.models import (
     Segment,
 )
 from sdr_visualizer.core.terminal import say
-from sdr_visualizer.core.workspace_usage import shared_component_ids
+from sdr_visualizer.core.workspace_usage import component_inventory, shared_component_ids
 
 
-def build_payload(impl: Implementation) -> dict[str, Any]:
+class Payload(TypedDict):
+    """The top level of docs/payload-schema.json."""
+
+    meta: dict[str, object]
+    components: list[dict[str, object]]
+    segments: list[dict[str, object]]
+    calculated_metrics: list[dict[str, object]]
+    graph: dict[str, object]
+    segment_trees: dict[str, dict[str, object]]
+    formula_trees: dict[str, dict[str, object]]
+    workspace_usage: NotRequired[dict[str, object]]
+    changes: NotRequired[Changes]
+    trend: NotRequired[Trend]
+
+
+def build_payload(impl: Implementation) -> Payload:
     """Return the full embedded payload dict."""
     index = reference_index(impl)
     graph = build_reference_graph(impl, index=index)
     in_degree = graph["in_degree"]
     out_degree = graph["out_degree"]
 
-    components: list[dict[str, Any]] = []
+    components: list[dict[str, object]] = []
     for c in impl.metrics:
         components.append(_component_node(c, "metric", in_degree, out_degree))
     for c in impl.dimensions:
@@ -63,9 +80,7 @@ def build_payload(impl: Implementation) -> dict[str, Any]:
         _resolve_tree_links(tree, index.resolve)
 
     # A derived field shares its ID with its metric or dimension row by design.
-    _, conflicts = shared_component_ids(
-        (e["type"], e["id"]) for e in (*components, *segments, *calc_metrics)
-    )
+    _, conflicts = shared_component_ids((c["type"], c["id"]) for c in component_inventory(impl))
     duplicates = sorted(identity for identity, _ in conflicts)
     if duplicates:
         shown = ", ".join(duplicates[:5])
@@ -75,7 +90,7 @@ def build_payload(impl: Implementation) -> dict[str, Any]:
             "anatomy trees for duplicated ids are last-writer-wins",
         )
 
-    payload = {
+    payload: Payload = {
         "meta": {
             "instance_id": impl.instance_id,
             "instance_name": impl.instance_name,
@@ -107,7 +122,7 @@ def build_payload(impl: Implementation) -> dict[str, Any]:
     return payload
 
 
-def _epoch_ms(value: Any) -> int | None:
+def _epoch_ms(value: object) -> int | None:
     """Parse ISO 8601 (incl. trailing Z) or 'YYYY-MM-DD HH:MM:SS' to epoch ms.
 
     Precomputed server-side so the client never constructs Date objects in
@@ -124,7 +139,7 @@ def _epoch_ms(value: Any) -> int | None:
     return int(dt.timestamp() * 1000)
 
 
-def _compact(node: dict[str, Any]) -> dict[str, Any]:
+def _compact(node: dict[str, object]) -> dict[str, object]:
     """Drop null / empty-collection / empty-string fields before embedding.
 
     The client JS guards every optional read (`entry.tags || []` etc.), so
@@ -140,7 +155,7 @@ def _component_node(
     type_: str,
     in_degree: dict[str, int],
     out_degree: dict[str, int],
-) -> dict[str, Any]:
+) -> dict[str, object]:
     return _compact(
         {
             "id": c.id,
@@ -160,7 +175,7 @@ def _component_node(
     )
 
 
-def _derived_kind(platform_specific: dict | None) -> str | None:
+def _derived_kind(platform_specific: dict[str, object] | None) -> str | None:
     """A CJA derived field surfaces in the data view as a dimension or a
     metric, and real cja_auto_sdr records declare which via component_type
     ("Dimension" | "Metric"). Normalize the declared value; anything else
@@ -172,7 +187,7 @@ def _derived_kind(platform_specific: dict | None) -> str | None:
 
 def _segment_node(
     s: Segment, in_degree: dict[str, int], out_degree: dict[str, int]
-) -> dict[str, Any]:
+) -> dict[str, object]:
     return _compact(
         {
             "id": s.id,
@@ -195,7 +210,7 @@ def _segment_node(
 
 def _calc_metric_node(
     c: CalculatedMetric, in_degree: dict[str, int], out_degree: dict[str, int]
-) -> dict[str, Any]:
+) -> dict[str, object]:
     return _compact(
         {
             "id": c.id,
@@ -218,10 +233,10 @@ def _calc_metric_node(
     )
 
 
-def _resolve_tree_links(node: dict[str, Any], resolve: ResolveReference) -> None:
+def _resolve_tree_links(node: dict[str, object], resolve: ResolveReference) -> None:
     """Keep original anatomy IDs; add the same inventory destination as the graph."""
     kind = node.get("kind")
-    ref = None
+    ref: object = None
     scope = node.get("reference_type")
     if kind == "metric_ref":
         ref = node.get("metric_id")
@@ -231,7 +246,7 @@ def _resolve_tree_links(node: dict[str, Any], resolve: ResolveReference) -> None
     elif kind == "criterion":
         ref = node.get("target_id")
     if isinstance(ref, str) and ref:
-        target, reason = resolve(ref, scope)
+        target, reason = resolve(ref, scope if isinstance(scope, str) else None)
         node["resolved_id"] = target
         if reason:
             node["resolution_reason"] = reason
@@ -240,5 +255,6 @@ def _resolve_tree_links(node: dict[str, Any], resolve: ResolveReference) -> None
         if isinstance(child, dict):
             _resolve_tree_links(child, resolve)
     for key in ("args", "children", "filters"):
-        for child in node.get(key, []):
+        children = node.get(key)
+        for child in children if isinstance(children, list) else ():
             _resolve_tree_links(child, resolve)

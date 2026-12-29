@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable
 from dataclasses import fields, is_dataclass, replace
-from typing import Any
+from typing import TypeVar
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.lineage import (
@@ -30,6 +30,8 @@ from sdr_visualizer.core.structure_limits import (
     validate_structure,
     validate_unicode_scalars,
 )
+
+T = TypeVar("T")
 
 MAX_ID_LENGTH = 512
 MAX_NAME_LENGTH = 2_048
@@ -66,7 +68,7 @@ _NAME_CLEANUP = {
 }
 
 
-def adapt(snapshot: Mapping[str, Any], *, scope_label: str) -> LineageTopology:
+def adapt(snapshot: object, *, scope_label: str) -> LineageTopology:
     """Return a deterministic topology from verified CJA discovery data.
 
     Validation messages identify only controlled field labels and record
@@ -320,7 +322,7 @@ def _merge_dataset_name(names: dict[str, str], dataset_id: str, name: str) -> No
 _MISSING = object()
 
 
-def _parse_connection_metadata(value: Any) -> DatasetConnectionMetadata | None:
+def _parse_connection_metadata(value: object) -> DatasetConnectionMetadata | None:
     """Best-effort normalization of optional, relationship-scoped enrichment."""
     if value is _MISSING or not isinstance(value, dict):
         return None
@@ -334,7 +336,7 @@ def _parse_connection_metadata(value: Any) -> DatasetConnectionMetadata | None:
     )
 
 
-def _parse_schema(value: dict[str, Any]) -> DatasetSchema:
+def _parse_schema(value: dict[str, object]) -> DatasetSchema:
     return DatasetSchema(
         id=_metadata_text(value, "id", maximum=MAX_ID_LENGTH),
         name=_metadata_text(value, "name", maximum=MAX_NAME_LENGTH),
@@ -342,14 +344,14 @@ def _parse_schema(value: dict[str, Any]) -> DatasetSchema:
     )
 
 
-def _parse_schema_ref(value: dict[str, Any]) -> DatasetSchemaRef:
+def _parse_schema_ref(value: dict[str, object]) -> DatasetSchemaRef:
     return DatasetSchemaRef(
         id=_metadata_text(value, "id", maximum=MAX_NAME_LENGTH),
         content_type=_metadata_text(value, "contentType", maximum=MAX_NAME_LENGTH),
     )
 
 
-def _parse_identity(value: dict[str, Any]) -> DatasetIdentity:
+def _parse_identity(value: dict[str, object]) -> DatasetIdentity:
     return DatasetIdentity(
         timestamp_id=_metadata_text(value, "timestampId", maximum=MAX_ID_LENGTH),
         visitor_id=_metadata_text(value, "visitorId", maximum=MAX_ID_LENGTH),
@@ -360,7 +362,7 @@ def _parse_identity(value: dict[str, Any]) -> DatasetIdentity:
     )
 
 
-def _parse_lookup(value: dict[str, Any]) -> DatasetLookup:
+def _parse_lookup(value: dict[str, object]) -> DatasetLookup:
     return DatasetLookup(
         key_field=_metadata_text(value, "keyField", maximum=MAX_ID_LENGTH),
         parent_fields=_metadata_string_tuple(value, "parentFields"),
@@ -369,7 +371,7 @@ def _parse_lookup(value: dict[str, Any]) -> DatasetLookup:
     )
 
 
-def _parse_backfill_summary(value: dict[str, Any]) -> DatasetBackfillSummary:
+def _parse_backfill_summary(value: dict[str, object]) -> DatasetBackfillSummary:
     return DatasetBackfillSummary(
         total=_metadata_nonnegative_int(value, "total"),
         failed=_metadata_nonnegative_int(value, "failed"),
@@ -379,7 +381,7 @@ def _parse_backfill_summary(value: dict[str, Any]) -> DatasetBackfillSummary:
     )
 
 
-def _parse_ingestion(value: dict[str, Any]) -> DatasetIngestion:
+def _parse_ingestion(value: dict[str, object]) -> DatasetIngestion:
     return DatasetIngestion(
         streaming=_metadata_bool(value, "streaming"),
         backfill_summary=_metadata_group(value, "backfillSummary", _parse_backfill_summary),
@@ -388,7 +390,7 @@ def _parse_ingestion(value: dict[str, Any]) -> DatasetIngestion:
     )
 
 
-def _parse_data_source(value: dict[str, Any]) -> DatasetDataSource:
+def _parse_data_source(value: dict[str, object]) -> DatasetDataSource:
     return DatasetDataSource(
         id=_metadata_text(value, "id", maximum=MAX_ID_LENGTH),
         type=_metadata_text(value, "type", maximum=MAX_NAME_LENGTH),
@@ -396,7 +398,9 @@ def _parse_data_source(value: dict[str, Any]) -> DatasetDataSource:
     )
 
 
-def _metadata_group(value: dict[str, Any], key: str, parser) -> ReportedValue | None:
+def _metadata_group(
+    value: dict[str, object], key: str, parser: Callable[[dict[str, object]], T]
+) -> ReportedValue[T] | None:
     if key not in value:
         return None
     raw = value[key]
@@ -407,7 +411,9 @@ def _metadata_group(value: dict[str, Any], key: str, parser) -> ReportedValue | 
     return ReportedValue(parser(raw))
 
 
-def _metadata_text(value: dict[str, Any], key: str, *, maximum: int) -> ReportedValue[str] | None:
+def _metadata_text(
+    value: dict[str, object], key: str, *, maximum: int
+) -> ReportedValue[str] | None:
     if key not in value:
         return None
     raw = value[key]
@@ -422,7 +428,7 @@ def _metadata_text(value: dict[str, Any], key: str, *, maximum: int) -> Reported
     return ReportedValue(raw)
 
 
-def _metadata_bool(value: dict[str, Any], key: str) -> ReportedValue[bool] | None:
+def _metadata_bool(value: dict[str, object], key: str) -> ReportedValue[bool] | None:
     if key not in value:
         return None
     raw = value[key]
@@ -431,7 +437,7 @@ def _metadata_bool(value: dict[str, Any], key: str) -> ReportedValue[bool] | Non
     return ReportedValue(raw) if isinstance(raw, bool) else None
 
 
-def _metadata_nonnegative_int(value: dict[str, Any], key: str) -> ReportedValue[int] | None:
+def _metadata_nonnegative_int(value: dict[str, object], key: str) -> ReportedValue[int] | None:
     if key not in value:
         return None
     raw = value[key]
@@ -443,7 +449,7 @@ def _metadata_nonnegative_int(value: dict[str, Any], key: str) -> ReportedValue[
 
 
 def _metadata_string_tuple(
-    value: dict[str, Any], key: str
+    value: dict[str, object], key: str
 ) -> ReportedValue[tuple[str, ...]] | None:
     if key not in value:
         return None
@@ -464,47 +470,44 @@ def _metadata_string_tuple(
     return ReportedValue(tuple(normalized))
 
 
-def _merge_metadata_groups(*groups):
+def _merge_metadata_groups(*groups: T) -> T | None:
     """Merge all repeated observations; conflicting optional values become unknown."""
     if not groups:
         return None
     first = groups[0]
     if all(group == first for group in groups[1:]):
         return first
-    if not all(is_dataclass(group) and type(group) is type(first) for group in groups):
-        return first if all(group == first for group in groups[1:]) else None
+    if not is_dataclass(first) or any(type(group) is not type(first) for group in groups):
+        return None
     values = {
         field.name: _merge_reported_values(*(getattr(group, field.name) for group in groups))
         for field in fields(first)
     }
-    return replace(first, **values)
+    return replace(first, **values)  # type: ignore[type-var]
 
 
-def _merge_reported_values(*values):
+def _merge_reported_values(*values: object) -> object:
     reported = tuple(value for value in values if value is not None)
     if not reported:
         return None
-    first = reported[0]
-    if all(value == first for value in reported[1:]):
-        return first
-    if (
-        all(isinstance(value, ReportedValue) for value in reported)
-        and all(value.value is not None for value in reported)
-        and all(is_dataclass(value.value) for value in reported)
-        and all(type(value.value) is type(first.value) for value in reported)
+    if all(value == reported[0] for value in reported[1:]):
+        return reported[0]
+    groups = [value.value for value in reported if isinstance(value, ReportedValue)]
+    if len(groups) == len(reported) and all(
+        is_dataclass(group) and type(group) is type(groups[0]) for group in groups
     ):
-        return ReportedValue(_merge_metadata_groups(*(value.value for value in reported)))
+        return ReportedValue(_merge_metadata_groups(*groups))
     return None
 
 
-def _required_id(value: Any, *, label: str) -> str:
+def _required_id(value: object, *, label: str) -> str:
     text = _required_text(value, label=label, maximum=MAX_ID_LENGTH)
     if text.casefold() in _SENTINELS:
         raise InvalidSnapshotError(f"{label} must be a valid non-sentinel ID")
     return text
 
 
-def _optional_dataset_id(value: Any, *, label: str) -> str | None:
+def _optional_dataset_id(value: object, *, label: str) -> str | None:
     """Return None for the marker that cja_auto_sdr writes for a missing ID."""
     text = _required_text(value, label=label, maximum=MAX_ID_LENGTH)
     return None if text.casefold() in _SENTINELS else text
@@ -517,7 +520,7 @@ def _dataset_availability(dataset_ids: frozenset[str], reported: bool) -> Availa
     return Availability.UNAVAILABLE if reported else Availability.REPORTED_EMPTY
 
 
-def _optional_parent_id(value: Any, *, label: str) -> str | None:
+def _optional_parent_id(value: object, *, label: str) -> str | None:
     if value is None:
         return None
     if not isinstance(value, str):
@@ -530,7 +533,7 @@ def _optional_parent_id(value: Any, *, label: str) -> str | None:
     return value
 
 
-def _optional_connection_name(value: Any, *, label: str) -> str | None:
+def _optional_connection_name(value: object, *, label: str) -> str | None:
     if value is None:
         return None
     if not isinstance(value, str):
@@ -539,7 +542,7 @@ def _optional_connection_name(value: Any, *, label: str) -> str | None:
     return None if name.casefold() in _SENTINELS else name
 
 
-def _required_name(value: Any, entity_id: str, *, label: str) -> str:
+def _required_name(value: object, entity_id: str, *, label: str) -> str:
     """Return a cleaned name, or the ID when cleaning leaves nothing to show."""
     if not isinstance(value, str):
         raise InvalidSnapshotError(f"{label} must be a string")
@@ -565,7 +568,7 @@ def _clean_name(value: str, *, label: str) -> str:
     return name.strip() if name == value else " ".join(name.split())
 
 
-def _required_text(value: Any, *, label: str, maximum: int) -> str:
+def _required_text(value: object, *, label: str, maximum: int) -> str:
     if not isinstance(value, str):
         raise InvalidSnapshotError(f"{label} must be a string")
     _validate_text(value, label=label, maximum=maximum)

@@ -13,7 +13,7 @@ from sdr_visualizer.adapters.cja import adapt as cja_adapt
 from sdr_visualizer.analysis.diff import diff_implementations
 from sdr_visualizer.render.renderer import build_payload_with_options as build_payload
 
-SCHEMA = json.loads(Path("docs/payload-schema.json").read_text())
+SCHEMA = json.loads(Path("docs/payload-schema.json").read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize(

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import math
-from typing import Any
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.structure_limits import (
@@ -29,7 +28,7 @@ _OWNER_FIELDS = (
 _OWNER_EMPTY_FIELDS = frozenset({"", "<na>", "n/a", "nan", "none", "null"})
 
 
-def owner_text(value: Any) -> str | None:
+def owner_text(value: object) -> str | None:
     """Return the owner as text, or None when the cell names nobody.
 
     An export can hold the owner object of the Adobe API, e.g.,
@@ -41,7 +40,7 @@ def owner_text(value: Any) -> str | None:
     return _scalar_text(value)
 
 
-def cja_owner_text(value: Any) -> str | None:
+def cja_owner_text(value: object) -> str | None:
     """Return the owner of a CJA cell, which can hold the owner object as JSON text.
 
     cja_auto_sdr writes the object of a metric or dimension in that form unless it
@@ -59,12 +58,12 @@ def cja_owner_text(value: Any) -> str | None:
     return owner_text(value)
 
 
-def _field_text(value: Any) -> str | None:
+def _field_text(value: object) -> str | None:
     text = (_scalar_text(value) or "").strip()
     return None if text.lower() in _OWNER_EMPTY_FIELDS else text
 
 
-def _scalar_text(value: Any) -> str | None:
+def _scalar_text(value: object) -> str | None:
     if isinstance(value, float) and not math.isfinite(value):
         return None
     return str(value) if value and isinstance(value, (str, int, float)) else None

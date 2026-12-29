@@ -27,7 +27,7 @@ GENERATED_FIXTURES = [
 pytest_runtest_makereport = record_failure
 
 
-def pytest_configure(config):  # noqa: ARG001
+def pytest_configure(config):
     """Materialize generated fixtures on demand.
 
     The large CJA + AA fixtures are generated content — we keep them out

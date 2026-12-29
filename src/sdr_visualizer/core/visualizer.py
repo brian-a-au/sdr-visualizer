@@ -8,8 +8,6 @@ process out for golden tests if needed).
 
 from __future__ import annotations
 
-from typing import Any
-
 from sdr_visualizer.adapters.aa import adapt as aa_adapt
 from sdr_visualizer.adapters.cja import adapt as cja_adapt
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
@@ -19,13 +17,13 @@ from sdr_visualizer.render.renderer import render
 
 
 def visualize(
-    snapshot: dict[str, Any],
+    snapshot: dict[str, object],
     *,
     source: str = "<unknown>",
     platform: str | None = None,
     title: str | None = None,
     color_pack: str = "default",
-    workspace_usage: dict[str, Any] | None = None,
+    workspace_usage: dict[str, object] | None = None,
     organization_context: str | None = None,
     company_context: str | None = None,
 ) -> str:
@@ -36,7 +34,7 @@ def visualize(
     elif not organization_context:
         raise InvalidSnapshotError("Workspace usage requires organization context")
     impl = build_implementation(snapshot, source=source, platform=platform)
-    if workspace_usage is not None:
+    if workspace_usage is not None and organization_context:
         from sdr_visualizer.core.workspace_usage import bind_workspace_usage
 
         impl.supplementary_data["workspace_usage"] = bind_workspace_usage(
@@ -49,7 +47,7 @@ def visualize(
 
 
 def build_implementation(
-    snapshot: dict[str, Any],
+    snapshot: dict[str, object],
     *,
     source: str = "<unknown>",
     platform: str | None = None,

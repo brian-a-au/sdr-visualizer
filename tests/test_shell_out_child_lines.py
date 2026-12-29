@@ -151,7 +151,7 @@ def test_whole_lines_pass_when_the_child_times_out(monkeypatch, capsys) -> None:
         " Error [partial_source]: a leading space",
         "\x1b[1mError [partial_source]: an escape sequence first",
         "\x07Notice [partial_source]: a bell first",
-        "‮Error [partial_source]: a direction mark first",
+        "\u202eError [partial_source]: a direction mark first",
         "xError [partial_source]: text before the line",
         "NOTICE: Both environment variables AND config file detected",
         "Notice: no code",
@@ -195,7 +195,7 @@ def test_a_secret_or_a_name_in_any_other_line_stays_hidden(monkeypatch, capsys) 
 def test_lines_lose_control_characters_and_escape_sequences(monkeypatch, capsys) -> None:
     line = (
         "Error [partial_source]: \x1b[31mred\x1b[0m \x1b]8;;file:///x\x07link\x1b]8;;\x07 "
-        "bell\x07 back\x08 cr\rnul\x00 c1\x9b2J bidi‮ end next\x1b"
+        "bell\x07 back\x08 cr\rnul\x00 c1\x9b2J bidi\u202e end next\x1b"
     )
     _succeed_with_stderr(monkeypatch, line + "\r\n")
 

@@ -25,7 +25,7 @@ FAILED = pytest.StashKey[bool]()
 
 
 @pytest.hookimpl(wrapper=True)
-def record_failure(item, call):  # noqa: ARG001
+def record_failure(item, call):
     """Tell the fixtures of a test that it failed. conftest.py registers this hook."""
     report = yield
     if report.failed:

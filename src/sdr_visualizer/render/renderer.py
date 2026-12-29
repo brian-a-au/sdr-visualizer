@@ -9,12 +9,11 @@ reads on load. No external resources, no fetches, no CDNs.
 from __future__ import annotations
 
 from importlib import resources
-from typing import Any
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.models import Implementation
 from sdr_visualizer.render.color_packs import resolve_color_pack, serialize_color_pack_css
-from sdr_visualizer.render.data_payload import build_payload
+from sdr_visualizer.render.data_payload import Payload, build_payload
 from sdr_visualizer.render.document import embedded_json, template_environment
 from sdr_visualizer.render.trend_charts import build_trend_charts
 
@@ -40,7 +39,7 @@ def build_payload_with_options(
     *,
     exclude_orphans: bool = False,
     max_graph_nodes: int | None = None,
-) -> dict[str, Any]:
+) -> Payload:
     """Build the payload (mostly for `--json` output)."""
     payload = build_payload(impl)
     payload["meta"]["exclude_orphans_default"] = bool(exclude_orphans)
@@ -50,13 +49,13 @@ def build_payload_with_options(
 
 
 def render_payload(
-    payload: dict[str, Any], *, title: str | None = None, color_pack: str = "default"
+    payload: Payload, *, title: str | None = None, color_pack: str = "default"
 ) -> str:
     """Render directly from a pre-built payload (used by tests)."""
     return _render_from_payload(payload, title=title, color_pack=color_pack)
 
 
-def _render_from_payload(payload: dict[str, Any], *, title: str | None, color_pack: str) -> str:
+def _render_from_payload(payload: Payload, *, title: str | None, color_pack: str) -> str:
     pack = resolve_color_pack(color_pack)
     try:
         payload_json = embedded_json(payload, label="render payload")

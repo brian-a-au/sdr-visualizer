@@ -13,6 +13,7 @@ import tempfile
 import time
 from copy import deepcopy
 from datetime import UTC, datetime
+from typing import Any
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.interrupts import hold_interrupts, interrupt_on_termination
@@ -99,6 +100,7 @@ def preflight_collection(
         raise InvalidSnapshotError("Invalid explicit Workspace project scope")
     inventory = component_inventory(implementation)
     pairs, conflicts = shared_component_ids((c["type"], c["id"]) for c in inventory)
+    selected = inventory
     if components is None:
         refused = conflicts
     else:
@@ -110,7 +112,7 @@ def preflight_collection(
     if refused:
         raise InvalidSnapshotError(_repeated_ids_message(refused))
     # A derived field and its metric or dimension row are one component: select both.
-    wanted = {(c["type"], c["id"]) for c in (inventory if components is None else selected)}
+    wanted = {(c["type"], c["id"]) for c in selected}
     wanted.update(pairs[key] for key in list(wanted) if key in pairs)
     selected = validate_components(platform, [{"type": t, "id": i} for t, i in wanted])
     name, version = SDK_VERSIONS[platform]
@@ -230,8 +232,10 @@ def collect_api(
 ):
     """Run provider requests under an already installed guard (also fakeable in tests)."""
     retrieval = _initial(scope, project_ids, started_at or _now())
-    projects, receipts, index = [], [], {}
-    matching_limitations = []
+    projects: list[Any] = []
+    receipts: list[Any] = []
+    index: dict[str, Any] = {}
+    matching_limitations: list[Any] = []
     source_bytes = 0
     last_receipt = retrieval["started_at"]
     failure = None
@@ -398,7 +402,7 @@ def _child():
 
 
 def _api_child():
-    output = sys.stdout.buffer
+    output = sys.stdout.buffer  # noqa: TID251
 
     def emit(message):
         output.write(bounded_json(message) + b"\n")
@@ -533,8 +537,10 @@ def _validate_progress(value, previous, scope, project_ids):
 
 def _receive(process, request, timeout=API_SECONDS):
     retrieval = _initial(request["scope"], request["project_ids"], _now())
-    projects, receipts, buffer = [], [], bytearray()
-    matching_limitations = []
+    projects: list[Any] = []
+    receipts: list[Any] = []
+    buffer = bytearray()
+    matching_limitations: list[Any] = []
     client_id = None
     deadline, transferred = time.monotonic() + timeout, 0
     try:

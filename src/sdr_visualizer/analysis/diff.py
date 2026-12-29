@@ -22,9 +22,30 @@ Rules (see .superpowers/specs/2026-07-11-0.4.0-comparative-view.md):
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Sequence
+from typing import TypedDict
 
-from sdr_visualizer.core.models import Implementation
+from sdr_visualizer.core.models import CalculatedMetric, Component, Implementation, Segment
+
+Entity = Component | Segment | CalculatedMetric
+
+
+class Entry(TypedDict):
+    id: str
+    type: str
+    name: str
+
+
+class ModifiedEntry(Entry):
+    fields: list[dict[str, object]]
+
+
+class Changes(TypedDict):
+    baseline: dict[str, str | None]
+    added: list[Entry]
+    removed: list[Entry]
+    modified: list[ModifiedEntry]
+
 
 _SCALAR_FIELDS = {
     "component": ("name", "description", "data_type", "polarity", "owner"),
@@ -52,14 +73,14 @@ _KIND_BY_TYPE = {
 }
 
 
-def diff_implementations(old: Implementation, new: Implementation) -> dict[str, Any]:
+def diff_implementations(old: Implementation, new: Implementation) -> Changes:
     """Return the payload `changes` section for old -> new."""
     old_index = _index(old)
     new_index = _index(new)
 
-    added: list[dict[str, Any]] = []
-    removed: list[dict[str, Any]] = []
-    modified: list[dict[str, Any]] = []
+    added: list[Entry] = []
+    removed: list[Entry] = []
+    modified: list[ModifiedEntry] = []
 
     for cid, entry in new_index.items():
         if cid not in old_index:
@@ -74,7 +95,7 @@ def diff_implementations(old: Implementation, new: Implementation) -> dict[str, 
             removed.append(_summary(cid, *_primary(old_entry)))
             added.append(_summary(cid, *_primary(new_entry)))
             continue
-        reported: list[list[dict[str, Any]]] = []
+        reported: list[list[dict[str, object]]] = []
         for slot in slots:
             old_type, old_entity = old_entry[slot]
             new_type, new_entity = new_entry[slot]
@@ -100,37 +121,40 @@ def diff_implementations(old: Implementation, new: Implementation) -> dict[str, 
     }
 
 
-def _order(entry: dict[str, Any]) -> tuple[str, str]:
+def _order(entry: Entry) -> tuple[str, str]:
     return (entry["type"], entry["id"])
 
 
-def _index(impl: Implementation) -> dict[str, dict[str, tuple[str, Any]]]:
+def _index(impl: Implementation) -> dict[str, dict[str, tuple[str, Entity]]]:
     """id -> its entries: ``row``, ``derived``, or both. Later entries win."""
-    index: dict[str, dict[str, tuple[str, Any]]] = {}
-    for entity in impl.metrics:
-        index[entity.id] = {"row": ("metric", entity)}
-    for entity in impl.dimensions:
-        index[entity.id] = {"row": ("dimension", entity)}
-    for entity in impl.derived_fields:
-        index.setdefault(entity.id, {})["derived"] = ("derived_field", entity)
-    for entity in impl.segments:
-        index[entity.id] = {"row": ("segment", entity)}
-    for entity in impl.calculated_metrics:
-        index[entity.id] = {"row": ("calculated_metric", entity)}
+    index: dict[str, dict[str, tuple[str, Entity]]] = {}
+    rows: tuple[tuple[str, Sequence[Entity]], ...] = (
+        ("metric", impl.metrics),
+        ("dimension", impl.dimensions),
+    )
+    for kind, entities in rows:
+        for entity in entities:
+            index[entity.id] = {"row": (kind, entity)}
+    for field in impl.derived_fields:
+        index.setdefault(field.id, {})["derived"] = ("derived_field", field)
+    for segment in impl.segments:
+        index[segment.id] = {"row": ("segment", segment)}
+    for metric in impl.calculated_metrics:
+        index[metric.id] = {"row": ("calculated_metric", metric)}
     return index
 
 
-def _primary(entry: dict[str, tuple[str, Any]]) -> tuple[str, Any]:
+def _primary(entry: dict[str, tuple[str, Entity]]) -> tuple[str, Entity]:
     """The one entry that stands for the component when it is added or removed."""
     return entry.get("derived") or entry["row"]
 
 
-def _summary(cid: str, ctype: str, entity: Any) -> dict[str, Any]:
+def _summary(cid: str, ctype: str, entity: Entity) -> Entry:
     return {"id": cid, "type": ctype, "name": entity.name}
 
 
-def _diff_fields(old: Any, new: Any, kind: str) -> list[dict[str, Any]]:
-    fields: list[dict[str, Any]] = []
+def _diff_fields(old: Entity, new: Entity, kind: str) -> list[dict[str, object]]:
+    fields: list[dict[str, object]] = []
     for name in _SCALAR_FIELDS[kind]:
         old_value = getattr(old, name)
         new_value = getattr(new, name)
@@ -149,7 +173,9 @@ def _diff_fields(old: Any, new: Any, kind: str) -> list[dict[str, Any]]:
             )
     # An empty mapping is legacy/unavailable metadata; an all-empty scope
     # mapping is available and can record removal of the last reference.
-    if kind in ("segment", "calculated_metric") and old.reference_types and new.reference_types:
+    if isinstance(old, Component) or isinstance(new, Component):
+        return fields
+    if old.reference_types and new.reference_types:
         for scope in sorted(old.reference_types.keys() | new.reference_types.keys()):
             old_set = set(old.reference_types.get(scope, []))
             new_set = set(new.reference_types.get(scope, []))

@@ -4,19 +4,19 @@ from __future__ import annotations
 
 import json
 from functools import cache
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from sdr_visualizer.core.structure_limits import validate_unicode_scalars
 
 if TYPE_CHECKING:
-    from jinja2 import Environment
+    from jinja2 import Environment  # noqa: TID251
 
 
 @cache
 def template_environment() -> Environment:
     """Return the one environment of the report templates."""
     # Imported here so that --help, --version and option errors do not wait for it.
-    from jinja2 import Environment, PackageLoader
+    from jinja2 import Environment, PackageLoader  # noqa: TID251
 
     return Environment(
         loader=PackageLoader("sdr_visualizer.render", "templates"),
@@ -27,7 +27,7 @@ def template_environment() -> Environment:
     )
 
 
-def embedded_json(payload: Any, *, label: str) -> str:
+def embedded_json(payload: object, *, label: str) -> str:
     """Serialize ``payload``, or raise the error of :func:`validate_unicode_scalars`.
 
     ``json.dumps`` finds a circular reference, and encoding its text finds a

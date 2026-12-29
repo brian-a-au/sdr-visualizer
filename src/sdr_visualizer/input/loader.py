@@ -13,11 +13,11 @@ output can record where the data came from.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
 
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.terminal import say
@@ -46,7 +46,7 @@ _CLOCK_AFTER_SPACE_RE = re.compile(
 )
 
 
-def load_snapshot(path_or_token: str, *, at: str | None = None) -> tuple[dict[str, Any], str]:
+def load_snapshot(path_or_token: str, *, at: str | None = None) -> tuple[dict[str, object], str]:
     """Read and parse a snapshot from a file path, directory, or stdin token.
 
     Returns (parsed_snapshot, source_label).
@@ -58,9 +58,9 @@ def load_snapshot(path_or_token: str, *, at: str | None = None) -> tuple[dict[st
             )
         return _load_stdin()
     p = Path(path_or_token)
-    if p.is_dir():
+    if os.path.isdir(p):
         return _load_from_directory(p, at=at)
-    if p.is_file():
+    if os.path.isfile(p):
         if at is not None:
             say(
                 "sdr-visualizer: --at applies only to snapshot directories; ignoring",
@@ -69,11 +69,13 @@ def load_snapshot(path_or_token: str, *, at: str | None = None) -> tuple[dict[st
     raise InvalidSnapshotError(f"snapshot path not found: {path_or_token}")
 
 
-def _load_stdin() -> tuple[dict[str, Any], str]:
+def _load_stdin() -> tuple[dict[str, object], str]:
     # Decode stdin bytes as UTF-8, like file input, instead of the locale
     # encoding of sys.stdin. A text-only stream (no .buffer) is already decoded.
     try:
         buffer = getattr(sys.stdin, "buffer", None)
+        # A stream without bytes has no encoding to get wrong.
+        # ast-grep-ignore: stdin-is-bytes
         raw = buffer.read().decode("utf-8") if buffer is not None else sys.stdin.read()
     except UnicodeError:
         raise InvalidSnapshotError("stdin is not valid UTF-8") from None
@@ -92,7 +94,7 @@ def _load_stdin() -> tuple[dict[str, Any], str]:
     return snapshot, "stdin"
 
 
-def _load_from_file(path: Path) -> tuple[dict[str, Any], str]:
+def _load_from_file(path: Path) -> tuple[dict[str, object], str]:
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as exc:
@@ -110,7 +112,7 @@ def _load_from_file(path: Path) -> tuple[dict[str, Any], str]:
     return snapshot, str(path)
 
 
-def _load_from_directory(directory: Path, *, at: str | None) -> tuple[dict[str, Any], str]:
+def _load_from_directory(directory: Path, *, at: str | None) -> tuple[dict[str, object], str]:
     candidates = list_snapshot_candidates(directory)
     if not candidates:
         raise InvalidSnapshotError(f"no .json snapshots found in {directory}")
@@ -186,7 +188,7 @@ def _extract_timestamp(path: Path) -> datetime | None:
         return None
     if match.end() == match.end("day") and _CLOCK_AFTER_SPACE_RE.match(stem, match.end()):
         stem = f"{stem[: match.end()]}T{stem[match.end() + 1 :]}"
-        match = _TIMESTAMP_RE.match(stem, match.start())
+        match = _TIMESTAMP_RE.match(stem, match.start()) or match
     parts = match.groupdict()
     try:
         year = int(parts["year"])

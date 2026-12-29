@@ -104,8 +104,12 @@ jobs:
       - name: Upload site
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
+          # A second attempt of a run cannot reuse the artifact name of the first.
+          name: github-pages-${{ github.run_attempt }}
           path: _site
 
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}

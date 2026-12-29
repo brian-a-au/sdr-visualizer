@@ -1,0 +1,3 @@
+id: path-questions
+valid: ["os.path.isdir(path)", "os.path.exists(path)"]
+invalid: ["Path(value).is_dir()", "path.is_file()", "path.exists()"]

@@ -1,0 +1,3 @@
+id: json-dumps-nan
+valid: ["json.dumps(payload, allow_nan=False)"]
+invalid: ["json.dumps(payload)", "json.dumps(payload, indent=2)"]

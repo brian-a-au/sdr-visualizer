@@ -24,7 +24,8 @@ Non-negotiable per [AGENTS.md](../AGENTS.md). Confirm:
 
 - [ ] `uv run pytest` passes locally (browser tests running, not skipped)
 - [ ] The non-browser Python suite passes with at least 99% combined line-and-branch coverage
-- [ ] `uv run ruff check` and `uv run ruff format --check` pass
+- [ ] `uv run ruff check`, `uv run ruff format --check`, `uv run mypy` and `uv run ast-grep scan src` pass
+- [ ] A bug fix has a general guard, and a row in [docs/GUARDRAILS.md](../docs/GUARDRAILS.md)
 - [ ] `uv run python scripts/check_markdown_links.py` and `scripts/check_workflow_policy.py` pass
 
 ## Notes for the reviewer

@@ -435,8 +435,8 @@ def test_child_ipc_bounded_and_suppresses_incidental_output(monkeypatch, mode):
     source = b"{}" if mode != "invalid" else b"invalid"
     if mode == "oversized_input":
         source = b"x" * 101
-    incoming = io.TextIOWrapper(io.BytesIO(source))
-    outgoing = io.TextIOWrapper(io.BytesIO(), write_through=True)
+    incoming = io.TextIOWrapper(io.BytesIO(source), encoding="utf-8")
+    outgoing = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", write_through=True)
     monkeypatch.setattr(sys, "stdin", incoming)
     monkeypatch.setattr(sys, "stdout", outgoing)
     monkeypatch.setattr(sdk_worker, "MAX_IPC_BYTES", 100)

@@ -238,6 +238,8 @@
     // date could disagree with the modified filter by a day.
     var m = /^(\d{4}-\d{2}-\d{2})/.exec(String(value));
     if (m) return m[1];
+    // Only text that is not an ISO date gets here, and a failed parse shows it as it is.
+    // ast-grep-ignore: js-no-date-parse
     var date = new Date(value);
     if (isNaN(date.getTime())) return value;
     var y = date.getUTCFullYear();
@@ -262,7 +264,7 @@
   function applyFilters() {
     var query = ($search.value || "").trim().toLowerCase();
     var types = selectedTypes();
-    var typeSet = {};
+    var typeSet = Object.create(null);
     types.forEach(function (t) { typeSet[t] = true; });
     var descriptionMode = $descriptionFilter.value;
     var referencesMode = $referencesFilter.value;
@@ -1109,7 +1111,7 @@
       segment: d3.symbolTriangle,
       calculated_metric: d3.symbolCross,
     };
-    var symbolGenerator = {};
+    var symbolGenerator = Object.create(null);
     Object.keys(symbolType).forEach(function (type) {
       symbolGenerator[type] = d3.symbol().type(symbolType[type]);
     });
@@ -1360,7 +1362,7 @@
   }
 
   function selectedTypesFromUI() {
-    graphState.selectedTypes = {};
+    graphState.selectedTypes = Object.create(null);
     var checked = $graphTypeFilter.querySelectorAll("input:checked");
     for (var i = 0; i < checked.length; i++) graphState.selectedTypes[checked[i].value] = true;
   }
@@ -1500,9 +1502,9 @@
   function changeTypeBreakdown(entries) {
     if (!entries.length) return "";
     var order = [];
-    var counts = {};
+    var counts = Object.create(null);
     entries.forEach(function (entry) {
-      if (!Object.prototype.hasOwnProperty.call(counts, entry.type)) {
+      if (!(entry.type in counts)) {
         counts[entry.type] = 0;
         order.push(entry.type);
       }

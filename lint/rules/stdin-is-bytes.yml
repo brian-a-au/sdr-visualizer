@@ -1,0 +1,11 @@
+id: stdin-is-bytes
+language: Python
+severity: error
+message: 'Decode sys.stdin.buffer as UTF-8. The text of sys.stdin has the encoding of the locale.'
+note: 'Bug: 6ced158.'
+files: [src/**/*.py]
+rule:
+  any:
+    - pattern: sys.stdin.read($$$ARGS)
+    - pattern: sys.stdin.readline($$$ARGS)
+    - pattern: json.load(sys.stdin)
