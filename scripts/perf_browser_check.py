@@ -222,6 +222,9 @@ def _check(
           });
           let before = place();
           let current = await frame();
+          // The browser can date the first frame before the end of the work above, which
+          // is in "ms" already.
+          current.start = Math.max(current.start, drawn);
           let slowest = current.start - drawn;
           const steps = [];
           // Only a frame that moves the nodes ran a layout step. Wait for the first

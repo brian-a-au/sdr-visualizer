@@ -2571,10 +2571,14 @@ def _open_settled_graph(page, html: Path, far: bool = False) -> tuple[int, float
     """Open the graph and wait for rest. Return a node that shows, and its middle."""
     page.goto(html.as_uri())
     page.click('.view-button[data-view="graph"]')
-    if far:
-        page.mouse.move(400, 400)
-        page.mouse.wheel(0, 1000)
+    canvas = page.locator("#graph-canvas")
+    canvas.scroll_into_view_if_needed()
     _graph_at_rest(page)
+    if far:
+        box = canvas.bounding_box()
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        page.mouse.wheel(0, 700)
+        page.wait_for_function("document.querySelector('#graph-canvas > g').getScreenCTM().a < 0.5")
     # The smallest symbol that no other one covers, away from the edges.
     return tuple(
         page.evaluate(
@@ -2602,6 +2606,16 @@ def _graph_places(page) -> list[str]:
     return page.evaluate(
         """() => Array.from(document.querySelectorAll('#graph-canvas g.graph-node'))
           .map(node => node.getAttribute('transform'))"""
+    )
+
+
+def _graph_frames(page, count: int = 4) -> None:
+    """Let the page draw. The layout runs in the frames, and a slow machine has fewer."""
+    page.evaluate(
+        """async count => {
+          for (let i = 0; i < count; i++) await new Promise(requestAnimationFrame);
+        }""",
+        count,
     )
 
 
@@ -2647,7 +2661,7 @@ def test_a_click_on_a_node_may_move_up_to_four_pixels(browser_page, tmp_path, gr
         page.mouse.down()
         page.mouse.move(x + dx, y + dy)
         page.mouse.up()
-        page.wait_for_timeout(100)
+        _graph_frames(page)
         assert page.evaluate(_DETAIL_IS_OPEN), (dx, dy)
         assert _graph_places(page) == settled, (dx, dy)
         page.keyboard.press("Escape")
@@ -2671,20 +2685,20 @@ def test_a_longer_move_drags_the_node(browser_page, tmp_path, graph, move):
     page.mouse.move(x, y)
     page.mouse.down()
     page.mouse.move(x + move[0], y + move[1])
-    page.wait_for_timeout(150)
+    _graph_frames(page)
     assert page.evaluate(middle, node) == pytest.approx([x + move[0], y + move[1]], abs=1)
     held = _graph_places(page)
     others = [index for index in range(len(held)) if index != node]
     assert any(held[i] != settled[i] for i in others) is (graph != "radial")
     # A drag that comes back to its start is still a drag.
     page.mouse.move(x + 1, y)
-    page.wait_for_timeout(100)
+    _graph_frames(page)
     assert page.evaluate(middle, node) == pytest.approx([x + 1, y], abs=1)
+    held = _graph_places(page)
     page.mouse.up()
-    page.wait_for_timeout(100)
+    _graph_frames(page)
     assert not page.evaluate(_DETAIL_IS_OPEN)
     # Without an end to the drag, the layout never rests and the node stays pinned.
-    held = _graph_places(page)
     after = _graph_at_rest(page)
     if graph != "radial":
         assert after[node] != held[node]
