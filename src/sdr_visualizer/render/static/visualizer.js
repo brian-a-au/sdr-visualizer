@@ -1175,21 +1175,30 @@
 
     nodeSel.on("mouseover", function (event, d) { graphState.hoverId = d.id; scheduleGraphPaint(); })
       .on("mouseout", function () { graphState.hoverId = null; scheduleGraphPaint(); })
-      .on("click", function (event, d) { openDetail(d.id); });
+      .on("click", function (event, d) { if (openDetailId !== d.id) openDetail(d.id); });
 
     // How far tick() draws the graph from its real positions. Only a large graph
     // that waits for its first tick is shifted; see WARM_MAX_NODES below.
     var shiftX = 0;
     var shiftY = 0;
 
-    // A press that moves less than this many pixels on the screen is a click.
+    // A press that moves up to this many pixels on the screen is a click.
     var CLICK_DISTANCE = 4;
+    // Where the pointer or the finger is on the screen. A drag gives its own place in
+    // units of the graph, which depend on the zoom.
+    function onScreen(event) {
+      var source = event.sourceEvent;
+      var touch = Array.prototype.find.call(source.changedTouches || [], function (t) {
+        return t.identifier === event.identifier;
+      });
+      return [(touch || source).clientX, (touch || source).clientY];
+    }
 
     nodeSel.call(d3.drag()
       .clickDistance(CLICK_DISTANCE)
       // A drag starts where the node shows.
       .subject(function (event, d) {
-        return { x: d.x + shiftX, y: d.y + shiftY, moved: false };
+        return { x: d.x + shiftX, y: d.y + shiftY, pressed: onScreen(event), moved: false };
       })
       .on("start", function (event, d) {
         // Hold the node under the pointer while the layout runs. This does not wake a
@@ -1199,9 +1208,9 @@
       .on("drag", function (event, d) {
         var press = event.subject;
         if (!press.moved) {
-          var distance = Math.hypot(event.x - press.x, event.y - press.y);
-          // The drag counts in units of the graph, which shrink with the zoom.
-          if (distance * g.node().getScreenCTM().a <= CLICK_DISTANCE) return;
+          var now = onScreen(event);
+          var distance = Math.hypot(now[0] - press.pressed[0], now[1] - press.pressed[1]);
+          if (distance <= CLICK_DISTANCE) return;
           press.moved = true;
         }
         if (graphState.simulation) {
@@ -1216,6 +1225,10 @@
         }
       })
       .on("end", function (event, d) {
+        // The browser gives the click to the canvas when the pointer has left the small
+        // symbol, so open the details here. A tap keeps the browser's own click: with
+        // the panel already open, that click would close it.
+        if (!event.subject.moved && event.sourceEvent.type === "mouseup") openDetail(d.id);
         if (!graphState.simulation) return;
         if (!event.active) graphState.simulation.alphaTarget(0);
         d.fx = null; d.fy = null;
