@@ -24,6 +24,20 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   it kept the page busy for more than 5 seconds. A drag still starts it.
 - A click on a node of the graph now opens its details also when the pointer moves up
   to 4 pixels during the click. Before, one pixel was enough to lose the click.
+- A report with Workspace usage that is over its size limit is no longer refused in
+  these cases, where shorter project lists or names make it fit:
+  - only the `--json` file is over its limit;
+  - the HTML and the `--json` file are both over their limits;
+  - many components have very short project lists.
+- The project lists of such a report keep more projects, e.g., two for each component
+  where one was left. Before, the run estimated the size, and the estimate did not
+  fit the `--json` file, which is indented and writes `é` as `\u00e9`. The run now
+  counts the exact size of each length, and measures the version that it uses.
+- A run that is over its limit no longer stops with an error when a project has no
+  name, or when a supplied usage file has a limitation that only looks like the note
+  of a shortened list.
+- A replay that cuts long project names in its report now prints the warning also when
+  the supplied usage file already had cut names.
 
 ## [1.10.1] - 2026-12-29
 

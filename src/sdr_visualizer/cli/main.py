@@ -398,7 +398,11 @@ def _render_with_usage(
     less room than the run that collected the usage, so it does the same.
     """
     from sdr_visualizer.core.workspace_usage import bind_workspace_usage
-    from sdr_visualizer.render.workspace_usage import ReportSizeError, project_usage
+    from sdr_visualizer.render.workspace_usage import (
+        ReportSizeError,
+        project_usage,
+        usage_size,
+    )
     from sdr_visualizer.usage.fit import NAMES_LIMITATION, shorten_project_lists
 
     context = {
@@ -406,30 +410,45 @@ def _render_with_usage(
         "company_context": args.workspace_usage_company,
     }
     generated_at = payload["meta"]["generated_at"]
-    # The HTML and the JSON have separate limits, so each can ask for one round.
-    for _ in range(2):
+    # The most bytes that the usage data may have in each file that was too large.
+    room: dict[str, int] = {}
+    fitted, shortened = usage, 0
+    # The HTML and the JSON have separate limits, so each can ask for one round. The
+    # second one starts again with all the usage, and keeps both limits.
+    while True:
         try:
-            return usage, *_render_outputs(args, payload)
+            html, json_text = _render_outputs(args, payload)
         except ReportSizeError as error:
+            if error.kind in room:
+                raise
+            room[error.kind] = usage_size(payload["workspace_usage"], error.kind) - error.excess
             fitted, shortened = shorten_project_lists(
-                usage, impl, generated_at=generated_at, excess=error.excess, **context
+                usage, impl, generated_at=generated_at, room=room, **context
             )
             if fitted is usage:
                 raise
-        short_names = NAMES_LIMITATION in fitted["collection"]["limitations"]
-        short_names = short_names and NAMES_LIMITATION not in usage["collection"]["limitations"]
-        usage = fitted
-        impl.supplementary_data["workspace_usage"] = bind_workspace_usage(usage, impl, **context)
-        payload["workspace_usage"] = project_usage(impl, generated_at)
+            bound = bind_workspace_usage(fitted, impl, **context)
+            impl.supplementary_data["workspace_usage"] = bound
+            payload["workspace_usage"] = project_usage(impl, generated_at)
+            continue
         if shortened:
             report(
                 "warning",
                 f"the report was over its size limit; {shortened:,} project lists are shortened "
                 "to fit, and each one states its full count",
             )
-        if short_names:
+        if _project_names(fitted) - _project_names(usage):
             report("warning", NAMES_LIMITATION)
-    return usage, *_render_outputs(args, payload)
+        return fitted, html, json_text
+
+
+def _project_names(usage: dict[str, Any]) -> set[tuple[str, str | None]]:
+    # With the ID, because a cut name can be the same as the name of another project.
+    return {
+        (project["id"], project["name"])
+        for record in usage["results"]
+        for project in record["projects"]
+    }
 
 
 def _evidence_text(usage: object) -> str:
