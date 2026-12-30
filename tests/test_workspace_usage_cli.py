@@ -870,6 +870,42 @@ def test_a_replay_with_less_room_shortens_the_lists_again(tmp_path, many_project
     assert not (tmp_path / "replay.workspace-usage.json").exists()
 
 
+def test_a_replay_that_cuts_names_again_warns(tmp_path, many_projects, monkeypatch, capsys):
+    """Nothing else in this run says that the names in its report are shorter."""
+    from sdr_visualizer.render import workspace_usage as render_usage
+    from sdr_visualizer.usage.fit import NAMES_LIMITATION
+
+    args = command(tmp_path)
+    assert main(args) == 0
+    saved = tmp_path / "report.workspace-usage.json"
+    usage = json.loads(saved.read_text())
+    usage["collection"]["limitations"].append(NAMES_LIMITATION)
+    for record in usage["results"]:
+        record["projects"] = [{"id": "p1", "name": "n" * 79 + "…"}]
+        record["limitations"] = record["limitations"][:1]
+    saved.write_text(json.dumps(usage))
+    limits = {}
+
+    def check(payload, text, *, kind):
+        size = len(text.encode())
+        if size > limits.setdefault(kind, size - 500):
+            error = render_usage.ReportSizeError("over the limit")
+            error.excess, error.kind = size - limits[kind], kind
+            raise error
+
+    replay = [args[0], "--workspace-usage", str(saved), "--workspace-usage-org", "org"]
+    replay += ["--output", str(tmp_path / "replay.html")]
+    capsys.readouterr()
+    assert main(replay) == 0
+    assert NAMES_LIMITATION not in capsys.readouterr().err
+
+    monkeypatch.setattr(render_usage, "check_artifact_size", check)
+    assert main(replay) == 0
+    assert capsys.readouterr().err.count(NAMES_LIMITATION) == 1
+    shown = extract_payload((tmp_path / "replay.html").read_text())["workspace_usage"]["evidence"]
+    assert {len(p["name"]) for r in shown["results"] for p in r["projects"]} == {40}
+
+
 @pytest.mark.parametrize("refusals", [2, 3])
 def test_the_html_and_the_json_can_each_ask_for_shorter_lists(
     tmp_path, many_projects, monkeypatch, refusals
@@ -884,12 +920,76 @@ def test_the_html_and_the_json_can_each_ask_for_shorter_lists(
             asked.append(kind)
             error = render_usage.ReportSizeError("over the limit")
             error.excess = 100_000
+            error.kind = kind
             raise error
 
     monkeypatch.setattr(render_usage, "check_artifact_size", check)
     assert main(command(tmp_path)) == (0 if refusals == 2 else 3)
     assert (tmp_path / "report.html").exists() is (refusals == 2)
     assert (tmp_path / "report.workspace-usage.json").exists()
+
+
+def test_names_cut_for_the_json_do_not_put_the_html_over_its_limit(tmp_path, monkeypatch, capsys):
+    """Cut names add a note to each row. The HTML can grow by it while the JSON shrinks."""
+    from sdr_visualizer.render import workspace_usage as render_usage
+
+    long = [{"id": f"p{index}", "name": f"{index}" + "😀" * 109} for index in range(2)]
+    value = acquisition()
+    value["projects"] = long
+    value["retrieval"].update(request_attempts=6, projects_discovered=2, projects_fetched=2)
+    monkeypatch.setattr(collector, "_acquire", lambda _: value)
+
+    def matches(_platform, _projects, components, checked_at):
+        records = [
+            collector.candidate_record(c, checked_at, long if index < 15 else [])
+            for index, c in enumerate(components)
+        ]
+        return MatchResult(records, [])
+
+    monkeypatch.setattr(collector, "match_projects", matches)
+    limits, sizes = {}, {}
+
+    def check(payload, text, *, kind):
+        size = len(text.encode())
+        # The HTML needs one project less in each list, and has little room after that.
+        # The JSON needs a little more than that.
+        limits.setdefault(kind, size - {"html": 2_500, "json": 1_500}[kind])
+        sizes[kind] = size
+        if size > limits[kind]:
+            error = render_usage.ReportSizeError("over the limit")
+            error.excess, error.kind = size - limits[kind], kind
+            raise error
+
+    monkeypatch.setattr(render_usage, "check_artifact_size", check)
+    assert main(command(tmp_path)) == 0
+    # The second round starts with all projects again, and shorter names are enough.
+    err = capsys.readouterr().err
+    assert "project lists are shortened" not in err
+    assert err.count("Long project names are cut to fit the size limit") == 1
+    evidence = json.loads((tmp_path / "report.workspace-usage.json").read_text())
+    assert [len(record["projects"]) for record in evidence["results"][:16]] == [2] * 15 + [0]
+    assert sizes["html"] <= limits["html"] and sizes["json"] <= limits["json"]
+
+
+def test_lists_are_shortened_until_the_json_fits(tmp_path, many_projects, capsys):
+    """The JSON file is indented and escapes "é", so it can be over its limit alone."""
+    args = command(tmp_path)
+    snapshot = json.loads(Path(args[0]).read_text(encoding="utf-8"))
+    snapshot["metrics"] = [
+        {"id": f"metrics/m{index}", "name": f"M{index}", "description": "é" * 1_950}
+        for index in range(1_100)
+    ]
+    Path(args[0]).write_text(json.dumps(snapshot), encoding="utf-8")
+    assert main(args) == 0
+    err = capsys.readouterr().err
+    assert err.count("the report was over its size limit; ") == 1
+    evidence = json.loads((tmp_path / "report.workspace-usage.json").read_text())
+    lists = [record["projects"] for record in evidence["results"]]
+    # One project more in each list would be too much, so no more is cut than needed.
+    # In the file, a project has four lines with 12 spaces more, and a comma and a line end.
+    one_more = len(lists) * (len(json.dumps(lists[0][0], indent=2)) + 50)
+    size = (tmp_path / "report.json").stat().st_size
+    assert size <= 16_000_000 < size + one_more
 
 
 def test_report_over_json_limit_keeps_collected_evidence(tmp_path, monkeypatch, empty_lookup):
