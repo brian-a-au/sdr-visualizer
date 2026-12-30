@@ -208,25 +208,33 @@ def _check(
           // measurements. The layout of a large graph starts after the first one.
           const node = document.querySelector('#graph-canvas g.graph-node');
           const place = () => node && node.getAttribute('transform');
+          // The time at which the next frame starts, and where the node is at its end: a
+          // resize observer reports after all frame callbacks and before the paint.
           const frame = () => new Promise((resolve, reject) => {
             const late = setTimeout(() => reject(new Error('no frame for 30 seconds')), 30000);
-            requestAnimationFrame(now => { clearTimeout(late); resolve(now); });
+            requestAnimationFrame(start => {
+              new ResizeObserver((_, observer) => {
+                observer.disconnect();
+                clearTimeout(late);
+                resolve({start, at: place()});
+              }).observe(document.body);
+            });
           });
-          let last = await frame();
-          let slowest = last - drawn;
           let before = place();
+          let current = await frame();
+          let slowest = current.start - drawn;
           const steps = [];
           // Only a frame that moves the nodes ran a layout step. Wait for the first
           // one, and then take each frame, so that a layout that stops is found.
           for (let waited = 0; steps.length < count && waited < 20;) {
-            const now = await frame();
-            const after = place();
-            slowest = Math.max(slowest, now - last);
-            if (after !== before) steps.push(now - last);
+            const next = await frame();
+            const took = next.start - current.start;
+            slowest = Math.max(slowest, took);
+            if (current.at !== before) steps.push(took);
             else if (steps.length) break;
             else waited++;
-            before = after;
-            last = now;
+            before = current.at;
+            current = next;
           }
           const typical = steps.slice().sort((a, b) => a - b)[Math.floor(steps.length / 2)] || 0;
           return {ms: drawn - t0, optIn, typical, slowest, steps: steps.length};
@@ -249,7 +257,7 @@ def _check(
     )
     print(
         f"[{label}] graph layout step: {layout_ms:.0f}ms "
-        f"(budget {GRAPH_INIT_BUDGET_MS:.0f}ms, median of {GRAPH_LAYOUT_FRAMES} frames), "
+        f"(budget {GRAPH_INIT_BUDGET_MS:.0f}ms, median of {graph['steps']} frames), "
         f"slowest {graph['slowest']:.0f}ms (budget {GRAPH_SLOWEST_FRAME_MS:.0f}ms)"
     )
     failures = []
@@ -543,7 +551,7 @@ def main() -> int:
         browser = pw.chromium.launch(headless=True)
         page = browser.new_page()
         page_errors: list[str] = []
-        page.on("pageerror", lambda error: page_errors.append(str(error)))
+        page.on("pageerror", lambda error: page_errors.append(f"{Path(page.url).name}: {error}"))
         with tempfile.TemporaryDirectory() as tmp:
             warmed_up = False
             for case in FIXTURES:
