@@ -140,7 +140,7 @@ def test_browser_published_timing_boundaries(
         True,
         cold,
         *([warm] * perf_browser_check.FILTER_WARM_RUNS),
-        {"ms": 0, "optIn": False, "typical": 16, "slowest": 16, "moved": True},
+        {"ms": 0, "optIn": False, "typical": 16, "slowest": 16, "steps": 5},
         1,
         1,
     ]
@@ -172,9 +172,11 @@ def test_broad_search_needs_new_rows_and_time_under_the_budget(ms, new_rows, fai
         ({"ms": 701}, 5001, 1),
         ({"typical": 701}, 5001, 1),
         ({"slowest": 1401}, 5001, 1),
-        ({"moved": False}, 5001, 1),
+        # The layout did not start, or it stopped too soon.
+        ({"steps": 0}, 5001, 1),
+        ({"steps": 4}, 5001, 1),
         # A small graph can be at rest already.
-        ({"moved": False}, 5000, 0),
+        ({"steps": 0}, 5000, 0),
     ],
 )
 def test_graph_pauses_are_limited_before_and_after_the_first_paint(seen, nodes, fails):
@@ -182,13 +184,19 @@ def test_graph_pauses_are_limited_before_and_after_the_first_paint(seen, nodes, 
     page.evaluate.side_effect = [
         True,
         *([0] * (perf_browser_check.FILTER_WARM_RUNS + 1)),
-        {"ms": 0, "optIn": False, "typical": 16, "slowest": 16, "moved": True, **seen},
+        {"ms": 0, "optIn": False, "typical": 16, "slowest": 16, "steps": 5, **seen},
         nodes,
         1,
     ]
     failures = perf_browser_check._check(page, Path("/tmp/graph.html"), "graph", 1e9, 1, False)
     assert len(failures) == fails
     assert all("graph" in failure for failure in failures)
+
+
+def test_the_gate_and_the_report_agree_on_the_largest_graph_with_a_warm_up():
+    script = REPO / "src/sdr_visualizer/render/static/visualizer.js"
+    line = f"var WARM_MAX_NODES = {perf_browser_check.WARM_GRAPH_NODES};"
+    assert line in script.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("mode", ["compare", "trend"])

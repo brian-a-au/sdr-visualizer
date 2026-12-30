@@ -22,6 +22,8 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   a trend do not apply to a report with usage above 2,000 components or 8,000 edges.
 - A click on a node of the graph no longer starts the layout again. At 20,000 nodes
   it kept the page busy for more than 5 seconds. A drag still starts it.
+- A click on a node of the graph now opens its details also when the pointer moves up
+  to 4 pixels during the click. Before, one pixel was enough to lose the click.
 
 ## [1.10.1] - 2026-12-29
 

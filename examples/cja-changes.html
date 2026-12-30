@@ -2700,13 +2700,29 @@ var d3=(()=>{var $e=Object.defineProperty;var Ni=Object.getOwnPropertyDescriptor
     var shiftX = 0;
     var shiftY = 0;
 
+    // A press that moves less than this many pixels on the screen is a click.
+    var CLICK_DISTANCE = 4;
+
     nodeSel.call(d3.drag()
+      .clickDistance(CLICK_DISTANCE)
       // A drag starts where the node shows.
-      .subject(function (event, d) { return { x: d.x + shiftX, y: d.y + shiftY }; })
+      .subject(function (event, d) {
+        return { x: d.x + shiftX, y: d.y + shiftY, moved: false };
+      })
+      .on("start", function (event, d) {
+        // Hold the node under the pointer while the layout runs. This does not wake a
+        // layout at rest: on a large graph that blocks the page for seconds.
+        if (graphState.simulation) { d.fx = event.x; d.fy = event.y; }
+      })
       .on("drag", function (event, d) {
+        var press = event.subject;
+        if (!press.moved) {
+          var distance = Math.hypot(event.x - press.x, event.y - press.y);
+          // The drag counts in units of the graph, which shrink with the zoom.
+          if (distance * g.node().getScreenCTM().a <= CLICK_DISTANCE) return;
+          press.moved = true;
+        }
         if (graphState.simulation) {
-          // Every press of the button starts a drag, also a plain click. Wake the
-          // layout at the first move only: on a large graph it blocks for seconds.
           if (graphState.simulation.alphaTarget() === 0) {
             graphState.simulation.alphaTarget(0.3).restart();
           }
