@@ -1,4 +1,4 @@
-"""CJA 0.3.2 behavior, not claims of exact or complete matching."""
+"""cjapy 0.3.2.post1 behavior, not claims of exact or complete matching."""
 
 import copy
 
@@ -75,7 +75,7 @@ def test_cja_pattern_characters_match_literally():
 
 
 def test_cja_prepare_denies_segment_and_filter_lookups():
-    """cjapy 0.3.2 adds getSegments beside the deprecated getFilters; both stay denied."""
+    """cjapy has getSegments beside the deprecated getFilters; both stay denied."""
     from sdr_visualizer.usage import cja_sdk
 
     def deny(*args, **kwargs):

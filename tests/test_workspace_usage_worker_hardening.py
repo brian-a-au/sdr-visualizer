@@ -85,7 +85,9 @@ def test_worker_ignores_modules_planted_in_working_directory(monkeypatch, tmp_pa
 
 @pytest.mark.parametrize("module", [collector, sdk_worker], ids=["api", "sdk"])
 def test_site_packages_module_cannot_replace_the_standard_library(monkeypatch, tmp_path, module):
-    """aanalytics2 0.5.6 installs the PyPI pathlib 1.0.1 as site-packages/pathlib.py.
+    """aanalytics2 up to 0.5.6 installed the PyPI pathlib 1.0.1 as site-packages/pathlib.py.
+
+    Another package can still do the same.
 
     The temporary folder plays the part of site-packages: it holds a copy of the
     package and a planted pathlib.py. The worker is started with the collector's

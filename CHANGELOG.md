@@ -4,11 +4,17 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-29
+
 ### Changed
 
 - The README is shorter, and the CJA lineage command comes right after the first
   report. The details of the live modes, the report views and the color packs are in
   the new [catalog guide](docs/CATALOG.md).
+- Workspace usage collection now uses `cjapy` 0.3.2.post1 and `aanalytics2`
+  0.5.7.post1. You can install its extras in the same environment as `cja_auto_sdr`
+  3.19.1 and `aa_auto_sdr` 1.29.2, which need these versions or newer ones. Saved usage
+  files still open. The `workspace-aa` extra now installs about half as many packages.
 
 ### Fixed
 
@@ -1728,7 +1734,8 @@ The following are explicitly internal and may change without notice:
 - Workspace project visualization (v0.4)
 - Schema map view (v0.5)
 
-[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.10.1...HEAD
+[1.10.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.10.1
 [1.10.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.10.0
 [1.9.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.9.1
 [1.9.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.9.0
