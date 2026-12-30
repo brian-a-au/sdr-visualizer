@@ -7,7 +7,7 @@ import json
 import math
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Any
@@ -524,6 +524,10 @@ class BoundWorkspaceUsage:
         # json.dumps wrote this text, so no key occurs twice.
         # ast-grep-ignore: json-loads-unique
         return json.loads(self._json)
+
+    def with_evidence(self, evidence: dict[str, Any]) -> BoundWorkspaceUsage:
+        """Other evidence for the same snapshot, to measure it. Bind it before it is used."""
+        return replace(self, _json=json.dumps(evidence, ensure_ascii=False, allow_nan=False))
 
     def project(self, generated_at: str) -> dict[str, Any]:
         generated = _time(generated_at)

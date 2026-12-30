@@ -186,6 +186,7 @@ TESTED_BY_BEHAVIOR = {
     "_VERSION_TIMEOUT_SECONDS": "a longer wait only delays the same error",
     "_MAX_CONFIG_PATH_LENGTH": "longer than any path that the system opens",
     "SHELL_OUT_TIMEOUT_SECONDS": "test_input_modes.py checks the time that the child gets",
+    "MAX_TRIES": "a number of measurements; the first one decides",
     "ESCAPE_EXTRA_BYTES": "a size of one character, not a limit",
     "_SPARE_BYTES": "test_workspace_usage_fit.py checks the size of the result",
     "MAX_TEXT_CHARACTERS": "test_workspace_usage_sdk.py sends a longer text",

@@ -39,6 +39,13 @@ def test_required_fixture_matrix_covers_every_published_tier_exactly():
     ]
 
 
+def test_largest_tier_covers_both_platforms_at_its_full_size():
+    assert [tuple(case) for case in perf_browser_check.LARGEST_CASES] == [
+        ("cja-20000", "cja", 50 / 3, 5_700, 20_000, 7_700, 2000.0, 300.0),
+        ("aa-20000", "aa", 200 / 9, 0, 20_000, 2_000, 2000.0, 300.0),
+    ]
+
+
 def test_any_missing_declared_fixture_fails_preflight(tmp_path, monkeypatch, capsys):
     present = tmp_path / "present.json"
     present.write_text("{}", encoding="utf-8")
@@ -133,7 +140,7 @@ def test_browser_published_timing_boundaries(
         True,
         cold,
         *([warm] * perf_browser_check.FILTER_WARM_RUNS),
-        {"ms": 0, "optIn": False},
+        {"ms": 0, "optIn": False, "typical": 16, "slowest": 16, "steps": 5},
         1,
         1,
     ]
@@ -141,6 +148,55 @@ def test_browser_published_timing_boundaries(
         page, Path("/tmp/boundary.html"), "boundary", render_budget, filter_budget, False
     )
     assert bool(failures) == (delta >= 0)
+
+
+@pytest.mark.parametrize(
+    "ms,new_rows,fails", [(299.9, 1000, False), (300, 1000, True), (5, 999, True)]
+)
+def test_broad_search_needs_new_rows_and_time_under_the_budget(ms, new_rows, fails):
+    page = Mock()
+    page.evaluate.return_value = [
+        {"query": "metric", "ms": 5, "newRows": 1000},
+        {"query": "dimension", "ms": ms, "newRows": new_rows},
+    ]
+    failures = perf_browser_check._check_broad_filter(
+        page, Path("/tmp/boundary.html"), "boundary", 300.0
+    )
+    assert bool(failures) == fails
+
+
+@pytest.mark.parametrize(
+    "seen,nodes,fails",
+    [
+        ({"ms": 700, "typical": 700, "slowest": 1400}, 5001, 0),
+        ({"ms": 701}, 5001, 1),
+        ({"typical": 701}, 5001, 1),
+        ({"slowest": 1401}, 5001, 1),
+        # The layout did not start, or it stopped too soon.
+        ({"steps": 0}, 5001, 1),
+        ({"steps": 4}, 5001, 1),
+        # A small graph can be at rest already.
+        ({"steps": 0}, 5000, 0),
+    ],
+)
+def test_graph_pauses_are_limited_before_and_after_the_first_paint(seen, nodes, fails):
+    page = Mock()
+    page.evaluate.side_effect = [
+        True,
+        *([0] * (perf_browser_check.FILTER_WARM_RUNS + 1)),
+        {"ms": 0, "optIn": False, "typical": 16, "slowest": 16, "steps": 5, **seen},
+        nodes,
+        1,
+    ]
+    failures = perf_browser_check._check(page, Path("/tmp/graph.html"), "graph", 1e9, 1, False)
+    assert len(failures) == fails
+    assert all("graph" in failure for failure in failures)
+
+
+def test_the_gate_and_the_report_agree_on_the_largest_graph_with_a_warm_up():
+    script = REPO / "src/sdr_visualizer/render/static/visualizer.js"
+    line = f"var WARM_MAX_NODES = {perf_browser_check.WARM_GRAPH_NODES};"
+    assert line in script.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("mode", ["compare", "trend"])

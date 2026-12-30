@@ -55,12 +55,17 @@ Do not make a rule weaker for all files because of one line.
   fails once, have regression tests only. No simple rule finds the next one.
 - **Upstream behavior.** The contracts say what the exporters write, and not how their
   command line behaves. The live check in [RELEASING.md](RELEASING.md) covers that.
+- **Usage close to a size limit.** The tests of the shortening compare its sizes with the
+  real ones, but they know only this one function. No general test makes a report of each
+  kind too large.
+- **The mouse in the graph.** The browser sweep looks at a graph at rest. Clicks and drags
+  have regression tests only.
 
 ## The bugs, and the guard for each
 
 This list has the bugs that reached `main` from 0.2.0 to 1.9.1, from the changelog and the
 fix commits, and later ones that were added after their fix. The guards find
-**127 of the 141**, which is 90%.
+**127 of the 147**, which is 86%.
 
 A bug counts only when its guard was run on the code just before the fix and reported that
 bug. The regression test of the fix does not count. Four rows needed another proof, because
@@ -78,6 +83,12 @@ the tests.
 
 | Version | Fix | Bug | Guard |
 |---|---|---|---|
+| 1.11.0 | `ca38890` | A report over its size limit was refused, although shorter project lists fit | none |
+| 1.11.0 | `ca38890` | A project without a name stopped a report that was over its limit | none |
+| 1.11.0 | `ca38890` | A limitation that looked like the note of a shortened list stopped the report | none |
+| 1.11.0 | `ca38890` | A replay cut project names again and did not say so | none |
+| 1.11.0 | `f209a48` | A click on a node started the layout of the graph again | none |
+| 1.11.0 | `f209a48` | A click on a node was lost when the pointer moved by one pixel | none |
 | 1.10.1 | `841d471` | A CJA formula or segment that nobody edited was shown as an edit after an update of the exporter | `export_contract: a_new_exporter_version_alone_is_not_a_change` |
 | 1.9.1 | `e64817d` | Control characters in a filename or option reached the terminal | `option_matrix: a_difficult_value_never_breaks_the_catalog_command` |
 | 1.9.1 | `9755f9a` | Invisible characters in terminal messages were not shown | `option_matrix: a_difficult_value_never_breaks_the_catalog_command` |

@@ -19,8 +19,9 @@ ESCAPE_EXTRA_BYTES = len("\\u003c") - 1
 class ReportSizeError(InvalidSnapshotError):
     """A finished HTML or JSON report is over its limit; the usage evidence is valid."""
 
-    # How many bytes have to go. Set where the size is checked.
+    # How many bytes have to go, and from which file. Set where the size is checked.
     excess = 0
+    kind = "html"
 
 
 def project_usage(implementation, generated_at):
@@ -39,14 +40,27 @@ def project_usage(implementation, generated_at):
     return current.project(generated_at)
 
 
+def usage_size(usage, kind):
+    """Bytes of the usage data as the ``html`` or ``json`` file writes it.
+
+    The HTML has compact JSON, where its limit counts each "<" as one byte. The JSON
+    file is indented and escapes all text that is not ASCII, so it needs more.
+    """
+    if kind == "json":
+        # Inside its key, so that each line has the indent that it has in the file.
+        return len(json.dumps({"workspace_usage": usage}, indent=2, allow_nan=False))
+    text = json.dumps(usage, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    return len(text.encode("utf-8"))
+
+
 def check_artifact_size(payload, text, *, kind):
     """Apply optional-usage limits without changing legacy report acceptance."""
     if "workspace_usage" not in payload:
         return
     usage_text = json.dumps(payload["workspace_usage"], ensure_ascii=False, allow_nan=False)
-    usage_size = len(usage_text.encode("utf-8"))
-    if usage_size > MAX_PAYLOAD_BYTES:
-        _oversize("normalized usage", usage_size, MAX_PAYLOAD_BYTES)
+    data_size = len(usage_text.encode("utf-8"))
+    if data_size > MAX_PAYLOAD_BYTES:
+        raise InvalidSnapshotError(_too_large("normalized usage", data_size, MAX_PAYLOAD_BYTES))
     limit = 16_000_000
     exclusive = False
     if kind == "html":
@@ -72,14 +86,14 @@ def check_artifact_size(payload, text, *, kind):
         # Snapshot text is still counted as written.
         size -= ESCAPE_EXTRA_BYTES * usage_text.count("<")
     if size > limit or (exclusive and size == limit):
-        _oversize(kind, size, limit, ReportSizeError)
+        failure = ReportSizeError(_too_large(kind, size, limit))
+        failure.excess = size - limit + (1 if exclusive else 0)
+        failure.kind = kind
+        raise failure
 
 
-def _oversize(kind, size, limit, error=InvalidSnapshotError):
-    failure = error(
+def _too_large(kind, size, limit) -> str:
+    return (
         f"Workspace usage {kind} is {size:,} bytes; limit {limit:,}. "
         "Choose a narrower component/project scope or omit optional usage."
     )
-    if isinstance(failure, ReportSizeError):
-        failure.excess = size - limit + 1
-    raise failure

@@ -41,7 +41,8 @@ class BrowserFixture(NamedTuple):
 # The 1,200/900-component fixtures are asserted against the published
 # 1,000-component budgets (like the Python gate); the 2,004-component fixture
 # generated at scale 1.67 is asserted against the 10,000-component budgets, as is a
-# snapshot of 9,996 components that main() builds in memory.
+# snapshot of 9,996 components that main() builds in memory. main() also builds the
+# CJA and AA snapshots of the 20,000-component tier.
 FIXTURES = [
     BrowserFixture(
         REPO / "tests" / "fixtures" / "cja_snapshot_small.json",
@@ -92,12 +93,44 @@ FIXTURES = [
 # so this times the opt-in "Render anyway" path — the worst case (the gate
 # fails if that assumption ever stops holding). Generous against CI noise;
 # the failure mode it guards (unbounded synchronous warm-up) measured
-# 800ms+ at 2k nodes locally.
+# 800ms+ at 2k nodes locally. Above 5,000 nodes there is no warm-up: the layout
+# starts after the first paint, so its steps are timed on their own. The median of
+# the next frames has the same limit on a pause. The slowest one, which can hold the
+# first paint of the whole graph, has twice that.
 GRAPH_INIT_BUDGET_MS = 700.0
+GRAPH_LAYOUT_FRAMES = 5
+GRAPH_SLOWEST_FRAME_MS = 2 * GRAPH_INIT_BUDGET_MS
+# The largest graph that still has a warm-up (WARM_MAX_NODES in visualizer.js).
+WARM_GRAPH_SCALE = 25 / 6
+WARM_GRAPH_NODES = 5_000
 # Alternate queries so every sample changes the result set and invalidates
 # the rendered rows. The first sample is reported separately as cold work.
 FILTER_QUERIES = ("dimension 00", "metric 00")
 FILTER_WARM_RUNS = 5
+# FILTER_QUERIES match at most 198 rows. These match thousands and share none of the rows
+# they show, so each search draws a full page of new rows. "dimension" comes first:
+# none of its rows is on the first page, so the browser has no HTML for them yet and
+# the search also pays to build it. That is the slowest search there is.
+BROAD_FILTER_QUERIES = ("dimension", "metric")
+BROAD_FILTER_NEW_ROWS = 1_000
+
+
+class LargestCase(NamedTuple):
+    label: str
+    adapter: str
+    scale: float
+    dense_graph_edges: int
+    expected_components: int
+    minimum_graph_edges: int
+    render_budget_ms: float
+    filter_budget_ms: float
+
+
+# The largest published tier, built in memory on each platform.
+LARGEST_CASES = [
+    LargestCase("cja-20000", "cja", 50 / 3, 5_700, 20_000, 7_700, 2000.0, 300.0),
+    LargestCase("aa-20000", "aa", 200 / 9, 0, 20_000, 2_000, 2000.0, 300.0),
+]
 
 
 def _missing_required_fixtures(fixtures: list[BrowserFixture]) -> list[Path]:
@@ -157,7 +190,7 @@ def _check(
     warm_filter_ms = statistics.median(warm_samples)
 
     graph = page.evaluate(
-        """() => {
+        """async (count) => {
           const t0 = performance.now();
           document.querySelector('.view-button[data-view="graph"]').click();
           // No null guard: the template always emits #graph-degraded, and a
@@ -170,10 +203,49 @@ def _check(
           // this the measurement stops at script time and misses the deferred
           // layout block (still excludes paint/raster).
           document.getElementById('graph-canvas').getBoundingClientRect();
-          return {ms: performance.now() - t0, optIn};
-        }"""
+          const drawn = performance.now();
+          // Watch the next frames from here, so that no work falls between two
+          // measurements. The layout of a large graph starts after the first one.
+          const node = document.querySelector('#graph-canvas g.graph-node');
+          const place = () => node && node.getAttribute('transform');
+          // The time at which the next frame starts, and where the node is at its end: a
+          // resize observer reports after all frame callbacks and before the paint.
+          const frame = () => new Promise((resolve, reject) => {
+            const late = setTimeout(() => reject(new Error('no frame for 30 seconds')), 30000);
+            requestAnimationFrame(start => {
+              new ResizeObserver((_, observer) => {
+                observer.disconnect();
+                clearTimeout(late);
+                resolve({start, at: place()});
+              }).observe(document.body);
+            });
+          });
+          let before = place();
+          let current = await frame();
+          // The browser can date the first frame before the end of the work above, which
+          // is in "ms" already.
+          current.start = Math.max(current.start, drawn);
+          let slowest = current.start - drawn;
+          const steps = [];
+          // Only a frame that moves the nodes ran a layout step. Wait for the first
+          // one, and then take each frame, so that a layout that stops is found.
+          for (let waited = 0; steps.length < count && waited < 20;) {
+            const next = await frame();
+            const took = next.start - current.start;
+            slowest = Math.max(slowest, took);
+            if (current.at !== before) steps.push(took);
+            else if (steps.length) break;
+            else waited++;
+            before = current.at;
+            current = next;
+          }
+          const typical = steps.slice().sort((a, b) => a - b)[Math.floor(steps.length / 2)] || 0;
+          return {ms: drawn - t0, optIn, typical, slowest, steps: steps.length};
+        }""",
+        GRAPH_LAYOUT_FRAMES,
     )
     graph_init_ms = graph["ms"]
+    layout_ms = graph["typical"]
     nodes_drawn = page.evaluate("document.querySelectorAll('#graph-canvas g.graph-node').length")
     edges_drawn = page.evaluate("document.querySelectorAll('#graph-canvas line.graph-edge').length")
 
@@ -185,6 +257,11 @@ def _check(
     print(
         f"[{label}] graph init block: {graph_init_ms:.0f}ms "
         f"(budget {GRAPH_INIT_BUDGET_MS:.0f}ms, {nodes_drawn} nodes, {edges_drawn} edges)"
+    )
+    print(
+        f"[{label}] graph layout step: {layout_ms:.0f}ms "
+        f"(budget {GRAPH_INIT_BUDGET_MS:.0f}ms, median of {graph['steps']} frames), "
+        f"slowest {graph['slowest']:.0f}ms (budget {GRAPH_SLOWEST_FRAME_MS:.0f}ms)"
     )
     failures = []
     if render_ms >= render_budget_ms:
@@ -200,6 +277,19 @@ def _check(
     if graph_init_ms > GRAPH_INIT_BUDGET_MS:
         failures.append(
             f"[{label}] graph init block {graph_init_ms:.0f}ms > {GRAPH_INIT_BUDGET_MS:.0f}ms"
+        )
+    if layout_ms > GRAPH_INIT_BUDGET_MS:
+        failures.append(
+            f"[{label}] graph layout step {layout_ms:.0f}ms > {GRAPH_INIT_BUDGET_MS:.0f}ms"
+        )
+    if graph["slowest"] > GRAPH_SLOWEST_FRAME_MS:
+        failures.append(
+            f"[{label}] slowest graph frame {graph['slowest']:.0f}ms > {GRAPH_SLOWEST_FRAME_MS:.0f}ms"
+        )
+    if nodes_drawn > WARM_GRAPH_NODES and graph["steps"] < GRAPH_LAYOUT_FRAMES:
+        failures.append(
+            f"[{label}] the graph layout ran {graph['steps']} of {GRAPH_LAYOUT_FRAMES} "
+            "steps after the first paint"
         )
     if graph["optIn"] != expect_opt_in:
         if expect_opt_in:
@@ -217,6 +307,44 @@ def _check(
     if edges_drawn < minimum_graph_edges:
         failures.append(
             f"[{label}] graph drew {edges_drawn} edges; expected at least {minimum_graph_edges}"
+        )
+    return failures
+
+
+def _check_broad_filter(page, html_path: Path, label: str, budget_ms: float) -> list[str]:
+    """Time searches that replace every catalog row on screen."""
+    page.goto(html_path.as_uri())
+    page.wait_for_selector("#catalog-body tr", state="attached", timeout=10_000)
+    samples = page.evaluate(
+        """async (queries) => {
+          const shown = () => new Set(Array.from(
+            document.querySelectorAll('#catalog-body tr[data-id]'),
+            (row) => JSON.stringify([row.dataset.type, row.dataset.id])
+          ));
+          const samples = [];
+          for (const query of queries) {
+            const before = shown();
+            const ms = await window.__sdrPerf.timeFilter(query);
+            const newRows = Array.from(shown()).filter((row) => !before.has(row)).length;
+            samples.push({query, ms, newRows});
+          }
+          return samples;
+        }""",
+        list(BROAD_FILTER_QUERIES),
+    )
+    slowest = max(sample["ms"] for sample in samples)
+    fewest = min(sample["newRows"] for sample in samples)
+    print(
+        f"[{label}] broad filter: {slowest:.1f}ms "
+        f"(budget {budget_ms:.0f}ms, slowest of {len(samples)}, at least {fewest} new rows)"
+    )
+    failures = []
+    if slowest >= budget_ms:
+        failures.append(f"[{label}] broad filter latency {slowest:.1f}ms >= {budget_ms:.0f}ms")
+    if fewest < BROAD_FILTER_NEW_ROWS:
+        failures.append(
+            f"[{label}] a broad search drew {fewest} new rows; expected at least "
+            f"{BROAD_FILTER_NEW_ROWS}, so it measured a cheaper search"
         )
     return failures
 
@@ -406,6 +534,12 @@ def main() -> int:
     generator_module = importlib.util.module_from_spec(generator_spec)
     generator_spec.loader.exec_module(generator_module)
 
+    aa_generator_spec = importlib.util.spec_from_file_location(
+        "generate_aa_large_fixture", REPO / "scripts" / "generate_aa_large_fixture.py"
+    )
+    aa_generator_module = importlib.util.module_from_spec(aa_generator_spec)
+    aa_generator_spec.loader.exec_module(aa_generator_module)
+
     usage_spec = importlib.util.spec_from_file_location(
         "workspace_usage_fixture", REPO / "scripts" / "workspace_usage_fixture.py"
     )
@@ -419,6 +553,8 @@ def main() -> int:
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
         page = browser.new_page()
+        page_errors: list[str] = []
+        page.on("pageerror", lambda error: page_errors.append(f"{Path(page.url).name}: {error}"))
         with tempfile.TemporaryDirectory() as tmp:
             warmed_up = False
             for case in FIXTURES:
@@ -534,7 +670,21 @@ def main() -> int:
             )
             checked += 1
 
-            # The largest published tier: 9,996 components, close to the edge
+            # The largest graph with a warm-up, which runs before the first paint.
+            warm_path = Path(tmp) / "cja_warm.html"
+            warm_snap = generator_module.build_snapshot(
+                scale=WARM_GRAPH_SCALE, dense_graph_edges=7_200
+            )
+            warm_path.write_text(render(adapters["cja"](warm_snap)), encoding="utf-8")
+            failures += _check(
+                page, warm_path, "cja-5000", 2000.0, 300.0, True, minimum_graph_edges=7_500
+            )
+            warm_nodes = page.evaluate("document.querySelectorAll('g.graph-node').length")
+            if warm_nodes != WARM_GRAPH_NODES:
+                failures.append(f"[cja-5000] drew {warm_nodes} nodes, not {WARM_GRAPH_NODES}")
+            checked += 1
+
+            # The 10,000-component tier at its full size: 9,996 components, close to the edge
             # envelope, with a comparison and a trend that share no component ID.
             top_snap = generator_module.build_snapshot(scale=8.33, dense_graph_edges=6_900)
             top_path = Path(tmp) / "cja_top.html"
@@ -548,6 +698,7 @@ def main() -> int:
                 True,
                 minimum_graph_edges=7_800,
             )
+            failures += _check_broad_filter(page, top_path, "cja-10000", 300.0)
             checked += 1
             top_impls = [
                 adapters["cja"](snapshot, source=f"top_{index}.json")
@@ -564,7 +715,60 @@ def main() -> int:
             top_path.write_text(render_payload(payload), encoding="utf-8")
             failures += _check_trend(page, top_path, "cja-10000-trend", 2000.0, 5)
             checked += 1
+            del top_impls, payload
+
+            # The largest published tier: 20,000 components on each platform.
+            max_path = Path(tmp) / "max.html"
+            for case in LARGEST_CASES:
+                if case.adapter == "cja":
+                    snap = max_snap = generator_module.build_snapshot(
+                        scale=case.scale, dense_graph_edges=case.dense_graph_edges
+                    )
+                else:
+                    snap = aa_generator_module.build_snapshot(scale=case.scale)
+                impl = adapters[case.adapter](snap)
+                if case.adapter == "cja":
+                    max_impl = impl
+                if _component_count(impl) != case.expected_components:
+                    failures.append(
+                        f"[{case.label}] snapshot has {_component_count(impl)} components; "
+                        f"expected exactly {case.expected_components}"
+                    )
+                max_path.write_text(render(impl), encoding="utf-8")
+                failures += _check(
+                    page,
+                    max_path,
+                    case.label,
+                    case.render_budget_ms,
+                    case.filter_budget_ms,
+                    True,
+                    minimum_graph_edges=case.minimum_graph_edges,
+                )
+                failures += _check_broad_filter(page, max_path, case.label, case.filter_budget_ms)
+                checked += 1
+            encoded = usage_fixture.usage_json(max_impl, project_count=10_000)
+            usage_fixture.attach_usage(max_impl, encoded)
+            max_path.write_text(render(max_impl), encoding="utf-8")
+            failures += _check(page, max_path, "cja-20000-usage", 2000.0, 300.0, True)
+            failures += _check_workspace(page, max_path, "cja-20000-usage", 10_000)
+            checked += 1
+            max_impls = [
+                adapters["cja"](snapshot, source=f"max_{index}.json")
+                for index, snapshot in enumerate(high_churn_series(max_snap, count=3))
+            ]
+            payload = build_payload_with_options(max_impls[1])
+            payload["changes"] = diff_implementations(max_impls[0], max_impls[1])
+            payload["meta"]["compared_to"] = payload["changes"]["baseline"]
+            max_path.write_text(render_payload(payload), encoding="utf-8")
+            failures += _check_compare(page, max_path, "cja-20000-compare", 2000.0)
+            checked += 1
+            payload = build_payload_with_options(max_impls[-1])
+            payload["trend"] = build_trend(max_impls, capped=False)
+            max_path.write_text(render_payload(payload), encoding="utf-8")
+            failures += _check_trend(page, max_path, "cja-20000-trend", 2000.0, 2)
+            checked += 1
         browser.close()
+    failures += [f"error in the page: {error}" for error in dict.fromkeys(page_errors)]
 
     if checked == 0:
         print("no fixtures available; run tests once to materialize them", file=sys.stderr)

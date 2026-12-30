@@ -9,6 +9,7 @@ CI runs them in the browser-perf job.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 from pathlib import Path
 from urllib.parse import quote
@@ -30,6 +31,7 @@ from sdr_visualizer.render.renderer import (  # noqa: E402
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
+REPO = Path(__file__).resolve().parent.parent
 
 
 def _wait_for_change_rows(page, count: int) -> None:
@@ -2445,6 +2447,296 @@ def test_filtering_keeps_the_rows_that_still_match(browser_page, tmp_path):
     )
     browser_page.wait_for_selector('#catalog-body tr[data-type="segment"]', state="attached")
     assert set(browser_page.evaluate(kept)) == {True, False}
+
+
+def _render_large_graph(tmp_path: Path) -> Path:
+    """Just over the size where the layout waits for the first paint, with edges."""
+    spec = importlib.util.spec_from_file_location(
+        "generate_large_fixture", REPO / "scripts" / "generate_large_fixture.py"
+    )
+    assert spec and spec.loader
+    generator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(generator)
+    out = tmp_path / "large-graph.html"
+    out.write_text(render(cja_adapt(generator.build_snapshot(scale=4.2))), encoding="utf-8")
+    return out
+
+
+def _open_graph_and_watch_frames(page, html: Path) -> dict:
+    """Read the graph at once, at the end of the first frame, and when it rests."""
+    page.goto("about:blank")
+    page.goto(html.as_uri())
+    page.wait_for_selector("#catalog-body tr", state="attached")
+    page.click('.view-button[data-view="graph"]')
+    return page.evaluate(
+        """() => new Promise((resolve, reject) => {
+          setTimeout(() => reject(new Error('the layout did not come to rest')), 60000);
+          document.getElementById('graph-render-anyway').click();
+          const nodes = Array.from(document.querySelectorAll('#graph-canvas g.graph-node'));
+          const read = () => nodes.map(node => node.getAttribute('transform')).join('|');
+          const atOnce = read();
+          const places = new Set(nodes.map(node => node.getAttribute('transform')));
+          const edges = Array.from(document.querySelectorAll('#graph-canvas line.graph-edge'));
+          const loose = edges.filter(edge => ['1', '2'].some(end => !places.has(
+            `translate(${edge.getAttribute('x' + end)},${edge.getAttribute('y' + end)})`))).length;
+          const canvas = document.querySelector('#graph-canvas').getBoundingClientRect();
+          const points = nodes.map(node => node.getAttribute('transform').match(/[^(,)]+/g));
+          const mean = at => points.reduce((sum, p) => sum + Number(p[at]), 0) / points.length;
+          const offset = [mean(1) - canvas.width / 2, mean(2) - canvas.height / 2];
+          let firstFrame = null, last = '', same = 0;
+          const step = () => {
+            const now = read();
+            same = now === last && now !== atOnce ? same + 1 : 0;
+            last = now;
+            if (same > 20) {
+              resolve({ nodes: nodes.length, edges: edges.length, loose, offset,
+                        atOnce, firstFrame, layout: now });
+            } else requestAnimationFrame(step);
+          };
+          requestAnimationFrame(() => {
+            // A resize observer reports after all frame callbacks and before the paint.
+            new ResizeObserver((_, observer) => {
+              observer.disconnect();
+              firstFrame = read();
+              requestAnimationFrame(step);
+            }).observe(document.body);
+          });
+        })"""
+    )
+
+
+def test_a_large_graph_shows_before_its_layout_runs(browser_page, tmp_path):
+    """One layout step of a large graph is slow, so the first frame does not wait for it."""
+    out = _render_large_graph(tmp_path)
+    source = out.read_text(encoding="utf-8")
+    # The same graph with a short warm start, as every graph up to the limit has.
+    nodes = extract_payload(source)["meta"]["component_count"]
+    for old, new in (
+        ("var WARM_MAX_NODES = 5000;", f"var WARM_MAX_NODES = {nodes};"),
+        ("var WARM_BUDGET_MS = 150;", "var WARM_BUDGET_MS = 20;"),
+    ):
+        assert source.count(old) == 1
+        source = source.replace(old, new)
+    warm = tmp_path / "warm.html"
+    warm.write_text(source, encoding="utf-8")
+
+    first = _open_graph_and_watch_frames(browser_page, out)
+    warmed = _open_graph_and_watch_frames(browser_page, warm)
+    assert first["nodes"] == nodes > 5000
+    # The warm start ran before its first drawing, so its nodes are in the middle too.
+    assert warmed["offset"] == pytest.approx([0, 0], abs=5)
+    assert first["edges"] > 300
+    # No step ran before the first paint. The nodes show where they start, around the
+    # middle, and every edge ends at its nodes.
+    assert first["atOnce"] != warmed["atOnce"]
+    assert first["firstFrame"] == first["atOnce"]
+    assert first["offset"] == pytest.approx([0, 0], abs=5)
+    assert first["loose"] == 0
+    # The layout then runs, and ends where a graph with a warm start ends.
+    assert first["layout"] != first["atOnce"]
+    assert first["layout"] == warmed["layout"]
+
+
+def test_a_drag_before_the_layout_starts_keeps_the_node_at_the_pointer(browser_page, tmp_path):
+    """The first drawing of a large graph is shifted; a drag must start from what shows."""
+    browser_page.goto(_render_large_graph(tmp_path).as_uri())
+    browser_page.wait_for_selector("#catalog-body tr", state="attached")
+    browser_page.click('.view-button[data-view="graph"]')
+    moved = browser_page.evaluate(
+        """() => new Promise((resolve, reject) => {
+          setTimeout(() => reject(new Error('the node did not move')), 30000);
+          document.getElementById('graph-render-anyway').click();
+          const node = document.querySelectorAll('#graph-canvas g.graph-node')[3];
+          const at = () => node.getAttribute('transform').match(/[^(,)]+/g).slice(1).map(Number);
+          const start = at();
+          const mouse = (type, target, dx) => target.dispatchEvent(new MouseEvent(type, {
+            bubbles: true, cancelable: true, view: window, button: 0,
+            clientX: 300 + dx, clientY: 300,
+          }));
+          mouse('mousedown', node, 0);
+          mouse('mousemove', window, 40);
+          const step = () => {
+            const now = at();
+            if (now[0] === start[0]) return requestAnimationFrame(step);
+            mouse('mouseup', window, 40);
+            resolve([now[0] - start[0], now[1] - start[1]]);
+          };
+          requestAnimationFrame(step);
+        })"""
+    )
+    assert moved == pytest.approx([40, 0], abs=1)
+
+
+def _open_settled_graph(page, html: Path, far: bool = False) -> tuple[int, float, float]:
+    """Open the graph and wait for rest. Return a node that shows, and its middle."""
+    page.goto(html.as_uri())
+    page.click('.view-button[data-view="graph"]')
+    canvas = page.locator("#graph-canvas")
+    canvas.scroll_into_view_if_needed()
+    _graph_at_rest(page)
+    if far:
+        box = canvas.bounding_box()
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        page.mouse.wheel(0, 700)
+        page.wait_for_function("document.querySelector('#graph-canvas > g').getScreenCTM().a < 0.5")
+    # The smallest symbol that no other one covers, away from the edges.
+    return tuple(
+        page.evaluate(
+            """() => {
+              const canvas = document.getElementById('graph-canvas').getBoundingClientRect();
+              return Array.from(document.querySelectorAll('#graph-canvas g.graph-node path'))
+                .map((path, index) => {
+                  const box = path.getBoundingClientRect();
+                  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+                  const near = 60;
+                  const inside = x > canvas.left + near && x < canvas.right - near
+                    && y > Math.max(canvas.top, 0) + near
+                    && y < Math.min(canvas.bottom, innerHeight) - near;
+                  const shows = inside && document.elementFromPoint(x, y) === path;
+                  return { found: [index, x, y], size: box.width, shows };
+                })
+                .filter(node => node.shows)
+                .sort((a, b) => a.size - b.size)[0].found;
+            }"""
+        )
+    )
+
+
+def _graph_places(page) -> list[str]:
+    return page.evaluate(
+        """() => Array.from(document.querySelectorAll('#graph-canvas g.graph-node'))
+          .map(node => node.getAttribute('transform'))"""
+    )
+
+
+def _graph_frames(page, count: int = 4) -> None:
+    """Let the page draw. The layout runs in the frames, and a slow machine has fewer."""
+    page.evaluate(
+        """async count => {
+          for (let i = 0; i < count; i++) await new Promise(requestAnimationFrame);
+        }""",
+        count,
+    )
+
+
+def _graph_at_rest(page) -> list[str]:
+    page.evaluate(
+        """async () => {
+          const read = () => Array.from(document.querySelectorAll('#graph-canvas g.graph-node'))
+            .map(node => node.getAttribute('transform')).join('|');
+          for (let round = 0; round < 40; round++) {
+            const before = read();
+            for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame);
+            if (read() === before) return;
+          }
+          throw new Error('the graph did not come to rest');
+        }"""
+    )
+    return _graph_places(page)
+
+
+def _radial_graph(tmp_path: Path) -> Path:
+    raw = json.loads((FIXTURES / "cja_snapshot_clean.json").read_text(encoding="utf-8"))
+    families = ("dimensions", "metrics", "derived_fields", "segments", "calculated_metrics")
+    raw = {key: [] if key in families else value for key, value in raw.items()}
+    raw["metrics"] = [{"id": f"metrics/m{index}", "name": f"M{index}"} for index in range(8)]
+    out = tmp_path / "radial.html"
+    out.write_text(render(cja_adapt(raw)), encoding="utf-8")
+    return out
+
+
+_DETAIL_IS_OPEN = "document.getElementById('detail-panel').classList.contains('is-open')"
+
+
+@pytest.mark.parametrize("graph", ["near", "far", "radial"])
+def test_a_click_on_a_node_may_move_up_to_four_pixels(browser_page, tmp_path, graph):
+    """It opens the details and leaves the layout alone, also off the small symbol."""
+    page = browser_page
+    out = _radial_graph(tmp_path) if graph == "radial" else None
+    out = out or _render_to(tmp_path, "cja_snapshot_clean.json")
+    node, x, y = _open_settled_graph(page, out, far=graph == "far")
+    settled = _graph_places(page)
+    for dx, dy in ((0, 0), (1, 0), (0, 4), (-4, 0)):
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + dx, y + dy)
+        page.mouse.up()
+        _graph_frames(page)
+        assert page.evaluate(_DETAIL_IS_OPEN), (dx, dy)
+        assert _graph_places(page) == settled, (dx, dy)
+        page.keyboard.press("Escape")
+        assert not page.evaluate(_DETAIL_IS_OPEN)
+
+
+@pytest.mark.parametrize("graph", ["near", "far", "radial"])
+@pytest.mark.parametrize("move", [(5, 0), (0, -5), (0, 40)])
+def test_a_longer_move_drags_the_node(browser_page, tmp_path, graph, move):
+    """It wakes the layout, opens nothing, and lets the node go at its end."""
+    page = browser_page
+    out = _radial_graph(tmp_path) if graph == "radial" else None
+    out = out or _render_to(tmp_path, "cja_snapshot_clean.json")
+    node, x, y = _open_settled_graph(page, out, far=graph == "far")
+    settled = _graph_places(page)
+    middle = """(index) => {
+      const path = document.querySelectorAll('#graph-canvas g.graph-node path')[index];
+      const box = path.getBoundingClientRect();
+      return [box.x + box.width / 2, box.y + box.height / 2];
+    }"""
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + move[0], y + move[1])
+    _graph_frames(page)
+    assert page.evaluate(middle, node) == pytest.approx([x + move[0], y + move[1]], abs=1)
+    held = _graph_places(page)
+    others = [index for index in range(len(held)) if index != node]
+    assert any(held[i] != settled[i] for i in others) is (graph != "radial")
+    # A drag that comes back to its start is still a drag.
+    page.mouse.move(x + 1, y)
+    _graph_frames(page)
+    assert page.evaluate(middle, node) == pytest.approx([x + 1, y], abs=1)
+    held = _graph_places(page)
+    page.mouse.up()
+    _graph_frames(page)
+    assert not page.evaluate(_DETAIL_IS_OPEN)
+    # Without an end to the drag, the layout never rests and the node stays pinned.
+    after = _graph_at_rest(page)
+    if graph != "radial":
+        assert after[node] != held[node]
+
+
+def test_a_pressed_node_stays_under_the_pointer_while_the_layout_runs(browser_page, tmp_path):
+    """A node that moves away before the button is up would lose the click."""
+    browser_page.goto(_render_large_graph(tmp_path).as_uri())
+    browser_page.wait_for_selector("#catalog-body tr", state="attached")
+    browser_page.click('.view-button[data-view="graph"]')
+    result = browser_page.evaluate(
+        """async () => {
+          document.getElementById('graph-render-anyway').click();
+          const nodes = document.querySelectorAll('#graph-canvas g.graph-node');
+          const at = index => nodes[index].getAttribute('transform')
+            .match(/[^(,)]+/g).slice(1).map(Number);
+          const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+          const mouse = (type, target) => target.dispatchEvent(new MouseEvent(type, {
+            bubbles: true, cancelable: true, view: window, button: 0, clientX: 300, clientY: 300,
+          }));
+          // Wait for a change and not for a number of frames: the layout has few steps.
+          const change = async index => {
+            const before = nodes[index].getAttribute('transform');
+            for (let i = 0; i < 200; i++) {
+              await new Promise(requestAnimationFrame);
+              if (nodes[index].getAttribute('transform') !== before) return true;
+            }
+            return false;
+          };
+          const pressed = at(3);
+          mouse('mousedown', nodes[3]);
+          const others = await change(4) && await change(4);
+          const moved = far(at(3), pressed);
+          mouse('mouseup', window);
+          return { others, moved, released: await change(3) };
+        }"""
+    )
+    assert result == {"others": True, "moved": pytest.approx(0, abs=1), "released": True}
 
 
 def test_slow_frames_do_not_change_the_final_graph(browser_page, tmp_path):

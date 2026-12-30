@@ -73,6 +73,8 @@ def test_bound_evidence_cannot_move_to_changed_snapshot():
         (1001, 0, None, 8_000_000, True),
         (2001, 0, None, 16_000_000, False),
         (100, 8001, None, 16_000_000, False),
+        (2001, 0, "changes", 16_000_000, False),
+        (20_000, 0, "trend", 16_000_000, False),
         (100, 0, "changes", 2_500_000, True),
         (100, 0, "trend", 2_500_000, True),
         (101, 0, "changes", 2_500_000, True),

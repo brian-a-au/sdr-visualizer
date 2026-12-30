@@ -4,6 +4,41 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- The published speed and size targets now cover reports of up to 20,000 components
+  and 8,000 reference edges: a build under 12 seconds, a file under 16 MB, a first
+  display under 2 seconds and a search under 300 ms. The targets for smaller reports
+  stay the same.
+- The warning about a very large report now starts above 20,000 components, not at
+  10,001.
+- A graph of more than 5,000 nodes appears sooner. The report now shows the
+  components first and arranges them after that, so you see more of the movement. The
+  final layout is the same.
+
+### Fixed
+
+- The Workspace usage guide now says that the extra 500,000 bytes for a comparison or
+  a trend do not apply to a report with usage above 2,000 components or 8,000 edges.
+- A click on a node of the graph no longer starts the layout again. At 20,000 nodes
+  it kept the page busy for more than 5 seconds. A drag still starts it.
+- A click on a node of the graph now opens its details also when the pointer moves up
+  to 4 pixels during the click. Before, one pixel was enough to lose the click.
+- A report with Workspace usage that is over its size limit is no longer refused in
+  these cases, where shorter project lists or names make it fit:
+  - only the `--json` file is over its limit;
+  - the HTML and the `--json` file are both over their limits;
+  - many components have very short project lists.
+- The project lists of such a report keep more projects, e.g., two for each component
+  where one was left. Before, the run estimated the size, and the estimate did not
+  fit the `--json` file, which is indented and writes `é` as `\u00e9`. The run now
+  counts the exact size of each length, and measures the version that it uses.
+- A run that is over its limit no longer stops with an error when a project has no
+  name, or when a supplied usage file has a limitation that only looks like the note
+  of a shortened list.
+- A replay that cuts long project names in its report now prints the warning also when
+  the supplied usage file already had cut names.
+
 ## [1.10.1] - 2026-12-29
 
 ### Changed
