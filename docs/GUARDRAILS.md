@@ -78,7 +78,7 @@ the tests.
 
 | Version | Fix | Bug | Guard |
 |---|---|---|---|
-| 1.10.1 | `841d471` | A new wording of the same CJA formula was shown as an edit | `export_contract: a_new_exporter_version_alone_is_not_a_change` |
+| 1.10.1 | `841d471` | A CJA formula or segment that nobody edited was shown as an edit after an update of the exporter | `export_contract: a_new_exporter_version_alone_is_not_a_change` |
 | 1.9.1 | `e64817d` | Control characters in a filename or option reached the terminal | `option_matrix: a_difficult_value_never_breaks_the_catalog_command` |
 | 1.9.1 | `9755f9a` | Invisible characters in terminal messages were not shown | `option_matrix: a_difficult_value_never_breaks_the_catalog_command` |
 | 1.9.0 | `61e5907` | A time after a space in a filename was not read | `snapshot_folders: a_time_in_a_filename_is_read` |

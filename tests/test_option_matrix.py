@@ -241,7 +241,7 @@ def _fake_exporter(folder: Path, name: str) -> Path:
     notes = folder.parent / f"{folder.name}-{name}.txt"
     program = folder / "bin" / name
     program.write_text(
-        f'#!/bin/sh\n[ "$1" = --version ] && echo "cja_auto_sdr 3.18.0" && exit 0\n'
+        f'#!/bin/sh\n[ "$1" = --version ] && echo "cja_auto_sdr 3.19.1" && exit 0\n'
         f'printf "%s\\n" "$@" >> "{notes}"\nexit 1\n',
         encoding="utf-8",
     )

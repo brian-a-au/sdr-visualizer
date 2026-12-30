@@ -181,6 +181,30 @@ def test_formula_text_is_compared_without_the_same_definition(old_formula, new_f
     assert _formula_text_change(old_formula, new_formula) == ["formula_text"]
 
 
+@pytest.mark.parametrize(
+    ("platform", "new_interval", "changed"),
+    [
+        ("cja", "today", []),
+        ("cja", "yesterday", ["nesting_depth"]),
+        ("aa", "today", ["nesting_depth"]),
+    ],
+)
+def test_new_depth_of_the_same_cja_segment_is_no_change(platform, new_interval, changed):
+    """cja_auto_sdr 3.19.0 counts one level more in a segment with a date."""
+
+    def definition(interval):
+        dates = {"func": "datetime-interval-ref", "id": interval}
+        return {"func": "segment", "pred": {"func": "datetime-within", "interval-value": dates}}
+
+    old = _segment("s1", definition=definition("today"), nesting_depth=3)
+    new = _segment("s1", definition=definition(new_interval), nesting_depth=4)
+    changes = diff_implementations(
+        _impl(segments=[old], platform=platform), _impl(segments=[new], platform=platform)
+    )
+    fields = [field["field"] for entry in changes["modified"] for field in entry["fields"]]
+    assert fields == changed
+
+
 def test_aa_formula_text_is_always_compared():
     """The AA model keeps the outer filters only in the text, not in the formula."""
     assert _formula_text_change(_formula(100), _formula(100), platform="aa") == ["formula_text"]

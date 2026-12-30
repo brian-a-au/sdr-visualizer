@@ -53,7 +53,7 @@ realpath "$(command -v cja_auto_sdr)"
 Live discovery accepts
 `cja_auto_sdr` 3.11.8 or newer, reported as a plain `X.Y.Z` version. Older
 versions, pre-release or local builds, and other tools fail closed before
-credentials are used. Versions newer than 3.18.0 run with a warning. Live and
+credentials are used. Versions newer than 3.19.1 run with a warning. Live and
 saved discovery output are both validated by shape. No generator is installed
 automatically.
 

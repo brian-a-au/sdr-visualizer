@@ -123,6 +123,15 @@ _NOT_PREDICATES = {"attribution", "attribution-instance", "dimension", "metric",
 _NOT_PREDICATES |= {"hit", "visit", "visitor", "within", "after", "before"}
 
 
+# A segment with a date range. Its value is under a key of its own, and versions of
+# cja_auto_sdr count the levels of it differently.
+_DATE = {
+    "func": "datetime-within",
+    "val": _attr("daterangeday"),
+    "interval-value": {"func": "datetime-interval-ref", "id": "thisMonth"},
+}
+
+
 def _component(kind: str, name: str, **extra: Any) -> Node:
     return {
         "id": f"{kind}/{name}",
@@ -185,6 +194,7 @@ def cja_contracts() -> dict[str, Node]:
         [
             _component("variables", "page"),
             _component("variables", "channel"),
+            _component("variables", "daterangeday"),
             _component("variables", "joined", **derived_row),
         ]
     )
@@ -201,6 +211,15 @@ def cja_contracts() -> dict[str, Node]:
         )
         for func in segs.SEGMENT_FUNCTION_DISPLAY_NAMES
         if func not in _NOT_PREDICATES
+    ] + [
+        _inventory_row(
+            "s_date",
+            {
+                "func": "segment",
+                "version": [1, 0, 0],
+                "container": {"func": "container", "context": "hits", "pred": _DATE},
+            },
+        )
     ]
     calc_rows = [
         _inventory_row(

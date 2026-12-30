@@ -386,7 +386,9 @@ production compatibility. Before marking a candidate ready:
    ```
 
 5. Exercise file, directory, stdin, and live mode where applicable, plus a
-   representative comparison and trend.
+   representative comparison and trend. When the exporter version is new, compare a
+   snapshot of the version before with a fresh one of the same data view. A change that
+   nobody made is a defect.
 
 Do not commit snapshots, paths, instance IDs, customer names, owners, component
 names, formulas, or other customer data. The corpus operator inspects logs and

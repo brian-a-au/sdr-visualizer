@@ -3,7 +3,7 @@
   "Generated Date & timestamp and timezone": "2026-11-08 09:10:11 UTC",
   "Data View ID": "dv_contract",
   "Data View Name": "Contract view",
-  "Tool Version": "3.18.0"
+  "Tool Version": "3.19.1"
  },
  "data_view": {},
  "metrics": [
@@ -80,6 +80,20 @@
    "fieldDefinition": null
   },
   {
+   "id": "variables/daterangeday",
+   "name": "Daterangeday",
+   "title": "Daterangeday title",
+   "description": "About daterangeday",
+   "type": "string",
+   "dataType": "string",
+   "owner": "{\n  \"id\": 7,\n  \"name\": \"Owner of daterangeday\"\n}",
+   "tags": "[\n  {\n    \"id\": 3,\n    \"name\": \"tag-daterangeday\"\n  }\n]",
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "sourceFieldType": "standard",
+   "fieldDefinition": null
+  },
+  {
    "id": "variables/joined",
    "name": "Joined",
    "title": "Joined title",
@@ -140,7 +154,7 @@
    {
     "family": "dimensions",
     "state": "collected",
-    "count": 3,
+    "count": 4,
     "detail": "Collected"
    },
    {
