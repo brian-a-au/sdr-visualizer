@@ -41,6 +41,13 @@ def test_snapshot_node_boundary_accepts_1000000_and_rejects_next():
         validate_snapshot_structure([0] * MAX_SNAPSHOT_NODES, label="test snapshot")
 
 
+def test_the_largest_tier_fits_the_node_limit_with_the_densest_exporter_records():
+    # The densest record of the exporter samples has 45 values, itself included.
+    # The synthetic fixtures have about 10, so they do not show this limit.
+    record = {f"field_{index}": 0 for index in range(44)}
+    validate_snapshot_structure([record] * 20_000, label="test snapshot")
+
+
 def test_other_structures_keep_the_250000_node_boundary():
     validate_structure([0] * (MAX_STRUCTURE_NODES - 1), label="test response")
 

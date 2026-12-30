@@ -955,8 +955,8 @@ def _snapshot_with_component_count(target: int) -> dict:
 
 
 def _extreme_snapshot() -> dict:
-    """A valid CJA snapshot inflated past the Q4 threshold (more than 10,000 components)."""
-    return _snapshot_with_component_count(10_001)
+    """A valid CJA snapshot inflated past the Q4 threshold (more than 20,000 components)."""
+    return _snapshot_with_component_count(20_001)
 
 
 def test_extreme_size_warns_but_builds(tmp_path, capsys):
@@ -981,19 +981,19 @@ def test_normal_size_does_not_warn(tmp_path, capsys):
     assert "components" not in capsys.readouterr().err
 
 
-def test_q4_warns_above_10000(tmp_path, capsys):
+def test_q4_warns_above_20000(tmp_path, capsys):
     src = tmp_path / "s.json"
-    src.write_text(json.dumps(_snapshot_with_component_count(10_001)), encoding="utf-8")
+    src.write_text(json.dumps(_snapshot_with_component_count(20_001)), encoding="utf-8")
     rc = main([str(src), "--output", str(tmp_path / "o.html"), "--quiet"])
     assert rc == 0
     err = capsys.readouterr().err
-    assert "10,001 components" in err
+    assert "20,001 components" in err
     assert "--max-graph-nodes" in err
 
 
-def test_q4_silent_at_10000(tmp_path, capsys):
+def test_q4_silent_at_20000(tmp_path, capsys):
     src = tmp_path / "s.json"
-    src.write_text(json.dumps(_snapshot_with_component_count(10_000)), encoding="utf-8")
+    src.write_text(json.dumps(_snapshot_with_component_count(20_000)), encoding="utf-8")
     rc = main([str(src), "--output", str(tmp_path / "o.html"), "--quiet"])
     assert rc == 0
     assert "--max-graph-nodes" not in capsys.readouterr().err
@@ -1001,7 +1001,7 @@ def test_q4_silent_at_10000(tmp_path, capsys):
 
 def test_q4_fires_once_under_compare_to(tmp_path, capsys):
     primary = tmp_path / "primary.json"
-    primary.write_text(json.dumps(_snapshot_with_component_count(10_001)), encoding="utf-8")
+    primary.write_text(json.dumps(_snapshot_with_component_count(20_001)), encoding="utf-8")
     baseline = tmp_path / "baseline.json"
     baseline.write_text(
         (FIXTURES / "cja_snapshot_clean.json").read_text(encoding="utf-8"),
@@ -1020,21 +1020,21 @@ def test_q4_fires_once_under_compare_to(tmp_path, capsys):
     assert rc == 0
     err = capsys.readouterr().err
     assert err.count("--max-graph-nodes") == 1
-    assert "10,001 components" in err
+    assert "20,001 components" in err
 
 
 def test_q4_fires_once_under_trend(tmp_path, capsys):
     d = tmp_path / "series"
     d.mkdir()
     older = json.loads((FIXTURES / "cja_snapshot_clean.json").read_text(encoding="utf-8"))
-    newer = _snapshot_with_component_count(10_001)
+    newer = _snapshot_with_component_count(20_001)
     _write_json(d / "snapshot_2026-01-01T00-00-00.json", older)
     _write_json(d / "snapshot_2026-02-01T00-00-00.json", newer)
     rc = main([str(d), "--trend", "--output", str(tmp_path / "o.html"), "--quiet"])
     assert rc == 0
     err = capsys.readouterr().err
     assert err.count("--max-graph-nodes") == 1
-    assert "10,001 components" in err
+    assert "20,001 components" in err
 
 
 def test_newer_generator_version_prints_compat_warning(tmp_path, capsys):

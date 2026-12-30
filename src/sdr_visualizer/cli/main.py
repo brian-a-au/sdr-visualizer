@@ -53,7 +53,7 @@ from sdr_visualizer.render.renderer import build_payload_with_options, render_pa
 # speed and size have no guarantee
 # (simplified rendering; the graph view already needs --max-graph-nodes
 # opt-in past 1,000 nodes). Warn — never refuse — on valid input.
-EXTREME_SIZE_WARNING = 10_000
+EXTREME_SIZE_WARNING = 20_000
 _FILENAME_TOKEN_MAX_LENGTH = 80
 _WINDOWS_RESERVED_NAMES = {
     "aux",
