@@ -229,10 +229,8 @@ def test_a_result_whose_only_limitation_is_an_earlier_shortening():
         "Only 1 of 2 matching projects are listed, because the collection reached its size limit",
         "Only 20 of 90 matching projects are listed, filtered by team",
         "Only 1 of 90 matching projects are listed, because the collection reached its size limit",
-        "Only 20 of 0,090 matching projects are listed, "
-        "because the collection reached its size limit",
-        "Only 20 of 90 matching projects are listed, because the collection reached its size limit; "
-        "ask the owner",
+        fit._limitation(20, 90).replace("90", "0,090"),
+        fit._limitation(20, 90) + "; ask the owner",
         "Only 1 of " + "9" * 180 + " matching projects are listed, ",
     ],
 )
