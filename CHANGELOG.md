@@ -12,6 +12,10 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Fixed
 
+- The Changes and Trend views no longer show a CJA calculated metric as modified when
+  only the wording of its formula differs. `cja_auto_sdr` 3.19.1 words some formulas
+  differently, e.g., `Multiplication of metrics` is now `revenue / orders x 100`. A
+  comparison with an older snapshot showed each of them as an edit.
 - The documents now agree with the code again. The main corrections are:
   - The lineage guide says that `--binary` refuses a symbolic link, which is what
     `uv tool install` puts on your `PATH`, and how to find the program file.
