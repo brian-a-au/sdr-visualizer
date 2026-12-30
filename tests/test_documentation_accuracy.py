@@ -229,11 +229,27 @@ def test_the_performance_table_holds_the_budgets_of_the_gate() -> None:
         "500": (gate.MEDIUM_BUILD_BUDGET_S, gate.MEDIUM_SIZE_BUDGET_BYTES),
         "1,000": (gate.BUILD_BUDGET_S, gate.SIZE_BUDGET_BYTES),
         "10,000": (gate.XL_BUILD_BUDGET_S, gate.XL_SIZE_BUDGET_BYTES),
+        "20,000": (gate.MAX_BUILD_BUDGET_S, gate.MAX_SIZE_BUDGET_BYTES),
     }
     table = _flat("docs/PERFORMANCE.md")
     for size, (seconds, size_bytes) in budgets.items():
         limit = f"{size_bytes // 1000} KB" if size_bytes < 1e6 else f"{size_bytes // 10**6} MB"
         assert f"| {size} components | < {seconds:g} s | < {limit} |" in table
+
+    spec = importlib.util.spec_from_file_location(
+        "perf_browser_check", REPO / "scripts" / "perf_browser_check.py"
+    )
+    assert spec and spec.loader
+    browser = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(browser)
+    assert browser.LARGEST_CASES
+    seconds, size = gate.MAX_BUILD_BUDGET_S, gate.MAX_SIZE_BUDGET_BYTES // 10**6
+    for case in browser.LARGEST_CASES:
+        row = f"| {case.expected_components:,} components | < {seconds:g} s | < {size} MB |"
+        assert (
+            f"{row} < {case.render_budget_ms / 1000:g} s | < {case.filter_budget_ms:g} ms |"
+            in table
+        )
 
 
 @pytest.mark.parametrize("page", sorted((REPO / "docs").glob("*.md")), ids=lambda page: page.name)

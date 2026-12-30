@@ -111,9 +111,9 @@ def _segment(idx: int) -> dict:
     }
 
 
-def _calc_metric(idx: int) -> dict:
-    a = f"metrics/event{1 + (idx * 3) % 300:04d}"
-    b = f"metrics/event{1 + (idx * 5) % 300:04d}"
+def _calc_metric(idx: int, metric_count: int) -> dict:
+    a = f"metrics/event{1 + (idx * 3) % metric_count:04d}"
+    b = f"metrics/event{1 + (idx * 5) % metric_count:04d}"
     return {
         "id": f"cm_aa_calc_{idx:04d}",
         "name": f"AA Calc {idx:04d}",
@@ -128,18 +128,32 @@ def _calc_metric(idx: int) -> dict:
     }
 
 
-def main() -> None:
-    snapshot = {
+def build_snapshot(scale: float = 1.0) -> dict:
+    """Return the snapshot with its component counts multiplied by ``scale``.
+
+    1.0 is the file that main() writes, with 900 components. 200 / 9 gives the
+    20,000 components of the largest published tier.
+    """
+
+    def scaled(count: int) -> range:
+        return range(1, max(1, round(count * scale)) + 1)
+
+    metrics = scaled(300)
+    return {
         "report_suite": {"rsid": "large.synthetic.aa", "name": "Synthetic Large AA"},
         "captured_at": "2026-04-25T09:14:00Z",
         "tool_version": "1.0.0",
-        "dimensions": [_dimension(i) for i in range(1, 501)],
-        "metrics": [_metric(i) for i in range(1, 301)],
-        "calculated_metrics": [_calc_metric(i) for i in range(1, 51)],
-        "segments": [_segment(i) for i in range(1, 51)],
-        "classifications": [_classification(i) for i in range(1, 81)],
+        "dimensions": [_dimension(i) for i in scaled(500)],
+        "metrics": [_metric(i) for i in metrics],
+        "calculated_metrics": [_calc_metric(i, len(metrics)) for i in scaled(50)],
+        "segments": [_segment(i) for i in scaled(50)],
+        "classifications": [_classification(i) for i in scaled(80)],
         "virtual_report_suites": [],
     }
+
+
+def main() -> None:
+    snapshot = build_snapshot()
     TARGET.write_text(json.dumps(snapshot), encoding="utf-8")
     total = (
         len(snapshot["dimensions"])
