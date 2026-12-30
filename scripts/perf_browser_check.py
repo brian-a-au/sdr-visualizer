@@ -178,22 +178,33 @@ def _check(
           // this the measurement stops at script time and misses the deferred
           // layout block (still excludes paint/raster).
           document.getElementById('graph-canvas').getBoundingClientRect();
-          const ms = performance.now() - t0;
+          const drawn = performance.now();
           // Watch the next frames from here, so that no work falls between two
           // measurements. The layout of a large graph starts after the first one.
           const node = document.querySelector('#graph-canvas g.graph-node');
           const place = () => node && node.getAttribute('transform');
-          const first = place();
-          const frame = () => new Promise(requestAnimationFrame);
-          const gaps = [];
+          const frame = () => new Promise((resolve, reject) => {
+            const late = setTimeout(() => reject(new Error('no frame for 30 seconds')), 30000);
+            requestAnimationFrame(now => { clearTimeout(late); resolve(now); });
+          });
           let last = await frame();
-          for (let index = 0; index <= count; index++) {
+          let slowest = last - drawn;
+          let before = place();
+          const steps = [];
+          // Only a frame that moves the nodes ran a layout step. Wait for the first
+          // one, and then take each frame, so that a layout that stops is found.
+          for (let waited = 0; steps.length < count && waited < 20;) {
             const now = await frame();
-            gaps.push(now - last);
+            const after = place();
+            slowest = Math.max(slowest, now - last);
+            if (after !== before) steps.push(now - last);
+            else if (steps.length) break;
+            else waited++;
+            before = after;
             last = now;
           }
-          const typical = gaps.slice(1).sort((a, b) => a - b)[Math.floor(count / 2)];
-          return {ms, optIn, typical, slowest: Math.max(...gaps), moved: place() !== first};
+          const typical = steps.slice().sort((a, b) => a - b)[Math.floor(steps.length / 2)] || 0;
+          return {ms: drawn - t0, optIn, typical, slowest, steps: steps.length};
         }""",
         GRAPH_LAYOUT_FRAMES,
     )
@@ -239,8 +250,11 @@ def _check(
         failures.append(
             f"[{label}] slowest graph frame {graph['slowest']:.0f}ms > {GRAPH_SLOWEST_FRAME_MS:.0f}ms"
         )
-    if nodes_drawn > WARM_GRAPH_NODES and not graph["moved"]:
-        failures.append(f"[{label}] the graph layout did not start after the first paint")
+    if nodes_drawn > WARM_GRAPH_NODES and graph["steps"] < GRAPH_LAYOUT_FRAMES:
+        failures.append(
+            f"[{label}] the graph layout ran {graph['steps']} of {GRAPH_LAYOUT_FRAMES} "
+            "steps after the first paint"
+        )
     if graph["optIn"] != expect_opt_in:
         if expect_opt_in:
             failures.append(
@@ -459,6 +473,8 @@ def main() -> int:
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
         page = browser.new_page()
+        page_errors: list[str] = []
+        page.on("pageerror", lambda error: page_errors.append(str(error)))
         with tempfile.TemporaryDirectory() as tmp:
             warmed_up = False
             for case in FIXTURES:
@@ -576,9 +592,13 @@ def main() -> int:
 
             # The largest graph with a warm-up, which runs before the first paint.
             warm_path = Path(tmp) / "cja_warm.html"
-            warm_snap = generator_module.build_snapshot(scale=WARM_GRAPH_SCALE)
+            warm_snap = generator_module.build_snapshot(
+                scale=WARM_GRAPH_SCALE, dense_graph_edges=7_200
+            )
             warm_path.write_text(render(adapters["cja"](warm_snap)), encoding="utf-8")
-            failures += _check(page, warm_path, "cja-5000", 2000.0, 300.0, True)
+            failures += _check(
+                page, warm_path, "cja-5000", 2000.0, 300.0, True, minimum_graph_edges=7_500
+            )
             warm_nodes = page.evaluate("document.querySelectorAll('g.graph-node').length")
             if warm_nodes != WARM_GRAPH_NODES:
                 failures.append(f"[cja-5000] drew {warm_nodes} nodes, not {WARM_GRAPH_NODES}")
@@ -615,6 +635,7 @@ def main() -> int:
             failures += _check_trend(page, top_path, "cja-10000-trend", 2000.0, 5)
             checked += 1
         browser.close()
+    failures += [f"error in the page: {error}" for error in dict.fromkeys(page_errors)]
 
     if checked == 0:
         print("no fixtures available; run tests once to materialize them", file=sys.stderr)

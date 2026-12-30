@@ -2567,50 +2567,117 @@ def test_a_drag_before_the_layout_starts_keeps_the_node_at_the_pointer(browser_p
     assert moved == pytest.approx([40, 0], abs=1)
 
 
-def test_a_click_on_a_node_leaves_a_settled_graph_alone(browser_page, tmp_path):
-    """A click opens the details. Only a move of the pointer starts the layout again."""
+# Shared by the tests below: read all nodes, wait for rest, and send mouse events.
+_GRAPH_MOUSE = """
+  const nodes = Array.from(document.querySelectorAll('#graph-canvas g.graph-node'));
+  const places = () => nodes.map(node => node.getAttribute('transform'));
+  const read = () => places().join('|');
+  const mouse = (type, target, x) => target.dispatchEvent(new MouseEvent(type, {
+    bubbles: true, cancelable: true, view: window, button: 0, clientX: x, clientY: 300,
+  }));
+  const canvas = document.getElementById('graph-canvas');
+  const zoomOut = () => canvas.dispatchEvent(new WheelEvent('wheel', {
+    bubbles: true, cancelable: true, view: window, clientX: 300, clientY: 300, deltaY: 1000,
+  }));
+  const frames = async count => {
+    while (count--) await new Promise(requestAnimationFrame);
+  };
+  const rest = async () => {
+    for (let round = 0; round < 100; round++) {
+      const before = read();
+      await frames(20);
+      if (read() === before) return places();
+    }
+    throw new Error('the graph did not come to rest');
+  };
+"""
+
+
+@pytest.mark.parametrize(("jitter", "far"), [(0, False), (1, False), (3, False), (3, True)])
+def test_a_click_on_a_node_leaves_a_settled_graph_alone(browser_page, tmp_path, jitter, far):
+    """A click opens the details, also when the hand moves the pointer a little."""
     browser_page.goto(_render_to(tmp_path, "cja_snapshot_clean.json").as_uri())
+    browser_page.click('.view-button[data-view="graph"]')
     result = browser_page.evaluate(
-        """() => new Promise((resolve, reject) => {
-          setTimeout(() => reject(new Error('the graph did not come to rest')), 30000);
-          document.querySelector('.view-button[data-view="graph"]').click();
-          const nodes = Array.from(document.querySelectorAll('#graph-canvas g.graph-node'));
-          const read = () => nodes.map(node => node.getAttribute('transform')).join('|');
-          const mouse = (type, target, x) => target.dispatchEvent(new MouseEvent(type, {
-            bubbles: true, cancelable: true, view: window, button: 0, clientX: x, clientY: 300,
-          }));
-          const frames = (count, then) => {
-            if (count) requestAnimationFrame(() => frames(count - 1, then)); else then();
-          };
-          const rest = then => {
-            const before = read();
-            frames(20, () => { if (read() === before) then(before); else rest(then); });
-          };
-          rest(settled => {
-            mouse('mousedown', nodes[3], 300);
-            frames(10, () => {
-              mouse('mouseup', window, 300);
-              mouse('click', nodes[3], 300);
-              frames(20, () => {
-                const clicked = read();
-                const open = document.getElementById('detail-panel').classList.contains('is-open');
-                mouse('mousedown', nodes[3], 300);
-                mouse('mousemove', window, 340);
-                frames(20, () => {
-                  const dragged = read();
-                  mouse('mouseup', window, 340);
-                  resolve({ nodes: nodes.length, open, still: clicked === settled,
-                            moved: dragged !== settled });
-                });
-              });
-            });
-          });
-        })"""
+        """async ([jitter, far]) => {"""
+        + _GRAPH_MOUSE
+        + """
+          if (far) zoomOut();
+          const settled = (await rest()).join('|');
+          mouse('mousedown', nodes[3], 300);
+          await frames(5);
+          if (jitter) mouse('mousemove', window, 300 + jitter);
+          await frames(5);
+          mouse('mouseup', window, 300 + jitter);
+          mouse('click', nodes[3], 300 + jitter);
+          await frames(20);
+          const open = document.getElementById('detail-panel').classList.contains('is-open');
+          return { nodes: nodes.length, open, still: read() === settled };
+        }""",
+        [jitter, far],
     )
     assert result["nodes"] >= 20
-    assert result["open"]
-    assert result["still"]
-    assert result["moved"]
+    assert result == {"nodes": result["nodes"], "open": True, "still": True}
+
+
+@pytest.mark.parametrize("far", [False, True])
+def test_a_drag_wakes_the_layout_and_lets_go_at_its_end(browser_page, tmp_path, far):
+    browser_page.goto(_render_to(tmp_path, "cja_snapshot_clean.json").as_uri())
+    browser_page.click('.view-button[data-view="graph"]')
+    result = browser_page.evaluate(
+        """async (far) => {"""
+        + _GRAPH_MOUSE
+        + """
+          const at = place => place.match(/[^(,)]+/g).slice(1).map(Number);
+          if (far) zoomOut();
+          const scale = canvas.querySelector('g').getScreenCTM().a;
+          const settled = await rest();
+          mouse('mousedown', nodes[3], 300);
+          mouse('mousemove', window, 340);
+          await frames(10);
+          const held = places();
+          mouse('mouseup', window, 340);
+          // Without an end to the drag, the layout never rests and the node stays pinned.
+          const after = await rest();
+          return {
+            scale,
+            dragged: (at(held[3])[0] - at(settled[3])[0]) * scale,
+            others: held.filter((place, index) => index !== 3 && place !== settled[index]).length,
+            released: after[3] !== held[3],
+          };
+        }""",
+        far,
+    )
+    assert (result["scale"] < 0.5) is far
+    assert result["dragged"] == pytest.approx(40, abs=1)
+    assert result["others"] > 0
+    assert result["released"]
+
+
+def test_a_pressed_node_stays_under_the_pointer_while_the_layout_runs(browser_page, tmp_path):
+    """A node that moves away before the button is up would lose the click."""
+    browser_page.goto(_render_large_graph(tmp_path).as_uri())
+    browser_page.wait_for_selector("#catalog-body tr", state="attached")
+    browser_page.click('.view-button[data-view="graph"]')
+    browser_page.click("#graph-render-anyway")
+    result = browser_page.evaluate(
+        """async () => {"""
+        + _GRAPH_MOUSE
+        + """
+          mouse('mousedown', nodes[3], 300);
+          // A tick that has already run in this frame can still be drawn.
+          await frames(2);
+          const pressed = places();
+          await frames(6);
+          const held = places();
+          mouse('mouseup', window, 300);
+          await frames(6);
+          const free = places();
+          return { still: held[3] === pressed[3], others: held[4] !== pressed[4],
+                   released: free[3] !== held[3] };
+        }"""
+    )
+    assert result == {"still": True, "others": True, "released": True}
 
 
 def test_slow_frames_do_not_change_the_final_graph(browser_page, tmp_path):
