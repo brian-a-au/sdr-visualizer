@@ -39,6 +39,13 @@ def test_required_fixture_matrix_covers_every_published_tier_exactly():
     ]
 
 
+def test_largest_tier_covers_both_platforms_at_its_full_size():
+    assert [tuple(case) for case in perf_browser_check.LARGEST_CASES] == [
+        ("cja-20000", "cja", 50 / 3, 5_700, 20_000, 7_700, 2000.0, 300.0),
+        ("aa-20000", "aa", 200 / 9, 0, 20_000, 2_000, 2000.0, 300.0),
+    ]
+
+
 def test_any_missing_declared_fixture_fails_preflight(tmp_path, monkeypatch, capsys):
     present = tmp_path / "present.json"
     present.write_text("{}", encoding="utf-8")
@@ -144,7 +151,7 @@ def test_browser_published_timing_boundaries(
 
 
 @pytest.mark.parametrize(
-    "ms,new_rows,fails", [(299.9, 1000, False), (300, 1000, True), (5, 899, True)]
+    "ms,new_rows,fails", [(299.9, 1000, False), (300, 1000, True), (5, 999, True)]
 )
 def test_broad_search_needs_new_rows_and_time_under_the_budget(ms, new_rows, fails):
     page = Mock()

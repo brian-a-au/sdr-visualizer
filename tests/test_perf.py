@@ -95,7 +95,7 @@ def test_the_largest_tier_is_gated_at_its_full_size(platform):
     payload = build_payload_with_options(impl)
     assert payload["meta"]["component_count"] == 20_000
     edges = len(payload["graph"]["edges"])
-    assert (7_700 if platform == "cja" else 1_000) <= edges <= 8_000
+    assert (7_700 if platform == "cja" else 2_000) <= edges <= 8_000
 
 
 def test_browser_graph_edge_limit_matches_python_performance_gate():
@@ -118,6 +118,8 @@ spec.loader.exec_module(perf_check)
         perf_check.MEDIUM_SIZE_BUDGET_BYTES,
         perf_check.SIZE_BUDGET_BYTES,
         perf_check.XL_SIZE_BUDGET_BYTES,
+        perf_check.MAX_SIZE_BUDGET_BYTES,
+        perf_check.MAX_COMPARE_SIZE_BUDGET_BYTES,
     ],
 )
 @pytest.mark.parametrize("delta", [-1, 0, 1])
@@ -130,7 +132,7 @@ def test_fixture_size_boundary(monkeypatch, budget, delta):
     assert bool(failures) == (delta >= 0)
 
 
-@pytest.mark.parametrize("budget", [1.0, 3.0, 6.0, 12.0])
+@pytest.mark.parametrize("budget", [1.0, 3.0, 6.0, 12.0, 18.0])
 @pytest.mark.parametrize("delta", [-0.125, 0, 0.125])
 def test_fixture_build_boundary(monkeypatch, budget, delta):
     times = iter([0, budget + delta] * 3)
@@ -217,6 +219,12 @@ def test_usage_tier_budgets_match_the_renderer_limits():
         check_artifact_size(payload, "x" * (budget - 1), kind="html")
         with pytest.raises(InvalidSnapshotError):
             check_artifact_size(payload, "x" * budget, kind="html")
+    # Above 2,000 components the usage limit is a cap that includes its last byte.
+    # The published target of the 20,000 tier is strict, one byte lower.
+    payload["meta"]["component_count"] = 20_000
+    check_artifact_size(payload, "x" * perf_check.MAX_SIZE_BUDGET_BYTES, kind="html")
+    with pytest.raises(InvalidSnapshotError):
+        check_artifact_size(payload, "x" * (perf_check.MAX_SIZE_BUDGET_BYTES + 1), kind="html")
 
 
 @pytest.mark.parametrize("delta,expected", [(-1, None), (0, "90%"), (1, "90%")])

@@ -34,8 +34,8 @@ All table boundaries are strict: a measurement equal to its limit fails.
 HTML size is measured in UTF-8 bytes using decimal units (1 KB = 1,000 bytes;
 1 MB = 1,000,000 bytes), so the five limits are 500,000, 2,000,000,
 4,000,000, 8,000,000, and 16,000,000 bytes. The comparison/trend allowance is 500,000
-bytes, applied once. A comparison that adds more than that to a report already
-close to the size target of its tier is valid, but its file can be larger than the
+bytes, applied once. At the 20,000-component tier, a comparison that adds more than
+that to a report already close to 16 MB is valid, but its file can be larger than the
 target.
 
 The build time of a trend grows with the number of snapshots. The gate checks the
@@ -49,14 +49,15 @@ IDs over all intervals. A trend with more is valid, but its file can be larger
 than the target. In the most extreme synthetic case, 60 snapshots of 10,000
 components that share no component, the file was 42 MB.
 
-A report with optional [Workspace usage](WORKSPACE_USAGE.md) has one different
-size limit. At the 100-component tier, its HTML limit is 2,000,000 bytes
+A report with optional [Workspace usage](WORKSPACE_USAGE.md) has different
+size limits at two places. At the 100-component tier, its HTML limit is 2,000,000 bytes
 instead of 500,000, the same as the 500-component tier. The normalized usage may
 be up to 3,145,728 bytes, which leaves room for a result for each of 2,000
 requested components. At the two small tiers, a report reaches its HTML limit
 before that cap.
-A report with usage and more than 2,000 components has a limit of 16,000,000 bytes.
-The other limits are the same with or without usage. The build time and
+A report with usage and more than 2,000 components has a limit of 16,000,000 bytes,
+with that size still accepted. The comparison/trend allowance does not raise this
+limit. The other limits are the same with or without usage. The build time and
 browser targets in the table do not change.
 
 The HTML writes each `<` as the six-byte escape `\u003c`, and the cap on the
@@ -121,7 +122,8 @@ synthetic snapshots of the performance gates have about 10 values for each one.
 Optional [Workspace usage](WORKSPACE_USAGE.md) adds bounded evidence. Supplemented
 HTML must fit the smallest containing tier (decimal UTF-8 byte limits: 2,000,000;
 2,000,000; 4,000,000; 8,000,000), plus the existing 500,000-byte comparison/trend
-allowance once. These limits hold up to 100, 500, 1,000 and 2,000 components. The
+allowance once. These limits hold up to 100, 500, 1,000 and 2,000 components, and
+the allowance applies only to them. The
 100-component limit differs from the table above, as described there. Above 2,000
 components or 8,000 edges, supplemented HTML is capped at 16,000,000 bytes. The
 speed targets hold up to 20,000 components and 8,000 edges, with or without usage.
@@ -213,14 +215,15 @@ Two CI gates cover all four budget columns.
 - a CJA snapshot of 20,000 components with 7,790 edges and an AA snapshot of 20,000
   components exercise the 20,000-component budget, and so do the CJA snapshot with
   Workspace usage of 10,000 projects, a comparison of two such snapshots that share no
-  component, and a trend of three of them with 80,000 changed IDs;
+  component, and a trend of three of them with 80,000 changed IDs. The comparison and
+  the trend get the size allowance, and the comparison gets 1.5 times the build budget;
 - a deterministic graph case stays just inside the 8,000-edge envelope;
 - a comparison runs the large CJA fixture against a mutated baseline, with a
   build budget of 1.5 times the 1,000-component tier and 0.5 MB of additional
   size allowance;
 - a six-snapshot trend allows one second of build time per snapshot and 0.5 MB
   of additional size; and
-- each of the five tier fixtures runs again with synthetic Workspace usage of
+- each of the five fixture files of the smaller tiers runs again with synthetic Workspace usage of
   10,000 projects. The gate compares the written file size with the usage
   HTML limit of its tier, without the `<` count described above. In the
   100-component case, each project name ends with 19 `<` characters, so the

@@ -99,10 +99,30 @@ GRAPH_INIT_BUDGET_MS = 700.0
 # the rendered rows. The first sample is reported separately as cold work.
 FILTER_QUERIES = ("dimension 00", "metric 00")
 FILTER_WARM_RUNS = 5
-# FILTER_QUERIES match 99 rows. These match thousands and share almost none, so
-# each search draws a full page of 1,000 new rows, the slowest search there is.
-BROAD_FILTER_QUERIES = ("metric", "dimension")
-BROAD_FILTER_MINIMUM_NEW_ROWS = 900
+# FILTER_QUERIES match 99 rows. These match thousands and share none of the rows
+# they show, so each search draws a full page of new rows. "dimension" comes first:
+# none of its rows is on the first page, so the browser has no HTML for them yet and
+# the search also pays to build it. That is the slowest search there is.
+BROAD_FILTER_QUERIES = ("dimension", "metric")
+BROAD_FILTER_NEW_ROWS = 1_000
+
+
+class LargestCase(NamedTuple):
+    label: str
+    adapter: str
+    scale: float
+    dense_graph_edges: int
+    expected_components: int
+    minimum_graph_edges: int
+    render_budget_ms: float
+    filter_budget_ms: float
+
+
+# The largest published tier, built in memory on each platform.
+LARGEST_CASES = [
+    LargestCase("cja-20000", "cja", 50 / 3, 5_700, 20_000, 7_700, 2000.0, 300.0),
+    LargestCase("aa-20000", "aa", 200 / 9, 0, 20_000, 2_000, 2000.0, 300.0),
+]
 
 
 def _missing_required_fixtures(fixtures: list[BrowserFixture]) -> list[Path]:
@@ -236,7 +256,6 @@ def _check_broad_filter(page, html_path: Path, label: str, budget_ms: float) -> 
             document.querySelectorAll('#catalog-body tr[data-id]'),
             (row) => JSON.stringify([row.dataset.type, row.dataset.id])
           ));
-          await window.__sdrPerf.timeFilter(queries[queries.length - 1]);
           const samples = [];
           for (const query of queries) {
             const before = shown();
@@ -257,10 +276,10 @@ def _check_broad_filter(page, html_path: Path, label: str, budget_ms: float) -> 
     failures = []
     if slowest >= budget_ms:
         failures.append(f"[{label}] broad filter latency {slowest:.1f}ms >= {budget_ms:.0f}ms")
-    if fewest < BROAD_FILTER_MINIMUM_NEW_ROWS:
+    if fewest < BROAD_FILTER_NEW_ROWS:
         failures.append(
             f"[{label}] a broad search drew {fewest} new rows; expected at least "
-            f"{BROAD_FILTER_MINIMUM_NEW_ROWS}, so it measured a cheaper search"
+            f"{BROAD_FILTER_NEW_ROWS}, so it measured a cheaper search"
         )
     return failures
 
@@ -618,19 +637,33 @@ def main() -> int:
             del top_impls, payload
 
             # The largest published tier: 20,000 components on each platform.
-            max_snap = generator_module.build_snapshot(scale=50 / 3, dense_graph_edges=5_700)
-            max_impl = adapters["cja"](max_snap)
-            max_aa_impl = adapters["aa"](aa_generator_module.build_snapshot(scale=200 / 9))
             max_path = Path(tmp) / "max.html"
-            for label, impl, edges in (
-                ("cja-20000", max_impl, 7_700),
-                ("aa-20000", max_aa_impl, 1_000),
-            ):
+            for case in LARGEST_CASES:
+                if case.adapter == "cja":
+                    snap = max_snap = generator_module.build_snapshot(
+                        scale=case.scale, dense_graph_edges=case.dense_graph_edges
+                    )
+                else:
+                    snap = aa_generator_module.build_snapshot(scale=case.scale)
+                impl = adapters[case.adapter](snap)
+                if case.adapter == "cja":
+                    max_impl = impl
+                if _component_count(impl) != case.expected_components:
+                    failures.append(
+                        f"[{case.label}] snapshot has {_component_count(impl)} components; "
+                        f"expected exactly {case.expected_components}"
+                    )
                 max_path.write_text(render(impl), encoding="utf-8")
                 failures += _check(
-                    page, max_path, label, 2000.0, 300.0, True, minimum_graph_edges=edges
+                    page,
+                    max_path,
+                    case.label,
+                    case.render_budget_ms,
+                    case.filter_budget_ms,
+                    True,
+                    minimum_graph_edges=case.minimum_graph_edges,
                 )
-                failures += _check_broad_filter(page, max_path, label, 300.0)
+                failures += _check_broad_filter(page, max_path, case.label, case.filter_budget_ms)
                 checked += 1
             encoded = usage_fixture.usage_json(max_impl, project_count=10_000)
             usage_fixture.attach_usage(max_impl, encoded)

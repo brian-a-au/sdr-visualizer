@@ -236,6 +236,19 @@ def test_the_performance_table_holds_the_budgets_of_the_gate() -> None:
         limit = f"{size_bytes // 1000} KB" if size_bytes < 1e6 else f"{size_bytes // 10**6} MB"
         assert f"| {size} components | < {seconds:g} s | < {limit} |" in table
 
+    spec = importlib.util.spec_from_file_location(
+        "perf_browser_check", REPO / "scripts" / "perf_browser_check.py"
+    )
+    assert spec and spec.loader
+    browser = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(browser)
+    for case in browser.LARGEST_CASES:
+        row = f"| {case.expected_components:,} components | < 12 s | < 16 MB |"
+        assert (
+            f"{row} < {case.render_budget_ms / 1000:g} s | < {case.filter_budget_ms:g} ms |"
+            in table
+        )
+
 
 @pytest.mark.parametrize("page", sorted((REPO / "docs").glob("*.md")), ids=lambda page: page.name)
 def test_another_document_links_each_page(page: Path) -> None:

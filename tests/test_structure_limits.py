@@ -42,7 +42,7 @@ def test_snapshot_node_boundary_accepts_1000000_and_rejects_next():
 
 
 def test_the_largest_tier_fits_the_node_limit_with_the_densest_exporter_records():
-    # The densest record of the exporter samples has 45 values, itself included.
+    # The densest exporter sample, aa_export.json, has 45 values per component on average.
     # The synthetic fixtures have about 10, so they do not show this limit.
     record = {f"field_{index}": 0 for index in range(44)}
     validate_snapshot_structure([record] * 20_000, label="test snapshot")

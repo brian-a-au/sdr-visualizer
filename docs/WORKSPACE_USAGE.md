@@ -429,7 +429,7 @@ one needs a request. In one live CJA run, about 570 projects took a minute and a
 half. The run prints a line before it starts. This time is counted separately
 from exporter time and the local
 [build/render budgets](PERFORMANCE.md). With usage enabled, HTML must fit the
-limit for its size, plus the existing comparison/trend allowance. The limits are
+limit for its size, plus the comparison/trend allowance where it applies. The limits are
 2,000,000 bytes up to 500 components, 4,000,000 up to 1,000, and 8,000,000 up
 to 2,000. Above 2,000 components or 8,000 reference edges, the limit is
 16,000,000 bytes. The comparison/trend allowance adds 500,000 bytes to the limits up
@@ -464,8 +464,9 @@ The kept sidecar has two limits:
 - The same snapshot and the same options give the same refusal on replay with
   `--workspace-usage`. A replay fits only when the report is smaller for
   another reason, e.g., a shorter `--title`. Removing `--compare-to` or
-  `--trend` removes the comparison data, but it also removes the 500,000-byte
-  allowance, so it helps only when that data is larger than the allowance.
+  `--trend` removes the comparison data. Up to 2,000 components and 8,000 edges, it
+  also removes the 500,000-byte allowance, so there it helps only when that data is
+  larger than the allowance.
 - A sidecar from a live run with `--dataview` or `--rsid` cannot be replayed,
   because the raw snapshot is not saved. You can still read the evidence in
   the file.
