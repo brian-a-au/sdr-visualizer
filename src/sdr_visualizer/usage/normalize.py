@@ -32,7 +32,7 @@ MAX_TEXT_CHARACTERS = 2 * 1024 * 1024
 # The node limit holds for one API response. A set of projects is bounded by
 # MAX_IPC_BYTES instead, because every JSON value takes a byte.
 MAX_PROJECT_SET_NODES = MAX_IPC_BYTES
-SDK_VERSIONS = {"cja": ("cjapy", "0.3.2"), "aa": ("aanalytics2", "0.5.6")}
+SDK_VERSIONS = {"cja": ("cjapy", "0.3.2.post1"), "aa": ("aanalytics2", "0.5.7.post1")}
 EXCLUDED_PROJECTS_LIMITATION = "Malformed or unsupported projects were excluded from SDK matching"
 CANDIDATE_LIMITATION = (
     "SDK matching is incomplete; exact component and environment match remain unverified"
@@ -44,7 +44,7 @@ CANDIDATE_LIMITATION = (
 # start without site (-S), so sys.path holds only the standard library. The
 # bootstrap then appends the package folder and runs site, which appends the
 # site-packages folders. No installed module can then replace a standard library
-# module, e.g. the PyPI "pathlib" 1.0.1 that aanalytics2 0.5.6 installs.
+# module, e.g. the PyPI "pathlib" 1.0.1 that aanalytics2 installed up to 0.5.6.
 WORKER_PYTHON_FLAGS = ("-P", "-S", "-c")
 WORKER_BOOTSTRAP = (
     "import sys\n"

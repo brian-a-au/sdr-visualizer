@@ -1,4 +1,4 @@
-"""AA 0.5.6 is characterized separately from CJA."""
+"""aanalytics2 0.5.7.post1 is characterized separately from cjapy."""
 
 import copy
 

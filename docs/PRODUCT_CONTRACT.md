@@ -236,8 +236,8 @@ unusable, and capped-out members do not warn. The current markers are:
 
 | Platform | Warning threshold |
 |---|---:|
-| CJA (`cja_auto_sdr`) | 3.18.0 |
-| AA (`aa_auto_sdr`) | 1.29.1 |
+| CJA (`cja_auto_sdr`) | 3.19.1 |
+| AA (`aa_auto_sdr`) | 1.29.2 |
 
 A marker is evidence of exercised compatibility, not a promise about every
 possible snapshot produced by that version. It may advance only after a

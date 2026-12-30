@@ -59,7 +59,8 @@ Do not make a rule weaker for all files because of one line.
 ## The bugs, and the guard for each
 
 This list has the bugs that reached `main` from 0.2.0 to 1.9.1, from the changelog and the
-fix commits. The guards find **126 of the 140**, which is 90%.
+fix commits, and later ones that were added after their fix. The guards find
+**127 of the 141**, which is 90%.
 
 A bug counts only when its guard was run on the code just before the fix and reported that
 bug. The regression test of the fix does not count. Four rows needed another proof, because
@@ -77,6 +78,7 @@ the tests.
 
 | Version | Fix | Bug | Guard |
 |---|---|---|---|
+| 1.10.1 | `841d471` | A CJA formula or segment that nobody edited was shown as an edit after an update of the exporter | `export_contract: a_new_exporter_version_alone_is_not_a_change` |
 | 1.9.1 | `e64817d` | Control characters in a filename or option reached the terminal | `option_matrix: a_difficult_value_never_breaks_the_catalog_command` |
 | 1.9.1 | `9755f9a` | Invisible characters in terminal messages were not shown | `option_matrix: a_difficult_value_never_breaks_the_catalog_command` |
 | 1.9.0 | `61e5907` | A time after a space in a filename was not read | `snapshot_folders: a_time_in_a_filename_is_read` |

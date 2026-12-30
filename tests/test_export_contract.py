@@ -109,6 +109,8 @@ NOT_IN_REPORT = {
                 *("logic_operator_count", "container_count", "definition_summary"),
             )
         },
+        "segments.segments[].definition_json.container<container>.pred<datetime-within>"
+        ".interval-value<datetime-interval-ref>.func": _NOTE,
     },
     "aa": {
         **dict.fromkeys(("references", "coverage", "collected_components"), _DERIVED),
@@ -150,7 +152,7 @@ NOT_IN_REPORT = {
 _CAPTURE = "says which snapshot this is"
 _VOLATILE = "a time or a score that changes with every edit"
 _DEFINITION = "a definition is compared by its references, its summary and its settings"
-_WORDING = "a CJA formula text is compared only when the definition is not the same"
+_MADE = "made from the definition, so for CJA it is compared only when that is not the same"
 NOT_IN_CHANGES = {
     "cja": {
         "metadata": _CAPTURE,
@@ -163,7 +165,8 @@ NOT_IN_CHANGES = {
             for name in ("created", "modified")
         },
         "calculated_metrics.metrics[].complexity_score": _VOLATILE,
-        "calculated_metrics.metrics[].formula_summary": _WORDING,
+        "calculated_metrics.metrics[].formula_summary": _MADE,
+        "segments.segments[].nesting_depth": _MADE,
         "calculated_metrics.metrics[].definition_json": _DEFINITION,
         "segments.segments[].definition_json": _DEFINITION,
         "derived_fields.fields[].component_references": _DEFINITION,
@@ -179,7 +182,7 @@ NOT_IN_CHANGES = {
 NOT_COMPARED = {
     **dict.fromkeys(("created_at", "modified_at", "complexity_score"), _VOLATILE),
     **dict.fromkeys(("definition", "formula"), _DEFINITION),
-    "formula_text": _WORDING,
+    **dict.fromkeys(("formula_text", "nesting_depth"), _MADE),
     "component_type": "the list that holds the component gives its type",
     "platform_specific": "the values that have no field of their own",
 }

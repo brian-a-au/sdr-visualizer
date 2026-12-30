@@ -3,7 +3,7 @@
   "Generated Date & timestamp and timezone": "2026-11-08 09:10:11 UTC",
   "Data View ID": "dv_contract",
   "Data View Name": "Contract view",
-  "Tool Version": "3.17.0"
+  "Tool Version": "3.18.0"
  },
  "data_view": {},
  "metrics": [
@@ -74,6 +74,20 @@
    "dataType": "string",
    "owner": "{\n  \"id\": 7,\n  \"name\": \"Owner of channel\"\n}",
    "tags": "[\n  {\n    \"id\": 3,\n    \"name\": \"tag-channel\"\n  }\n]",
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "sourceFieldType": "standard",
+   "fieldDefinition": null
+  },
+  {
+   "id": "variables/daterangeday",
+   "name": "Daterangeday",
+   "title": "Daterangeday title",
+   "description": "About daterangeday",
+   "type": "string",
+   "dataType": "string",
+   "owner": "{\n  \"id\": 7,\n  \"name\": \"Owner of daterangeday\"\n}",
+   "tags": "[\n  {\n    \"id\": 3,\n    \"name\": \"tag-daterangeday\"\n  }\n]",
    "created": "2026-11-03T04:05:06Z",
    "modified": "2026-11-07T08:09:10Z",
    "sourceFieldType": "standard",
@@ -2695,26 +2709,26 @@
   "summary": {
    "data_view_id": "dv_contract",
    "data_view_name": "Contract view",
-   "total_segments": 27,
+   "total_segments": 28,
    "governance": {
     "approved_count": 0,
-    "unapproved_count": 27,
+    "unapproved_count": 28,
     "shared_count": 0,
-    "tagged_count": 27
+    "tagged_count": 28
    },
    "complexity": {
-    "average": 8.0,
+    "average": 7.9,
     "max": 12.5,
     "high_complexity_count": 0,
     "elevated_complexity_count": 0
    },
    "container_types": {
-    "hits": 26,
+    "hits": 27,
     "sessions": 1
    },
    "function_usage": {
-    "Container": 27,
-    "Segment Reference": 27,
+    "Container": 28,
+    "Segment Reference": 28,
     "String Equals": 9,
     "And": 1,
     "Or": 1,
@@ -2739,7 +2753,8 @@
     "Exclude": 1,
     "String Not Equals": 1,
     "String In List": 1,
-    "String Not In List": 1
+    "String Not In List": 1,
+    "Datetime Within": 1
    },
    "tag_usage": {
     "tag-s_and": 1,
@@ -2768,7 +2783,8 @@
     "tag-s_streq": 1,
     "tag-s_strne": 1,
     "tag-s_streq-in": 1,
-    "tag-s_strne-in": 1
+    "tag-s_strne-in": 1,
+    "tag-s_date": 1
    }
   },
   "segments": [
@@ -3858,6 +3874,47 @@
     "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"strne\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"str\":\"home\"}}}"
    },
    {
+    "segment_id": "s_date",
+    "segment_name": "Name of s_date",
+    "description": "About s_date",
+    "owner": "Owner of s_date",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_date"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 6.3,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Datetime Within",
+     "Segment Reference"
+    ],
+    "functions_used_internal": [
+     "container",
+     "datetime-within",
+     "segment"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 2,
+    "container_count": 1,
+    "dimension_references": [
+     "daterangeday"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where daterangeday meets criteria",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"datetime-within\",\"val\":{\"func\":\"attr\",\"name\":\"variables/daterangeday\"},\"interval-value\":{\"func\":\"datetime-interval-ref\",\"id\":\"thisMonth\"}}}}"
+   },
+   {
     "segment_id": "s_segment",
     "segment_name": "Name of s_segment",
     "description": "About s_segment",
@@ -3914,7 +3971,7 @@
    {
     "family": "dimensions",
     "state": "collected",
-    "count": 3,
+    "count": 4,
     "detail": "Collected"
    },
    {
@@ -3932,7 +3989,7 @@
    {
     "family": "segments",
     "state": "collected",
-    "count": 27,
+    "count": 28,
     "detail": "Collected"
    }
   ],

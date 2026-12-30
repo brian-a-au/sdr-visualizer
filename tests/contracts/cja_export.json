@@ -3,7 +3,7 @@
   "Generated Date & timestamp and timezone": "2026-11-08 09:10:11 UTC",
   "Data View ID": "dv_contract",
   "Data View Name": "Contract view",
-  "Tool Version": "3.18.0"
+  "Tool Version": "3.19.1"
  },
  "data_view": {},
  "metrics": [
@@ -74,6 +74,20 @@
    "dataType": "string",
    "owner": "{\n  \"id\": 7,\n  \"name\": \"Owner of channel\"\n}",
    "tags": "[\n  {\n    \"id\": 3,\n    \"name\": \"tag-channel\"\n  }\n]",
+   "created": "2026-11-03T04:05:06Z",
+   "modified": "2026-11-07T08:09:10Z",
+   "sourceFieldType": "standard",
+   "fieldDefinition": null
+  },
+  {
+   "id": "variables/daterangeday",
+   "name": "Daterangeday",
+   "title": "Daterangeday title",
+   "description": "About daterangeday",
+   "type": "string",
+   "dataType": "string",
+   "owner": "{\n  \"id\": 7,\n  \"name\": \"Owner of daterangeday\"\n}",
+   "tags": "[\n  {\n    \"id\": 3,\n    \"name\": \"tag-daterangeday\"\n  }\n]",
    "created": "2026-11-03T04:05:06Z",
    "modified": "2026-11-07T08:09:10Z",
    "sourceFieldType": "standard",
@@ -192,7 +206,7 @@
     "tagged_count": 59
    },
    "complexity": {
-    "average": 7.9,
+    "average": 8.0,
     "max": 15.0,
     "high_complexity_count": 0,
     "elevated_complexity_count": 0
@@ -219,6 +233,9 @@
     "Logarithm": 1,
     "Log Base 10": 1,
     "Exponential": 1,
+    "Allocation Container": 1,
+    "Allocation Lasttouch": 1,
+    "Allocation Lookback": 1,
     "Calculated Metric": 1,
     "Column Sum": 1,
     "Column Max": 1,
@@ -351,11 +368,55 @@
     "segment_references": [],
     "dimension_references": [],
     "conditional_count": 2,
-    "formula_summary": "IF(..., revenue)",
+    "formula_summary": "IF(..., revenue, 0)",
     "polarity": "negative",
     "metric_type": "decimal",
     "precision": 2,
     "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"if\",\"cond\":{\"func\":\"gt\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":0},\"then\":{\"func\":\"metric\",\"name\":\"metrics/revenue\"},\"else\":0}}"
+   },
+   {
+    "metric_id": "cm_metric",
+    "metric_name": "Name of cm_metric",
+    "description": "About cm_metric",
+    "owner": "Owner of cm_metric",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_metric"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 11.5,
+    "functions_used": [
+     "Allocation Container",
+     "Allocation Lasttouch",
+     "Allocation Lookback",
+     "Metric Reference"
+    ],
+    "functions_used_internal": [
+     "allocation-container",
+     "allocation-lastTouch",
+     "allocation-lookback",
+     "metric"
+    ],
+    "nesting_depth": 2,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "orders",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"metric\",\"name\":\"metrics/orders\",\"allocation-model\":{\"func\":\"allocation-lastTouch\",\"expiration\":{\"func\":\"allocation-container\",\"context\":\"sessions\"},\"lookbackExpiration\":{\"func\":\"allocation-lookback\",\"numPeriods\":30,\"granularity\":\"day\"}}}}"
    },
    {
     "metric_id": "cm_and",
@@ -1613,7 +1674,7 @@
     "segment_references": [],
     "dimension_references": [],
     "conditional_count": 0,
-    "formula_summary": "Multiplication of metrics",
+    "formula_summary": "orders x 100",
     "polarity": "negative",
     "metric_type": "decimal",
     "precision": 2,
@@ -2453,7 +2514,7 @@
     "segment_references": [],
     "dimension_references": [],
     "conditional_count": 0,
-    "formula_summary": "Percentile(orders)",
+    "formula_summary": "P95(orders)",
     "polarity": "negative",
     "metric_type": "decimal",
     "precision": 2,
@@ -2538,44 +2599,6 @@
     "metric_type": "decimal",
     "precision": 2,
     "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"approximate-count-distinct\",\"field\":{\"func\":\"attr\",\"name\":\"variables/page\"}}}"
-   },
-   {
-    "metric_id": "cm_metric",
-    "metric_name": "Name of cm_metric",
-    "description": "About cm_metric",
-    "owner": "Owner of cm_metric",
-    "owner_id": "9",
-    "approved": false,
-    "favorite": false,
-    "tags": [
-     "tag-cm_metric"
-    ],
-    "created": "2026-11-03T04:05:06Z",
-    "modified": "2026-11-07T08:09:10Z",
-    "shares": [],
-    "shared_to_count": 0,
-    "data_view_id": "",
-    "site_title": "",
-    "complexity_score": 3.5,
-    "functions_used": [
-     "Metric Reference"
-    ],
-    "functions_used_internal": [
-     "metric"
-    ],
-    "nesting_depth": 0,
-    "operator_count": 0,
-    "metric_references": [
-     "orders"
-    ],
-    "segment_references": [],
-    "dimension_references": [],
-    "conditional_count": 0,
-    "formula_summary": "orders",
-    "polarity": "negative",
-    "metric_type": "decimal",
-    "precision": 2,
-    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"metric\",\"name\":\"metrics/orders\",\"allocation-model\":{\"func\":\"allocation-lastTouch\",\"expiration\":{\"func\":\"allocation-container\",\"context\":\"sessions\"},\"lookbackExpiration\":{\"func\":\"allocation-lookback\",\"numPeriods\":30,\"granularity\":\"day\"}}}}"
    },
    {
     "metric_id": "cm_nested",
@@ -2695,12 +2718,12 @@
   "summary": {
    "data_view_id": "dv_contract",
    "data_view_name": "Contract view",
-   "total_segments": 27,
+   "total_segments": 28,
    "governance": {
     "approved_count": 0,
-    "unapproved_count": 27,
+    "unapproved_count": 28,
     "shared_count": 0,
-    "tagged_count": 27
+    "tagged_count": 28
    },
    "complexity": {
     "average": 8.0,
@@ -2709,12 +2732,12 @@
     "elevated_complexity_count": 0
    },
    "container_types": {
-    "hits": 26,
+    "hits": 27,
     "sessions": 1
    },
    "function_usage": {
-    "Container": 27,
-    "Segment Reference": 27,
+    "Container": 28,
+    "Segment Reference": 28,
     "String Equals": 9,
     "And": 1,
     "Or": 1,
@@ -2739,7 +2762,9 @@
     "Exclude": 1,
     "String Not Equals": 1,
     "String In List": 1,
-    "String Not In List": 1
+    "String Not In List": 1,
+    "Datetime Interval Ref": 1,
+    "Datetime Within": 1
    },
    "tag_usage": {
     "tag-s_and": 1,
@@ -2768,7 +2793,8 @@
     "tag-s_streq": 1,
     "tag-s_strne": 1,
     "tag-s_streq-in": 1,
-    "tag-s_strne-in": 1
+    "tag-s_strne-in": 1,
+    "tag-s_date": 1
    }
   },
   "segments": [
@@ -3077,6 +3103,49 @@
     "other_segment_references": [],
     "definition_summary": "Hit where excluding (page = 'home')",
     "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"exclude\",\"container\":{\"func\":\"streq\",\"val\":{\"func\":\"attr\",\"name\":\"variables/page\"},\"str\":\"home\"}}}}"
+   },
+   {
+    "segment_id": "s_date",
+    "segment_name": "Name of s_date",
+    "description": "About s_date",
+    "owner": "Owner of s_date",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-s_date"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 8.8,
+    "container_type": "hits",
+    "functions_used": [
+     "Container",
+     "Datetime Interval Ref",
+     "Datetime Within",
+     "Segment Reference"
+    ],
+    "functions_used_internal": [
+     "container",
+     "datetime-interval-ref",
+     "datetime-within",
+     "segment"
+    ],
+    "predicate_count": 1,
+    "logic_operator_count": 0,
+    "nesting_depth": 3,
+    "container_count": 1,
+    "dimension_references": [
+     "daterangeday"
+    ],
+    "metric_references": [],
+    "other_segment_references": [],
+    "definition_summary": "Hit where daterangeday meets criteria",
+    "definition_json": "{\"func\":\"segment\",\"version\":[1,0,0],\"container\":{\"func\":\"container\",\"context\":\"hits\",\"pred\":{\"func\":\"datetime-within\",\"val\":{\"func\":\"attr\",\"name\":\"variables/daterangeday\"},\"interval-value\":{\"func\":\"datetime-interval-ref\",\"id\":\"thisMonth\"}}}}"
    },
    {
     "segment_id": "s_matches",
@@ -3914,7 +3983,7 @@
    {
     "family": "dimensions",
     "state": "collected",
-    "count": 3,
+    "count": 4,
     "detail": "Collected"
    },
    {
@@ -3932,7 +4001,7 @@
    {
     "family": "segments",
     "state": "collected",
-    "count": 27,
+    "count": 28,
     "detail": "Collected"
    }
   ],

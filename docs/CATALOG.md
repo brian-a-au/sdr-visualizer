@@ -62,7 +62,8 @@ details, and drag it to pin it. You can also pan and zoom.
 **Changes.** With `--compare-to`, this view lists the components that were added,
 removed, and modified relative to a baseline snapshot. It shows each changed field
 before and after. When two versions of `cja_auto_sdr` word the same formula
-differently, that is not a change.
+differently, or count the levels of the same segment differently, that is not a
+change.
 
 **Trend.** With `--trend` on a snapshot directory, this view has charts of
 component counts, components with no incoming references, components with no

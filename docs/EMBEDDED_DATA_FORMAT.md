@@ -280,11 +280,11 @@ model. Raw-key presence does not change these outcomes.
 
 Raw definitions remain outside comparison: changing a CJA definition while
 keeping its compared fields (including an exported formula summary) unchanged
-does not create a Changes or Trend modification. In one case the definition
-decides if another field is compared. `cja_auto_sdr` writes the formula summary
-from the definition, and its versions word some formulas differently. So a
-different summary of a CJA calculated metric is not a change when both snapshots
-have the same definition. CJA declared reference arrays
+does not create a Changes or Trend modification. For two fields, the definition
+decides if they are compared. `cja_auto_sdr` makes the formula summary of a
+calculated metric and the nesting depth of a segment from the definition, and its
+versions do that differently. So a different summary or depth is not a change when
+both CJA snapshots have the same definition. CJA declared reference arrays
 also remain authoritative for graph dependencies. When a definition names a
 different target, anatomy can link that target while the graph reports the
 declared reference as unresolved. These views describe different supplied facts;

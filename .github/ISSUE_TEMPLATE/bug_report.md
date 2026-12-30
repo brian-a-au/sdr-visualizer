@@ -11,7 +11,7 @@ labels: bug
 ## Snapshot shape
 
 - Platform: <!-- CJA or AA -->
-- Producer and version: <!-- e.g. cja_auto_sdr 3.18.0. In the file that
+- Producer and version: <!-- e.g. cja_auto_sdr 3.19.1. In the file that
   `--json` writes, it is `meta.adapter_version`. The value is "unknown" for CJA
   snapshots from cja_auto_sdr before 3.17.0 -->
 - Rough size: <!-- component count, or the report header's counts -->

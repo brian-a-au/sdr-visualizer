@@ -1552,7 +1552,7 @@
  "virtual_report_suites": [],
  "classifications": [],
  "captured_at": "2026-11-08T09:10:11+00:00",
- "tool_version": "1.29.1",
+ "tool_version": "1.29.2",
  "fetch_status": {},
  "quality": null,
  "collected_components": null,

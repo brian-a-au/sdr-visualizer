@@ -4,11 +4,19 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-29
+
 ### Changed
 
 - The README is shorter, and the CJA lineage command comes right after the first
   report. The details of the live modes, the report views and the color packs are in
   the new [catalog guide](docs/CATALOG.md).
+- Workspace usage collection now uses `cjapy` 0.3.2.post1 and `aanalytics2`
+  0.5.7.post1. You can install its extras in the same environment as `cja_auto_sdr`
+  3.19.1 and `aa_auto_sdr` 1.29.2, which need these versions or newer ones. Saved usage
+  files still open. The `workspace-aa` extra now installs about half as many packages.
+- The newest tested exporter versions are now `cja_auto_sdr` 3.19.1 and `aa_auto_sdr`
+  1.29.2, for snapshots and for `cja-lineage --live`.
 
 ### Fixed
 
@@ -16,6 +24,9 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   only the wording of its formula differs. `cja_auto_sdr` 3.19.1 words some formulas
   differently, e.g., `Multiplication of metrics` is now `revenue / orders x 100`. A
   comparison with an older snapshot showed each of them as an edit.
+- The same views no longer show a CJA segment as modified when only its nesting depth
+  differs and its definition is the same. Since 3.19.0, `cja_auto_sdr` counts one level
+  more in some segments, e.g., in one with a date range.
 - The documents now agree with the code again. The main corrections are:
   - The lineage guide says that `--binary` refuses a symbolic link, which is what
     `uv tool install` puts on your `PATH`, and how to find the program file.
@@ -1728,7 +1739,8 @@ The following are explicitly internal and may change without notice:
 - Workspace project visualization (v0.4)
 - Schema map view (v0.5)
 
-[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/brian-a-au/sdr-visualizer/compare/v1.10.1...HEAD
+[1.10.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.10.1
 [1.10.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.10.0
 [1.9.1]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.9.1
 [1.9.0]: https://github.com/brian-a-au/sdr-visualizer/releases/tag/v1.9.0
