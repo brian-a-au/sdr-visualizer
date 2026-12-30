@@ -4,6 +4,12 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- A graph that shows more than 5,000 components appears sooner. The report now shows the
+  components first and arranges them after that, so you see more of the movement. The
+  final layout is the same.
+
 ## [1.10.1] - 2026-12-29
 
 ### Changed

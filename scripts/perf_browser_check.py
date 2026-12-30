@@ -92,8 +92,11 @@ FIXTURES = [
 # so this times the opt-in "Render anyway" path — the worst case (the gate
 # fails if that assumption ever stops holding). Generous against CI noise;
 # the failure mode it guards (unbounded synchronous warm-up) measured
-# 800ms+ at 2k nodes locally.
+# 800ms+ at 2k nodes locally. Above 5,000 nodes there is no warm-up: the layout
+# starts after the first paint, so its steps are timed on their own, as the median
+# of the next frames, against the same limit on a pause.
 GRAPH_INIT_BUDGET_MS = 700.0
+GRAPH_LAYOUT_FRAMES = 5
 # Alternate queries so every sample changes the result set and invalidates
 # the rendered rows. The first sample is reported separately as cold work.
 FILTER_QUERIES = ("dimension 00", "metric 00")
@@ -174,6 +177,20 @@ def _check(
         }"""
     )
     graph_init_ms = graph["ms"]
+    # The first frame shows the graph, and the layout starts in the one after it.
+    layout_ms = page.evaluate(
+        """(count) => new Promise(resolve => {
+          const times = [];
+          const step = now => {
+            times.push(now);
+            if (times.length < count + 2) return requestAnimationFrame(step);
+            const gaps = times.slice(2).map((time, index) => time - times[index + 1]);
+            resolve(gaps.sort((a, b) => a - b)[Math.floor(count / 2)]);
+          };
+          requestAnimationFrame(step);
+        })""",
+        GRAPH_LAYOUT_FRAMES,
+    )
     nodes_drawn = page.evaluate("document.querySelectorAll('#graph-canvas g.graph-node').length")
     edges_drawn = page.evaluate("document.querySelectorAll('#graph-canvas line.graph-edge').length")
 
@@ -185,6 +202,10 @@ def _check(
     print(
         f"[{label}] graph init block: {graph_init_ms:.0f}ms "
         f"(budget {GRAPH_INIT_BUDGET_MS:.0f}ms, {nodes_drawn} nodes, {edges_drawn} edges)"
+    )
+    print(
+        f"[{label}] graph layout step: {layout_ms:.0f}ms "
+        f"(budget {GRAPH_INIT_BUDGET_MS:.0f}ms, median of {GRAPH_LAYOUT_FRAMES} frames)"
     )
     failures = []
     if render_ms >= render_budget_ms:
@@ -200,6 +221,10 @@ def _check(
     if graph_init_ms > GRAPH_INIT_BUDGET_MS:
         failures.append(
             f"[{label}] graph init block {graph_init_ms:.0f}ms > {GRAPH_INIT_BUDGET_MS:.0f}ms"
+        )
+    if layout_ms > GRAPH_INIT_BUDGET_MS:
+        failures.append(
+            f"[{label}] graph layout step {layout_ms:.0f}ms > {GRAPH_INIT_BUDGET_MS:.0f}ms"
         )
     if graph["optIn"] != expect_opt_in:
         if expect_opt_in:

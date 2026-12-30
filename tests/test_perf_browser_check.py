@@ -134,6 +134,7 @@ def test_browser_published_timing_boundaries(
         cold,
         *([warm] * perf_browser_check.FILTER_WARM_RUNS),
         {"ms": 0, "optIn": False},
+        16,
         1,
         1,
     ]
@@ -141,6 +142,22 @@ def test_browser_published_timing_boundaries(
         page, Path("/tmp/boundary.html"), "boundary", render_budget, filter_budget, False
     )
     assert bool(failures) == (delta >= 0)
+
+
+@pytest.mark.parametrize("init_ms,layout_ms,fails", [(700, 700, 0), (701, 16, 1), (16, 701, 1)])
+def test_graph_pauses_are_limited_before_and_after_the_first_paint(init_ms, layout_ms, fails):
+    page = Mock()
+    page.evaluate.side_effect = [
+        True,
+        *([0] * (perf_browser_check.FILTER_WARM_RUNS + 1)),
+        {"ms": init_ms, "optIn": False},
+        layout_ms,
+        1,
+        1,
+    ]
+    failures = perf_browser_check._check(page, Path("/tmp/graph.html"), "graph", 1e9, 1, False)
+    assert len(failures) == fails
+    assert all("graph" in failure for failure in failures)
 
 
 @pytest.mark.parametrize("mode", ["compare", "trend"])
