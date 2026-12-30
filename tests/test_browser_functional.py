@@ -2509,9 +2509,10 @@ def test_a_large_graph_shows_before_its_layout_runs(browser_page, tmp_path):
     """One layout step of a large graph is slow, so the first frame does not wait for it."""
     out = _render_large_graph(tmp_path)
     source = out.read_text(encoding="utf-8")
-    # The same graph with a short warm start, as smaller graphs have.
+    # The same graph with a short warm start, as every graph up to the limit has.
+    nodes = extract_payload(source)["meta"]["component_count"]
     for old, new in (
-        ("var WARM_MAX_NODES = 5000;", "var WARM_MAX_NODES = 6000;"),
+        ("var WARM_MAX_NODES = 5000;", f"var WARM_MAX_NODES = {nodes};"),
         ("var WARM_BUDGET_MS = 150;", "var WARM_BUDGET_MS = 20;"),
     ):
         assert source.count(old) == 1
@@ -2521,7 +2522,9 @@ def test_a_large_graph_shows_before_its_layout_runs(browser_page, tmp_path):
 
     first = _open_graph_and_watch_frames(browser_page, out)
     warmed = _open_graph_and_watch_frames(browser_page, warm)
-    assert first["nodes"] > 5000
+    assert first["nodes"] == nodes > 5000
+    # The warm start ran before its first drawing, so its nodes are in the middle too.
+    assert warmed["offset"] == pytest.approx([0, 0], abs=5)
     assert first["edges"] > 300
     # No step ran before the first paint. The nodes show where they start, around the
     # middle, and every edge ends at its nodes.
@@ -2562,6 +2565,52 @@ def test_a_drag_before_the_layout_starts_keeps_the_node_at_the_pointer(browser_p
         })"""
     )
     assert moved == pytest.approx([40, 0], abs=1)
+
+
+def test_a_click_on_a_node_leaves_a_settled_graph_alone(browser_page, tmp_path):
+    """A click opens the details. Only a move of the pointer starts the layout again."""
+    browser_page.goto(_render_to(tmp_path, "cja_snapshot_clean.json").as_uri())
+    result = browser_page.evaluate(
+        """() => new Promise((resolve, reject) => {
+          setTimeout(() => reject(new Error('the graph did not come to rest')), 30000);
+          document.querySelector('.view-button[data-view="graph"]').click();
+          const nodes = Array.from(document.querySelectorAll('#graph-canvas g.graph-node'));
+          const read = () => nodes.map(node => node.getAttribute('transform')).join('|');
+          const mouse = (type, target, x) => target.dispatchEvent(new MouseEvent(type, {
+            bubbles: true, cancelable: true, view: window, button: 0, clientX: x, clientY: 300,
+          }));
+          const frames = (count, then) => {
+            if (count) requestAnimationFrame(() => frames(count - 1, then)); else then();
+          };
+          const rest = then => {
+            const before = read();
+            frames(20, () => { if (read() === before) then(before); else rest(then); });
+          };
+          rest(settled => {
+            mouse('mousedown', nodes[3], 300);
+            frames(10, () => {
+              mouse('mouseup', window, 300);
+              mouse('click', nodes[3], 300);
+              frames(20, () => {
+                const clicked = read();
+                const open = document.getElementById('detail-panel').classList.contains('is-open');
+                mouse('mousedown', nodes[3], 300);
+                mouse('mousemove', window, 340);
+                frames(20, () => {
+                  const dragged = read();
+                  mouse('mouseup', window, 340);
+                  resolve({ nodes: nodes.length, open, still: clicked === settled,
+                            moved: dragged !== settled });
+                });
+              });
+            });
+          });
+        })"""
+    )
+    assert result["nodes"] >= 20
+    assert result["open"]
+    assert result["still"]
+    assert result["moved"]
 
 
 def test_slow_frames_do_not_change_the_final_graph(browser_page, tmp_path):

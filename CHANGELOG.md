@@ -6,9 +6,14 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
 
 ### Changed
 
-- A graph that shows more than 5,000 components appears sooner. The report now shows the
+- A graph of more than 5,000 nodes appears sooner. The report now shows the
   components first and arranges them after that, so you see more of the movement. The
   final layout is the same.
+
+### Fixed
+
+- A click on a node of the graph no longer starts the layout again. At 20,000 nodes
+  it kept the page busy for more than 5 seconds. A drag still starts it.
 
 ## [1.10.1] - 2026-12-29
 

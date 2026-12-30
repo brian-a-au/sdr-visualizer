@@ -2678,13 +2678,13 @@ var d3=(()=>{var $e=Object.defineProperty;var Ni=Object.getOwnPropertyDescriptor
     nodeSel.call(d3.drag()
       // A drag starts where the node shows.
       .subject(function (event, d) { return { x: d.x + shiftX, y: d.y + shiftY }; })
-      .on("start", function (event, d) {
-        if (!graphState.simulation) return;
-        if (!event.active) graphState.simulation.alphaTarget(0.3).restart();
-        d.fx = event.x; d.fy = event.y;
-      })
       .on("drag", function (event, d) {
         if (graphState.simulation) {
+          // Every press of the button starts a drag, also a plain click. Wake the
+          // layout at the first move only: on a large graph it blocks for seconds.
+          if (graphState.simulation.alphaTarget() === 0) {
+            graphState.simulation.alphaTarget(0.3).restart();
+          }
           d.fx = event.x; d.fy = event.y;
         } else {
           // Radial mode: no simulation — move the node and repaint.

@@ -93,10 +93,15 @@ FIXTURES = [
 # fails if that assumption ever stops holding). Generous against CI noise;
 # the failure mode it guards (unbounded synchronous warm-up) measured
 # 800ms+ at 2k nodes locally. Above 5,000 nodes there is no warm-up: the layout
-# starts after the first paint, so its steps are timed on their own, as the median
-# of the next frames, against the same limit on a pause.
+# starts after the first paint, so its steps are timed on their own. The median of
+# the next frames has the same limit on a pause. The slowest one, which can hold the
+# first paint of the whole graph, has twice that.
 GRAPH_INIT_BUDGET_MS = 700.0
 GRAPH_LAYOUT_FRAMES = 5
+GRAPH_SLOWEST_FRAME_MS = 2 * GRAPH_INIT_BUDGET_MS
+# The largest graph that still has a warm-up (WARM_MAX_NODES in visualizer.js).
+WARM_GRAPH_SCALE = 25 / 6
+WARM_GRAPH_NODES = 5_000
 # Alternate queries so every sample changes the result set and invalidates
 # the rendered rows. The first sample is reported separately as cold work.
 FILTER_QUERIES = ("dimension 00", "metric 00")
@@ -160,7 +165,7 @@ def _check(
     warm_filter_ms = statistics.median(warm_samples)
 
     graph = page.evaluate(
-        """() => {
+        """async (count) => {
           const t0 = performance.now();
           document.querySelector('.view-button[data-view="graph"]').click();
           // No null guard: the template always emits #graph-degraded, and a
@@ -173,24 +178,27 @@ def _check(
           // this the measurement stops at script time and misses the deferred
           // layout block (still excludes paint/raster).
           document.getElementById('graph-canvas').getBoundingClientRect();
-          return {ms: performance.now() - t0, optIn};
-        }"""
-    )
-    graph_init_ms = graph["ms"]
-    # The first frame shows the graph, and the layout starts in the one after it.
-    layout_ms = page.evaluate(
-        """(count) => new Promise(resolve => {
-          const times = [];
-          const step = now => {
-            times.push(now);
-            if (times.length < count + 2) return requestAnimationFrame(step);
-            const gaps = times.slice(2).map((time, index) => time - times[index + 1]);
-            resolve(gaps.sort((a, b) => a - b)[Math.floor(count / 2)]);
-          };
-          requestAnimationFrame(step);
-        })""",
+          const ms = performance.now() - t0;
+          // Watch the next frames from here, so that no work falls between two
+          // measurements. The layout of a large graph starts after the first one.
+          const node = document.querySelector('#graph-canvas g.graph-node');
+          const place = () => node && node.getAttribute('transform');
+          const first = place();
+          const frame = () => new Promise(requestAnimationFrame);
+          const gaps = [];
+          let last = await frame();
+          for (let index = 0; index <= count; index++) {
+            const now = await frame();
+            gaps.push(now - last);
+            last = now;
+          }
+          const typical = gaps.slice(1).sort((a, b) => a - b)[Math.floor(count / 2)];
+          return {ms, optIn, typical, slowest: Math.max(...gaps), moved: place() !== first};
+        }""",
         GRAPH_LAYOUT_FRAMES,
     )
+    graph_init_ms = graph["ms"]
+    layout_ms = graph["typical"]
     nodes_drawn = page.evaluate("document.querySelectorAll('#graph-canvas g.graph-node').length")
     edges_drawn = page.evaluate("document.querySelectorAll('#graph-canvas line.graph-edge').length")
 
@@ -205,7 +213,8 @@ def _check(
     )
     print(
         f"[{label}] graph layout step: {layout_ms:.0f}ms "
-        f"(budget {GRAPH_INIT_BUDGET_MS:.0f}ms, median of {GRAPH_LAYOUT_FRAMES} frames)"
+        f"(budget {GRAPH_INIT_BUDGET_MS:.0f}ms, median of {GRAPH_LAYOUT_FRAMES} frames), "
+        f"slowest {graph['slowest']:.0f}ms (budget {GRAPH_SLOWEST_FRAME_MS:.0f}ms)"
     )
     failures = []
     if render_ms >= render_budget_ms:
@@ -226,6 +235,12 @@ def _check(
         failures.append(
             f"[{label}] graph layout step {layout_ms:.0f}ms > {GRAPH_INIT_BUDGET_MS:.0f}ms"
         )
+    if graph["slowest"] > GRAPH_SLOWEST_FRAME_MS:
+        failures.append(
+            f"[{label}] slowest graph frame {graph['slowest']:.0f}ms > {GRAPH_SLOWEST_FRAME_MS:.0f}ms"
+        )
+    if nodes_drawn > WARM_GRAPH_NODES and not graph["moved"]:
+        failures.append(f"[{label}] the graph layout did not start after the first paint")
     if graph["optIn"] != expect_opt_in:
         if expect_opt_in:
             failures.append(
@@ -557,6 +572,16 @@ def main() -> int:
                 False,
                 minimum_graph_edges=7_800,
             )
+            checked += 1
+
+            # The largest graph with a warm-up, which runs before the first paint.
+            warm_path = Path(tmp) / "cja_warm.html"
+            warm_snap = generator_module.build_snapshot(scale=WARM_GRAPH_SCALE)
+            warm_path.write_text(render(adapters["cja"](warm_snap)), encoding="utf-8")
+            failures += _check(page, warm_path, "cja-5000", 2000.0, 300.0, True)
+            warm_nodes = page.evaluate("document.querySelectorAll('g.graph-node').length")
+            if warm_nodes != WARM_GRAPH_NODES:
+                failures.append(f"[cja-5000] drew {warm_nodes} nodes, not {WARM_GRAPH_NODES}")
             checked += 1
 
             # The largest published tier: 9,996 components, close to the edge
