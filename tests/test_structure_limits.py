@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -55,13 +56,16 @@ def test_the_largest_tier_accepts_and_renders_components_as_the_exporter_writes_
     families = ("dimensions", "metrics", "segments", "calculated_metrics")
     copies = 20_000 // sum(len(sample[family]) for family in families)
 
+    # Rename every ID in the whole copy, so that each copy refers to its own components.
+    ids = {json.dumps(record["id"]) for family in families for record in sample[family]}
+    any_id = re.compile("|".join(map(re.escape, sorted(ids, key=len, reverse=True))))
+
     def repeat(records):
-        ids = [json.dumps(record["id"]) for record in records]
-        texts = [json.dumps(record) for record in records]
+        text = json.dumps(records)
         return [
-            json.loads(text.replace(old, f'{old[:-1]}_{copy}"'))
+            record
             for copy in range(copies)
-            for old, text in zip(ids, texts, strict=True)
+            for record in json.loads(any_id.sub(lambda old: f'{old[0][:-1]}_{copy}"', text))  # noqa: B023
         ]
 
     snapshot = {**sample, **{family: repeat(sample[family]) for family in families}}
@@ -71,6 +75,8 @@ def test_the_largest_tier_accepts_and_renders_components_as_the_exporter_writes_
     }
     payload = build_payload_with_options(adapt(snapshot))
     assert payload["meta"]["component_count"] == 20_000
+    # More references than the 8,000 that the published targets cover.
+    assert len(payload["graph"]["edges"]) >= 20_000
     assert len(render_payload(payload).encode("utf-8")) < 16_000_000
 
 
