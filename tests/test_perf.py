@@ -8,6 +8,7 @@ each adapter differ enough that one passing doesn't imply the other.
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import time
@@ -27,6 +28,12 @@ generator_spec = importlib.util.spec_from_file_location(
 )
 generate_large_fixture = importlib.util.module_from_spec(generator_spec)
 generator_spec.loader.exec_module(generate_large_fixture)
+
+aa_generator_spec = importlib.util.spec_from_file_location(
+    "generate_aa_large_fixture", REPO / "scripts" / "generate_aa_large_fixture.py"
+)
+generate_aa_large_fixture = importlib.util.module_from_spec(aa_generator_spec)
+aa_generator_spec.loader.exec_module(generate_aa_large_fixture)
 
 
 def _budget_check(snap: dict, adapt):
@@ -66,6 +73,29 @@ def test_dense_graph_fixture_has_expected_node_and_edge_pressure():
     assert 990 <= payload["meta"]["component_count"] <= 1_010
     assert 7_800 <= len(payload["graph"]["edges"]) <= 8_000
     assert len(html.encode("utf-8")) < 4_000_000
+
+
+def test_default_aa_fixture_stays_the_same():
+    text = json.dumps(generate_aa_large_fixture.build_snapshot())
+    assert hashlib.sha256(text.encode("utf-8")).hexdigest() == (
+        "4418d6c7afd712b20535549639393aa2e42701e140262470bba1542253683af0"
+    )
+
+
+@pytest.mark.parametrize("platform", ["cja", "aa"])
+def test_the_largest_tier_is_gated_at_its_full_size(platform):
+    if platform == "cja":
+        impl = cja_adapt(
+            generate_large_fixture.build_snapshot(
+                scale=perf_check.MAX_SCALE, dense_graph_edges=perf_check.MAX_DENSE_EDGES
+            )
+        )
+    else:
+        impl = aa_adapt(generate_aa_large_fixture.build_snapshot(scale=perf_check.MAX_AA_SCALE))
+    payload = build_payload_with_options(impl)
+    assert payload["meta"]["component_count"] == 20_000
+    edges = len(payload["graph"]["edges"])
+    assert (7_700 if platform == "cja" else 1_000) <= edges <= 8_000
 
 
 def test_browser_graph_edge_limit_matches_python_performance_gate():
@@ -154,10 +184,16 @@ def test_fixture_and_corpus_tier_budgets_agree_exactly():
         perf_check.MEDIUM_SIZE_BUDGET_BYTES,
         perf_check.SIZE_BUDGET_BYTES,
         perf_check.XL_SIZE_BUDGET_BYTES,
+        perf_check.MAX_SIZE_BUDGET_BYTES,
     ]
-    assert budgets == [500_000, 2_000_000, 4_000_000, 8_000_000]
-    assert [corpus._tier_budget_bytes(count) for count in (100, 500, 1000, 10_000)] == budgets
-    assert corpus._tier_budget_bytes(10_001) is None
+    assert budgets == [500_000, 2_000_000, 4_000_000, 8_000_000, 16_000_000]
+    counts = (100, 500, 1000, 10_000, 20_000)
+    assert [corpus._tier_budget_bytes(count) for count in counts] == budgets
+    assert corpus._tier_budget_bytes(10_001) == 16_000_000
+    assert corpus._tier_budget_bytes(20_001) is None
+    assert perf_check.MAX_COMPARE_SIZE_BUDGET_BYTES == 16_500_000
+    assert perf_check.MAX_BUILD_BUDGET_S == 12.0
+    assert perf_check.MAX_COMPARE_BUILD_BUDGET_S == 18.0
     assert perf_check.COMPARE_SIZE_BUDGET_BYTES == 4_500_000
     assert perf_check.TREND_SIZE_BUDGET_BYTES == 4_500_000
 

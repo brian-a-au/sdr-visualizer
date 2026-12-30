@@ -41,7 +41,8 @@ class BrowserFixture(NamedTuple):
 # The 1,200/900-component fixtures are asserted against the published
 # 1,000-component budgets (like the Python gate); the 2,004-component fixture
 # generated at scale 1.67 is asserted against the 10,000-component budgets, as is a
-# snapshot of 9,996 components that main() builds in memory.
+# snapshot of 9,996 components that main() builds in memory. main() also builds the
+# CJA and AA snapshots of the 20,000-component tier.
 FIXTURES = [
     BrowserFixture(
         REPO / "tests" / "fixtures" / "cja_snapshot_small.json",
@@ -98,6 +99,10 @@ GRAPH_INIT_BUDGET_MS = 700.0
 # the rendered rows. The first sample is reported separately as cold work.
 FILTER_QUERIES = ("dimension 00", "metric 00")
 FILTER_WARM_RUNS = 5
+# FILTER_QUERIES match 99 rows. These match thousands and share almost none, so
+# each search draws a full page of 1,000 new rows, the slowest search there is.
+BROAD_FILTER_QUERIES = ("metric", "dimension")
+BROAD_FILTER_MINIMUM_NEW_ROWS = 900
 
 
 def _missing_required_fixtures(fixtures: list[BrowserFixture]) -> list[Path]:
@@ -217,6 +222,45 @@ def _check(
     if edges_drawn < minimum_graph_edges:
         failures.append(
             f"[{label}] graph drew {edges_drawn} edges; expected at least {minimum_graph_edges}"
+        )
+    return failures
+
+
+def _check_broad_filter(page, html_path: Path, label: str, budget_ms: float) -> list[str]:
+    """Time searches that replace every catalog row on screen."""
+    page.goto(html_path.as_uri())
+    page.wait_for_selector("#catalog-body tr", state="attached", timeout=10_000)
+    samples = page.evaluate(
+        """async (queries) => {
+          const shown = () => new Set(Array.from(
+            document.querySelectorAll('#catalog-body tr[data-id]'),
+            (row) => JSON.stringify([row.dataset.type, row.dataset.id])
+          ));
+          await window.__sdrPerf.timeFilter(queries[queries.length - 1]);
+          const samples = [];
+          for (const query of queries) {
+            const before = shown();
+            const ms = await window.__sdrPerf.timeFilter(query);
+            const newRows = Array.from(shown()).filter((row) => !before.has(row)).length;
+            samples.push({query, ms, newRows});
+          }
+          return samples;
+        }""",
+        list(BROAD_FILTER_QUERIES),
+    )
+    slowest = max(sample["ms"] for sample in samples)
+    fewest = min(sample["newRows"] for sample in samples)
+    print(
+        f"[{label}] broad filter: {slowest:.1f}ms "
+        f"(budget {budget_ms:.0f}ms, slowest of {len(samples)}, at least {fewest} new rows)"
+    )
+    failures = []
+    if slowest >= budget_ms:
+        failures.append(f"[{label}] broad filter latency {slowest:.1f}ms >= {budget_ms:.0f}ms")
+    if fewest < BROAD_FILTER_MINIMUM_NEW_ROWS:
+        failures.append(
+            f"[{label}] a broad search drew {fewest} new rows; expected at least "
+            f"{BROAD_FILTER_MINIMUM_NEW_ROWS}, so it measured a cheaper search"
         )
     return failures
 
@@ -406,6 +450,12 @@ def main() -> int:
     generator_module = importlib.util.module_from_spec(generator_spec)
     generator_spec.loader.exec_module(generator_module)
 
+    aa_generator_spec = importlib.util.spec_from_file_location(
+        "generate_aa_large_fixture", REPO / "scripts" / "generate_aa_large_fixture.py"
+    )
+    aa_generator_module = importlib.util.module_from_spec(aa_generator_spec)
+    aa_generator_spec.loader.exec_module(aa_generator_module)
+
     usage_spec = importlib.util.spec_from_file_location(
         "workspace_usage_fixture", REPO / "scripts" / "workspace_usage_fixture.py"
     )
@@ -534,7 +584,7 @@ def main() -> int:
             )
             checked += 1
 
-            # The largest published tier: 9,996 components, close to the edge
+            # The 10,000-component tier at its full size: 9,996 components, close to the edge
             # envelope, with a comparison and a trend that share no component ID.
             top_snap = generator_module.build_snapshot(scale=8.33, dense_graph_edges=6_900)
             top_path = Path(tmp) / "cja_top.html"
@@ -548,6 +598,7 @@ def main() -> int:
                 True,
                 minimum_graph_edges=7_800,
             )
+            failures += _check_broad_filter(page, top_path, "cja-10000", 300.0)
             checked += 1
             top_impls = [
                 adapters["cja"](snapshot, source=f"top_{index}.json")
@@ -563,6 +614,44 @@ def main() -> int:
             payload["trend"] = build_trend(top_impls, capped=False)
             top_path.write_text(render_payload(payload), encoding="utf-8")
             failures += _check_trend(page, top_path, "cja-10000-trend", 2000.0, 5)
+            checked += 1
+            del top_impls, payload
+
+            # The largest published tier: 20,000 components on each platform.
+            max_snap = generator_module.build_snapshot(scale=50 / 3, dense_graph_edges=5_700)
+            max_impl = adapters["cja"](max_snap)
+            max_aa_impl = adapters["aa"](aa_generator_module.build_snapshot(scale=200 / 9))
+            max_path = Path(tmp) / "max.html"
+            for label, impl, edges in (
+                ("cja-20000", max_impl, 7_700),
+                ("aa-20000", max_aa_impl, 1_000),
+            ):
+                max_path.write_text(render(impl), encoding="utf-8")
+                failures += _check(
+                    page, max_path, label, 2000.0, 300.0, True, minimum_graph_edges=edges
+                )
+                failures += _check_broad_filter(page, max_path, label, 300.0)
+                checked += 1
+            encoded = usage_fixture.usage_json(max_impl, project_count=10_000)
+            usage_fixture.attach_usage(max_impl, encoded)
+            max_path.write_text(render(max_impl), encoding="utf-8")
+            failures += _check(page, max_path, "cja-20000-usage", 2000.0, 300.0, True)
+            failures += _check_workspace(page, max_path, "cja-20000-usage", 10_000)
+            checked += 1
+            max_impls = [
+                adapters["cja"](snapshot, source=f"max_{index}.json")
+                for index, snapshot in enumerate(high_churn_series(max_snap, count=3))
+            ]
+            payload = build_payload_with_options(max_impls[1])
+            payload["changes"] = diff_implementations(max_impls[0], max_impls[1])
+            payload["meta"]["compared_to"] = payload["changes"]["baseline"]
+            max_path.write_text(render_payload(payload), encoding="utf-8")
+            failures += _check_compare(page, max_path, "cja-20000-compare", 2000.0)
+            checked += 1
+            payload = build_payload_with_options(max_impls[-1])
+            payload["trend"] = build_trend(max_impls, capped=False)
+            max_path.write_text(render_payload(payload), encoding="utf-8")
+            failures += _check_trend(page, max_path, "cja-20000-trend", 2000.0, 2)
             checked += 1
         browser.close()
 

@@ -1,7 +1,7 @@
 """Published Python-side performance gate.
 
 Renders fixtures and asserts the build-time + HTML-size budgets across all
-four documented tiers. CI runs this after pytest (see .github/workflows/test.yml).
+documented tiers. CI runs this after pytest (see .github/workflows/test.yml).
 
   - CJA small (100 components, `generate_large_fixture.py --scale 0.083`):
     100-component budgets (build < 1s, size < 0.5MB; size < 2MB with
@@ -13,6 +13,8 @@ four documented tiers. CI runs this after pytest (see .github/workflows/test.yml
   - CJA XL (~2,000 components, generated on demand via
     `generate_large_fixture.py --scale 1.67 --output tests/fixtures/cja_snapshot_xl.json`):
     10,000-component budgets (build < 12s, size < 8MB). Required.
+  - CJA and AA snapshots of 20,000 components, built in memory:
+    20,000-component budgets (build < 12s, size < 16MB)
 
 Build time is the median of 3 runs per fixture.
 
@@ -50,8 +52,7 @@ CJA_XL = REPO / "tests" / "fixtures" / "cja_snapshot_xl.json"
 XL_BUILD_BUDGET_S = 12.0
 XL_SIZE_BUDGET_BYTES = 8_000_000
 
-# The largest published tier is 10,000 components, with the same budgets. Its
-# snapshot has 9,996 components and is built in memory, just inside the
+# The same tier at its full size, with the same budgets. Its snapshot has 9,996 components and is built in memory, just inside the
 # 8,000-edge envelope with the generator's ordinary edges.
 TOP_SCALE = 8.33
 TOP_DENSE_EDGES = 6_900
@@ -59,6 +60,20 @@ TOP_DENSE_EDGES = 6_900
 # the 100,000 that the trend size target covers above 2,000 components.
 TOP_COMPARE_BUILD_BUDGET_S = XL_BUILD_BUDGET_S * 1.5
 TOP_COMPARE_SIZE_BUDGET_BYTES = XL_SIZE_BUDGET_BYTES + 500_000
+
+# The largest published tier: 20,000 components, with the speed targets of the
+# 10,000 tier and twice its size target. The synthetic records are light, with
+# about 10 JSON values each; real ones have about 35, so this gate does not show
+# how close a real snapshot of this size is to MAX_SNAPSHOT_NODES.
+MAX_SCALE = 50 / 3
+MAX_DENSE_EDGES = 5_700
+MAX_AA_SCALE = 200 / 9
+MAX_BUILD_BUDGET_S = 12.0
+MAX_SIZE_BUDGET_BYTES = 16_000_000
+MAX_COMPARE_BUILD_BUDGET_S = MAX_BUILD_BUDGET_S * 1.5
+MAX_COMPARE_SIZE_BUDGET_BYTES = MAX_SIZE_BUDGET_BYTES + 500_000
+# Three snapshots that share no component ID give 80,000 changed IDs.
+MAX_TREND_SERIES_LEN = 3
 
 # Small tiers. The CSS, the JavaScript and D3 make up most of a small report,
 # so these tiers show when those files grow.
@@ -128,10 +143,8 @@ def _load_mutate_module():
     return module
 
 
-def _load_generator():
-    spec = importlib.util.spec_from_file_location(
-        "generate_large_fixture", REPO / "scripts" / "generate_large_fixture.py"
-    )
+def _load_generator(name: str = "generate_large_fixture"):
+    spec = importlib.util.spec_from_file_location(name, REPO / "scripts" / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.build_snapshot
@@ -323,9 +336,39 @@ def main() -> int:
         top_failures += errors
         print(report)
 
+    usage_fixture = _load_usage_fixture()
+    max_snap = _load_generator()(scale=MAX_SCALE, dense_graph_edges=MAX_DENSE_EDGES)
+    max_series = mutate_module.high_churn_series(max_snap, count=MAX_TREND_SERIES_LEN)
+    max_aa_snap = _load_generator("generate_aa_large_fixture")(scale=MAX_AA_SCALE)
+    max_usage = usage_fixture.usage_json(cja_adapt(max_snap), project_count=10_000, pad_input=True)
+    max_failures = []
+    for errors, report in (
+        _measure("CJA-20000", max_snap, cja_adapt, MAX_BUILD_BUDGET_S, MAX_SIZE_BUDGET_BYTES),
+        _measure("AA-20000", max_aa_snap, aa_adapt, MAX_BUILD_BUDGET_S, MAX_SIZE_BUDGET_BYTES),
+        _measure(
+            "CJA-20000-usage",
+            max_snap,
+            cja_adapt,
+            MAX_BUILD_BUDGET_S,
+            MAX_SIZE_BUDGET_BYTES,
+            usage=max_usage,
+        ),
+        _measure_compare(
+            max_series[0],
+            max_series[1],
+            "CJA-20000-compare",
+            MAX_COMPARE_BUILD_BUDGET_S,
+            MAX_COMPARE_SIZE_BUDGET_BYTES,
+        ),
+        _measure_series(
+            max_series, "CJA-20000-trend", MAX_BUILD_BUDGET_S, MAX_COMPARE_SIZE_BUDGET_BYTES
+        ),
+    ):
+        max_failures += errors
+        print(report)
+
     # Preserve every original gate, then repeat its tier with bounded evidence.
     # The small file is written at about 1,860,000 bytes, close to 2,000,000.
-    usage_fixture = _load_usage_fixture()
     usage_failures = []
     for path, adapter, build_b, size_b, suffix in [
         (
@@ -378,6 +421,7 @@ def main() -> int:
         *trend_failures,
         *xl_failures,
         *top_failures,
+        *max_failures,
     ]
     if failed:
         for msg in failed:

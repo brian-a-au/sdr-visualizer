@@ -143,6 +143,21 @@ def test_browser_published_timing_boundaries(
     assert bool(failures) == (delta >= 0)
 
 
+@pytest.mark.parametrize(
+    "ms,new_rows,fails", [(299.9, 1000, False), (300, 1000, True), (5, 899, True)]
+)
+def test_broad_search_needs_new_rows_and_time_under_the_budget(ms, new_rows, fails):
+    page = Mock()
+    page.evaluate.return_value = [
+        {"query": "metric", "ms": 5, "newRows": 1000},
+        {"query": "dimension", "ms": ms, "newRows": new_rows},
+    ]
+    failures = perf_browser_check._check_broad_filter(
+        page, Path("/tmp/boundary.html"), "boundary", 300.0
+    )
+    assert bool(failures) == fails
+
+
 @pytest.mark.parametrize("mode", ["compare", "trend"])
 @pytest.mark.parametrize("delta", [-0.125, 0, 0.125])
 def test_comparative_browser_render_boundary(monkeypatch, mode, delta):
