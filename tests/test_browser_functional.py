@@ -9,6 +9,7 @@ CI runs them in the browser-perf job.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 from pathlib import Path
 from urllib.parse import quote
@@ -30,6 +31,7 @@ from sdr_visualizer.render.renderer import (  # noqa: E402
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
+REPO = Path(__file__).resolve().parent.parent
 
 
 def _wait_for_change_rows(page, count: int) -> None:
@@ -2445,6 +2447,121 @@ def test_filtering_keeps_the_rows_that_still_match(browser_page, tmp_path):
     )
     browser_page.wait_for_selector('#catalog-body tr[data-type="segment"]', state="attached")
     assert set(browser_page.evaluate(kept)) == {True, False}
+
+
+def _render_large_graph(tmp_path: Path) -> Path:
+    """Just over the size where the layout waits for the first paint, with edges."""
+    spec = importlib.util.spec_from_file_location(
+        "generate_large_fixture", REPO / "scripts" / "generate_large_fixture.py"
+    )
+    assert spec and spec.loader
+    generator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(generator)
+    out = tmp_path / "large-graph.html"
+    out.write_text(render(cja_adapt(generator.build_snapshot(scale=4.2))), encoding="utf-8")
+    return out
+
+
+def _open_graph_and_watch_frames(page, html: Path) -> dict:
+    """Read the graph at once, at the end of the first frame, and when it rests."""
+    page.goto("about:blank")
+    page.goto(html.as_uri())
+    page.wait_for_selector("#catalog-body tr", state="attached")
+    page.click('.view-button[data-view="graph"]')
+    return page.evaluate(
+        """() => new Promise((resolve, reject) => {
+          setTimeout(() => reject(new Error('the layout did not come to rest')), 60000);
+          document.getElementById('graph-render-anyway').click();
+          const nodes = Array.from(document.querySelectorAll('#graph-canvas g.graph-node'));
+          const read = () => nodes.map(node => node.getAttribute('transform')).join('|');
+          const atOnce = read();
+          const places = new Set(nodes.map(node => node.getAttribute('transform')));
+          const edges = Array.from(document.querySelectorAll('#graph-canvas line.graph-edge'));
+          const loose = edges.filter(edge => ['1', '2'].some(end => !places.has(
+            `translate(${edge.getAttribute('x' + end)},${edge.getAttribute('y' + end)})`))).length;
+          const canvas = document.querySelector('#graph-canvas').getBoundingClientRect();
+          const points = nodes.map(node => node.getAttribute('transform').match(/[^(,)]+/g));
+          const mean = at => points.reduce((sum, p) => sum + Number(p[at]), 0) / points.length;
+          const offset = [mean(1) - canvas.width / 2, mean(2) - canvas.height / 2];
+          let firstFrame = null, last = '', same = 0;
+          const step = () => {
+            const now = read();
+            same = now === last && now !== atOnce ? same + 1 : 0;
+            last = now;
+            if (same > 20) {
+              resolve({ nodes: nodes.length, edges: edges.length, loose, offset,
+                        atOnce, firstFrame, layout: now });
+            } else requestAnimationFrame(step);
+          };
+          requestAnimationFrame(() => {
+            // A resize observer reports after all frame callbacks and before the paint.
+            new ResizeObserver((_, observer) => {
+              observer.disconnect();
+              firstFrame = read();
+              requestAnimationFrame(step);
+            }).observe(document.body);
+          });
+        })"""
+    )
+
+
+def test_a_large_graph_shows_before_its_layout_runs(browser_page, tmp_path):
+    """One layout step of a large graph is slow, so the first frame does not wait for it."""
+    out = _render_large_graph(tmp_path)
+    source = out.read_text(encoding="utf-8")
+    # The same graph with a short warm start, as smaller graphs have.
+    for old, new in (
+        ("var WARM_MAX_NODES = 5000;", "var WARM_MAX_NODES = 6000;"),
+        ("var WARM_BUDGET_MS = 150;", "var WARM_BUDGET_MS = 20;"),
+    ):
+        assert source.count(old) == 1
+        source = source.replace(old, new)
+    warm = tmp_path / "warm.html"
+    warm.write_text(source, encoding="utf-8")
+
+    first = _open_graph_and_watch_frames(browser_page, out)
+    warmed = _open_graph_and_watch_frames(browser_page, warm)
+    assert first["nodes"] > 5000
+    assert first["edges"] > 300
+    # No step ran before the first paint. The nodes show where they start, around the
+    # middle, and every edge ends at its nodes.
+    assert first["atOnce"] != warmed["atOnce"]
+    assert first["firstFrame"] == first["atOnce"]
+    assert first["offset"] == pytest.approx([0, 0], abs=5)
+    assert first["loose"] == 0
+    # The layout then runs, and ends where a graph with a warm start ends.
+    assert first["layout"] != first["atOnce"]
+    assert first["layout"] == warmed["layout"]
+
+
+def test_a_drag_before_the_layout_starts_keeps_the_node_at_the_pointer(browser_page, tmp_path):
+    """The first drawing of a large graph is shifted; a drag must start from what shows."""
+    browser_page.goto(_render_large_graph(tmp_path).as_uri())
+    browser_page.wait_for_selector("#catalog-body tr", state="attached")
+    browser_page.click('.view-button[data-view="graph"]')
+    moved = browser_page.evaluate(
+        """() => new Promise((resolve, reject) => {
+          setTimeout(() => reject(new Error('the node did not move')), 30000);
+          document.getElementById('graph-render-anyway').click();
+          const node = document.querySelectorAll('#graph-canvas g.graph-node')[3];
+          const at = () => node.getAttribute('transform').match(/[^(,)]+/g).slice(1).map(Number);
+          const start = at();
+          const mouse = (type, target, dx) => target.dispatchEvent(new MouseEvent(type, {
+            bubbles: true, cancelable: true, view: window, button: 0,
+            clientX: 300 + dx, clientY: 300,
+          }));
+          mouse('mousedown', node, 0);
+          mouse('mousemove', window, 40);
+          const step = () => {
+            const now = at();
+            if (now[0] === start[0]) return requestAnimationFrame(step);
+            mouse('mouseup', window, 40);
+            resolve([now[0] - start[0], now[1] - start[1]]);
+          };
+          requestAnimationFrame(step);
+        })"""
+    )
+    assert moved == pytest.approx([40, 0], abs=1)
 
 
 def test_slow_frames_do_not_change_the_final_graph(browser_page, tmp_path):

@@ -12,6 +12,9 @@ All notable changes to `sdr-visualizer` will be documented here. The format foll
   stay the same.
 - The warning about a very large report now starts above 20,000 components, not at
   10,001.
+- A graph that shows more than 5,000 components appears sooner. The report now shows the
+  components first and arranges them after that, so you see more of the movement. The
+  final layout is the same.
 
 ### Fixed
 

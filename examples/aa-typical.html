@@ -2670,11 +2670,18 @@ var d3=(()=>{var $e=Object.defineProperty;var Ni=Object.getOwnPropertyDescriptor
       .on("mouseout", function () { graphState.hoverId = null; scheduleGraphPaint(); })
       .on("click", function (event, d) { openDetail(d.id); });
 
+    // How far tick() draws the graph from its real positions. Only a large graph
+    // that waits for its first tick is shifted; see WARM_MAX_NODES below.
+    var shiftX = 0;
+    var shiftY = 0;
+
     nodeSel.call(d3.drag()
+      // A drag starts where the node shows.
+      .subject(function (event, d) { return { x: d.x + shiftX, y: d.y + shiftY }; })
       .on("start", function (event, d) {
         if (!graphState.simulation) return;
         if (!event.active) graphState.simulation.alphaTarget(0.3).restart();
-        d.fx = d.x; d.fy = d.y;
+        d.fx = event.x; d.fy = event.y;
       })
       .on("drag", function (event, d) {
         if (graphState.simulation) {
@@ -2724,6 +2731,7 @@ var d3=(()=>{var $e=Object.defineProperty;var Ni=Object.getOwnPropertyDescriptor
         }))
         .alphaDecay(isLargeGraph ? 0.08 : 0.05)
         .on("tick", function () {
+          shiftX = shiftY = 0;
           // The simulation runs one tick per frame. When a frame takes longer
           // than 1/60 s, catch up on missed ticks before painting once: the
           // tick sequence, and so the final layout, stays the same. A drag
@@ -2765,20 +2773,39 @@ var d3=(()=>{var $e=Object.defineProperty;var Ni=Object.getOwnPropertyDescriptor
       // tick count froze the view switch for seconds at 5k nodes (~18ms/
       // tick); graphs that can't settle in budget hand the remainder to the
       // async simulation (page stays interactive).
+      // Above WARM_MAX_NODES even one tick is slow (about 100 ms at 20k nodes), and
+      // the few that fit in the budget settle nothing. Such a graph shows its
+      // starting positions first, and every tick runs after that paint.
       // Manual tick() does not dispatch the tick event, so paint once
       // explicitly, then restart wherever the warm-up got to (floored at low
       // alpha for the gentle finish fully-warmed graphs get).
       var WARM_BUDGET_MS = 150;
       var SETTLE_ALPHA = 0.02;
+      var WARM_MAX_NODES = 5000;
+      var startLayout = function () {
+        graphState.simulation.alpha(Math.max(0.12, graphState.simulation.alpha())).restart();
+      };
       var warmStart = performance.now();
       while (
+        graphState.nodes.length <= WARM_MAX_NODES &&
         graphState.simulation.alpha() > SETTLE_ALPHA &&
         performance.now() - warmStart < WARM_BUDGET_MS
       ) {
         graphState.simulation.tick();
       }
-      tick();
-      graphState.simulation.alpha(Math.max(0.12, graphState.simulation.alpha())).restart();
+      if (graphState.nodes.length <= WARM_MAX_NODES) {
+        tick();
+        startLayout();
+      } else {
+        // d3 starts the nodes around 0,0 and the first tick moves them to the
+        // middle. Draw them there already, but leave their positions alone: the
+        // final layout depends on them.
+        shiftX = width / 2;
+        shiftY = height / 2;
+        tick();
+        // A frame callback runs before its paint, a timer set in it runs after.
+        requestAnimationFrame(function () { setTimeout(startLayout, 0); });
+      }
     }
 
     function radialLayout() {
@@ -2801,7 +2828,10 @@ var d3=(()=>{var $e=Object.defineProperty;var Ni=Object.getOwnPropertyDescriptor
 
     function tick() {
       // Turn each coordinate into text once; every edge of a node reuses it.
-      graphState.nodes.forEach(function (d) { d._x = String(d.x); d._y = String(d.y); });
+      graphState.nodes.forEach(function (d) {
+        d._x = String(d.x + shiftX);
+        d._y = String(d.y + shiftY);
+      });
       linkSel.each(function (d) {
         this.setAttribute("x1", d.source._x);
         this.setAttribute("y1", d.source._y);

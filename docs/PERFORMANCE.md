@@ -244,8 +244,9 @@ not charged only to whichever report happens to be measured first.
 The browser gate exercises all declared size tiers and enforces a 700 ms graph
 initialization cap, including a deterministic graph of roughly 1,000 nodes and
 8,000 edges, one of 9,996 nodes and 7,944 edges, and one of 20,000 nodes and 7,790
-edges. At the two largest tiers it also times a search that replaces all 1,000 rows on
-screen. It also proves that:
+edges. The same cap applies to a typical layout step after the graph shows. At the two
+largest tiers the gate also times a search that replaces all 1,000 rows on screen. It
+also proves that:
 
 - a high-churn comparison creates no Changes rows before the view is opened and
   materializes at most 250 rows per batch; and
@@ -309,7 +310,8 @@ before regressions approach the larger tiers.
   settled or after 150 ms, then unfinished work continues asynchronously, one
   tick per animation frame. After a slow frame it runs the ticks it missed before
   it paints, except during a drag. The order of the ticks and the final layout stay
-  the same.
+  the same. Above 5,000 nodes there is no warm-up, because one tick is already slow:
+  the graph shows its starting positions first, and then the ticks run.
 - **Large graphs spend less on precision.** Above 1,000 nodes, the simulation
   uses a coarser Barnes-Hut approximation and faster alpha decay. Labels are
   also limited until zoom or hover.
