@@ -229,6 +229,7 @@ def test_the_performance_table_holds_the_budgets_of_the_gate() -> None:
         "500": (gate.MEDIUM_BUILD_BUDGET_S, gate.MEDIUM_SIZE_BUDGET_BYTES),
         "1,000": (gate.BUILD_BUDGET_S, gate.SIZE_BUDGET_BYTES),
         "10,000": (gate.XL_BUILD_BUDGET_S, gate.XL_SIZE_BUDGET_BYTES),
+        "20,000": (gate.MAX_BUILD_BUDGET_S, gate.MAX_SIZE_BUDGET_BYTES),
     }
     table = _flat("docs/PERFORMANCE.md")
     for size, (seconds, size_bytes) in budgets.items():

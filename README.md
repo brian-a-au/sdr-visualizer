@@ -206,7 +206,7 @@ comparisons and trends, and the color packs.
 
 ## Performance budget
 
-Reports of up to 10,000 components and 8,000 reference edges are inside the
+Reports of up to 20,000 components and 8,000 reference edges are inside the
 published limits for build time, file size, first display, and search. CI checks
 these limits. Denser valid reports use an explicit graph opt-in and sit outside
 the published size and latency limits. See
@@ -262,7 +262,7 @@ catalog schema or JSON sidecar contract.
 
 **Performance budgets.** The tier table in [`docs/PERFORMANCE.md`](https://github.com/brian-a-au/sdr-visualizer/blob/main/docs/PERFORMANCE.md) is a guarantee, not a goal: loosening a budget is a breaking change; tightening one is minor.
 
-Warnings (snapshot generator newer than the tested version; reports with more than 10,000 components) are informational and never make a valid snapshot fail.
+Warnings (snapshot generator newer than the tested version; reports with more than 20,000 components) are informational and never make a valid snapshot fail.
 
 ## Documentation
 

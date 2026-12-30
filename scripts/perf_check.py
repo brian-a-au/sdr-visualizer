@@ -63,8 +63,8 @@ TOP_COMPARE_SIZE_BUDGET_BYTES = XL_SIZE_BUDGET_BYTES + 500_000
 
 # The largest published tier: 20,000 components, with the speed targets of the
 # 10,000 tier and twice its size target. The synthetic records are light, with
-# about 10 JSON values each; real ones have about 35, so this gate does not show
-# how close a real snapshot of this size is to MAX_SNAPSHOT_NODES.
+# about 10 JSON values each. The exporter samples in tests/contracts have 37 to 45, so
+# this gate does not show how close a snapshot of this size is to MAX_SNAPSHOT_NODES.
 MAX_SCALE = 50 / 3
 MAX_DENSE_EDGES = 5_700
 MAX_AA_SCALE = 200 / 9

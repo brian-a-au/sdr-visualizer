@@ -432,7 +432,8 @@ from exporter time and the local
 limit for its size, plus the existing comparison/trend allowance. The limits are
 2,000,000 bytes up to 500 components, 4,000,000 up to 1,000, and 8,000,000 up
 to 2,000. Above 2,000 components or 8,000 reference edges, the limit is
-16,000,000 bytes. The comparison/trend allowance adds 500,000 bytes. The 100-component
+16,000,000 bytes. The comparison/trend allowance adds 500,000 bytes to the limits up
+to 2,000 components, not to the limit of 16,000,000. The 100-component
 tier uses the same 2,000,000-byte limit as the 500-component tier, which is
 larger than the 500,000-byte budget for a report without usage. The usage cap
 has room for a result for each of the 2,000 components that a run may request.

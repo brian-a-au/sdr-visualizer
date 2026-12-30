@@ -529,8 +529,8 @@ def test_readme_performance_section_names_the_published_limits():
     text = (REPO / "README.md").read_text(encoding="utf-8")
     section = " ".join(text.split("## Performance budget", 1)[1].split("\n## ", 1)[0].split())
     performance = " ".join((REPO / "docs/PERFORMANCE.md").read_text(encoding="utf-8").split())
-    assert "up to 10,000 components and 8,000 reference edges" in section
-    assert "through 10,000 components and 8,000 reference edges" in performance
+    assert "up to 20,000 components and 8,000 reference edges" in section
+    assert "through 20,000 components and 8,000 reference edges" in performance
     assert "docs/PERFORMANCE.md" in section
 
 
