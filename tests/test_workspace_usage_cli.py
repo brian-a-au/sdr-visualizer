@@ -880,8 +880,11 @@ def test_a_replay_that_cuts_names_again_warns(tmp_path, many_projects, monkeypat
     saved = tmp_path / "report.workspace-usage.json"
     usage = json.loads(saved.read_text())
     usage["collection"]["limitations"].append(NAMES_LIMITATION)
-    for record in usage["results"]:
-        record["projects"] = [{"id": "p1", "name": "n" * 79 + "…"}]
+    short = "n" * 39 + "…"
+    for index, record in enumerate(usage["results"]):
+        # The first project already has the name that the others get.
+        project = {"id": "p1", "name": "n" * 79 + "…"} if index else {"id": "p0", "name": short}
+        record["projects"] = [project]
         record["limitations"] = record["limitations"][:1]
     saved.write_text(json.dumps(usage))
     limits = {}
@@ -903,7 +906,7 @@ def test_a_replay_that_cuts_names_again_warns(tmp_path, many_projects, monkeypat
     assert main(replay) == 0
     assert capsys.readouterr().err.count(NAMES_LIMITATION) == 1
     shown = extract_payload((tmp_path / "replay.html").read_text())["workspace_usage"]["evidence"]
-    assert {len(p["name"]) for r in shown["results"] for p in r["projects"]} == {40}
+    assert {p["name"] for r in shown["results"] for p in r["projects"]} == {short}
 
 
 @pytest.mark.parametrize("refusals", [2, 3])

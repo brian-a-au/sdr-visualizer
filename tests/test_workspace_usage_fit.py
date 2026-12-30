@@ -244,6 +244,26 @@ def test_supplied_text_that_looks_like_a_shortening_stays(text):
     assert fitted["results"][0]["limitations"] == [text, fit._limitation(shown, 20)]
 
 
+def measure(impl, candidate):
+    data = usage_data(impl, candidate)
+    return data, {
+        "file": fit._size(candidate),
+        "data": fit._size(data),
+        "html": usage_size(data, "html"),
+        "json": usage_size(data, "json"),
+    }
+
+
+def calculate(impl, value):
+    """The calculated sizes, and the report data that they start from."""
+    data, first = measure(
+        impl,
+        {**value, "results": [{**r, "projects": r["projects"][:1]} for r in value["results"]]},
+    )
+    rows = {row["result_index"]: row for row in data["display"]}
+    return data, fit._sizes(value, rows, first)
+
+
 @pytest.mark.parametrize("complete", [False, True])
 def test_the_size_of_each_length_is_exact(complete):
     """The longest length that fits is found without trying the others."""
@@ -262,24 +282,21 @@ def test_the_size_of_each_length_is_exact(complete):
     if complete:
         value["collection"]["status"] = "complete"
 
-    def measure(candidate):
-        data = usage_data(impl, candidate)
-        return data, {
-            "file": fit._size(candidate),
-            "data": fit._size(data),
-            "html": usage_size(data, "html"),
-            "json": usage_size(data, "json"),
-        }
-
-    data, first = measure(
-        {**value, "results": [{**r, "projects": r["projects"][:1]} for r in value["results"]]}
-    )
+    data, sizes = calculate(impl, value)
     assert ("references_found" in {row["state"] for row in data["display"]}) is complete
-    rows = {row["result_index"]: row for row in data["display"]}
-    sizes = fit._sizes(value, rows, first)
     assert set(sizes) == set(range(1, 131))
     for length in (*range(1, 13), 99, 100, 101, 102, 129, 130):
-        assert sizes[length] == measure(fit._shorten(value, length))[1], length
+        assert sizes[length] == measure(impl, fit._shorten(value, length))[1], length
+
+
+def test_the_size_is_exact_around_a_thousand_projects():
+    """The note writes 1,000 and the row writes 1000."""
+    impl, value = large_catalog(3, ["Some projects were unavailable"])
+    for record, count in zip(value["results"], (1_000, 1_002, 1_002), strict=True):
+        record["projects"] = projects(count, "P")
+    _, sizes = calculate(impl, value)
+    for length in (999, 1_000, 1_001, 1_002):
+        assert sizes[length] == measure(impl, fit._shorten(value, length))[1], length
 
 
 @pytest.mark.parametrize(("listed", "found"), [(6, 2), (60, None)])

@@ -442,8 +442,13 @@ def _render_with_usage(
         return fitted, html, json_text
 
 
-def _project_names(usage: dict[str, Any]) -> set[str | None]:
-    return {project["name"] for record in usage["results"] for project in record["projects"]}
+def _project_names(usage: dict[str, Any]) -> set[tuple[str, str | None]]:
+    # With the ID, because a cut name can be the same as the name of another project.
+    return {
+        (project["id"], project["name"])
+        for record in usage["results"]
+        for project in record["projects"]
+    }
 
 
 def _evidence_text(usage: object) -> str:

@@ -253,7 +253,8 @@ def _sizes(evidence, rows, first):
 
 def _fit_lists(evidence, limits, measure):
     """Shorten the lists to the longest length that fits. ``None`` when there is none."""
-    # If this is over the limit of the usage data, then every other version is too.
+    # If this is over the limit of the usage data, then every other version is too. Only
+    # supplied evidence that repeats the note of a shortened list could get smaller.
     start = measure(
         {**evidence, "results": [{**r, "projects": r["projects"][:1]} for r in evidence["results"]]}
     )
