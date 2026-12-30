@@ -2,7 +2,7 @@
 
 Compares two normalized Implementations and returns the payload-shaped
 `changes` section that lands under `payload["changes"]`. Works only on the
-normalized model, so it is platform agnostic and touches no vendored file.
+normalized model and touches no vendored file. One rule is for CJA only.
 
 Rules (see .superpowers/specs/2026-07-11-0.4.0-comparative-view.md):
   - identity is the component id: added / removed / modified by id
@@ -15,6 +15,10 @@ Rules (see .superpowers/specs/2026-07-11-0.4.0-comparative-view.md):
   - list fields diff as set membership: {field, added, removed}
   - volatile / derived fields are never compared: modified_at, created_at,
     in/out degree, platform_specific, complexity_score, raw definitions
+  - cja_auto_sdr writes the formula text from the definition, and its versions
+    word it differently. So the text of a CJA metric is not compared when both
+    snapshots have the same definition. AA text is made here, and it also has
+    the outer filters, which the formula of the AA model leaves out
   - duplicate ids within one snapshot are last-writer-wins, matching the
     payload builder's rule
   - output lists sort by (type, id) so reports are deterministic
@@ -22,6 +26,7 @@ Rules (see .superpowers/specs/2026-07-11-0.4.0-comparative-view.md):
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from typing import TypedDict
 
@@ -81,6 +86,7 @@ def diff_implementations(old: Implementation, new: Implementation) -> Changes:
     added: list[Entry] = []
     removed: list[Entry] = []
     modified: list[ModifiedEntry] = []
+    exported_text = old.platform == new.platform == "cja"
 
     for cid, entry in new_index.items():
         if cid not in old_index:
@@ -104,6 +110,12 @@ def diff_implementations(old: Implementation, new: Implementation) -> Changes:
                 added.append(_summary(cid, new_type, new_entity))
                 continue
             fields = _diff_fields(old_entity, new_entity, _KIND_BY_TYPE[new_type])
+            if exported_text:
+                fields = [
+                    field
+                    for field in fields
+                    if field["field"] != "formula_text" or not _same_formula(old_entity, new_entity)
+                ]
             # A rename changes both entries of a derived field. Report it once.
             if fields and fields not in reported:
                 reported.append(fields)
@@ -151,6 +163,21 @@ def _primary(entry: dict[str, tuple[str, Entity]]) -> tuple[str, Entity]:
 
 def _summary(cid: str, ctype: str, entity: Entity) -> Entry:
     return {"id": cid, "type": ctype, "name": entity.name}
+
+
+def _same_formula(old: Entity, new: Entity) -> bool:
+    """Whether both entries have a formula, and it is the same one."""
+    if not isinstance(old, CalculatedMetric) or not isinstance(new, CalculatedMetric):
+        return False
+    if not old.formula or old.formula != new.formula:
+        return False
+    # Python takes 1 and true for the same value, and JSON does not. The text is only
+    # compared, so an infinite number in it does no harm.
+    before, after = (
+        json.dumps(formula, sort_keys=True, allow_nan=True)
+        for formula in (old.formula, new.formula)
+    )
+    return before == after
 
 
 def _diff_fields(old: Entity, new: Entity, kind: str) -> list[dict[str, object]]:

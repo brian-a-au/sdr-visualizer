@@ -8,6 +8,9 @@ below is made up; the keys, the value types and the list of functions are theirs
 
 Run it with the Python of each exporter when `TESTED_THROUGH_GENERATOR_VERSION`
 changes. `tests/test_export_contract.py` fails until both have the same version.
+The export of the version before stays as `<platform>_previous.json`, because a test
+compares the two. After a change of the input below, run the script with the previous
+exporter first and with the newest one after it, so that both files have the same input.
 
     uv run --project ../cja_auto_sdr python scripts/refresh_export_contract.py cja
     uv run --project ../aa_auto_sdr python scripts/refresh_export_contract.py aa
@@ -81,6 +84,12 @@ def _formula(func: str) -> Node:
 _NESTED = {
     "nested": {"func": "metric", "name": "cm_add"},
     "nested_prefixed": {"func": "metric", "name": "metrics/cm_add"},
+}
+# A number can stand in a formula without a node of its own. Versions of cja_auto_sdr
+# word these formulas differently.
+_NUMBERS = {
+    "plain_number": {"func": "multiply", "col1": _metric("orders"), "col2": 100},
+    "percentile_95": {"func": "percentile", "col": _metric("orders"), "n": 95},
 }
 
 
@@ -200,7 +209,7 @@ def cja_contracts() -> dict[str, Node]:
         for func in calc.CALC_METRIC_FUNCTION_DISPLAY_NAMES
     ] + [
         _inventory_row(f"cm_{name}", {"func": "calc-metric", "version": [1, 0, 0], "formula": node})
-        for name, node in _NESTED.items()
+        for name, node in (_NESTED | _NUMBERS).items()
     ]
     cja = SimpleNamespace(
         getSegments=lambda **_: segment_rows,
@@ -345,15 +354,29 @@ def aa_contracts() -> dict[str, Node]:
     return {"aa_export": enrich_payload(document, document.to_dict())}
 
 
+def _version(contract: Node) -> str:
+    return str(contract.get("tool_version") or contract["metadata"]["Tool Version"])
+
+
+def _write(name: str, contract: Node) -> None:
+    target = CONTRACTS / f"{name}.json"
+    platform, _, variant = name.partition("_")
+    if variant == "export" and target.is_file():
+        before = target.read_text(encoding="utf-8")
+        if _version(json.loads(before)) != _version(contract):
+            (CONTRACTS / f"{platform}_previous.json").write_text(before, encoding="utf-8")
+            print(f"kept the export of the version before as {platform}_previous.json")
+    text = json.dumps(contract, indent=1, ensure_ascii=False, allow_nan=False, default=str)
+    target.write_text(text + "\n", encoding="utf-8")
+    print(f"wrote {target.name}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("platform", choices=("cja", "aa"))
     platform = parser.parse_args().platform
     for name, contract in (cja_contracts() if platform == "cja" else aa_contracts()).items():
-        target = CONTRACTS / f"{name}.json"
-        text = json.dumps(contract, indent=1, ensure_ascii=False, allow_nan=False, default=str)
-        target.write_text(text + "\n", encoding="utf-8")
-        print(f"wrote {target.name}")
+        _write(name, contract)
     return 0
 
 

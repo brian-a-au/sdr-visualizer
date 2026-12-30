@@ -141,6 +141,51 @@ def test_segment_and_calc_scalar_fields_compared():
     ]
 
 
+def _formula(factor):
+    orders = {"func": "metric", "name": "metrics/orders"}
+    return {
+        "func": "calc-metric",
+        "formula": {"func": "multiply", "col1": orders, "col2": factor},
+    }
+
+
+def _formula_text_change(old_formula, new_formula, platform="cja"):
+    """Return the changed fields when the formula text differs too."""
+    old = _calc("cm/c1", formula=old_formula, formula_text="Multiplication of metrics")
+    new = _calc("cm/c1", formula=new_formula, formula_text="orders x 100")
+    changes = diff_implementations(
+        _impl(calcs=[old], platform=platform), _impl(calcs=[new], platform=platform)
+    )
+    return [field["field"] for entry in changes["modified"] for field in entry["fields"]]
+
+
+def test_new_wording_of_the_same_cja_formula_is_no_change():
+    """cja_auto_sdr 3.19.1 words some formulas differently from 3.18.0."""
+    reordered = dict(reversed(_formula(100).items()))
+    assert _formula_text_change(_formula(100), reordered) == []
+    assert _formula_text_change(_formula(float("inf")), _formula(float("inf"))) == []
+
+
+@pytest.mark.parametrize(
+    ("old_formula", "new_formula"),
+    [
+        (_formula(100), _formula(1000)),
+        (_formula(1), _formula(True)),
+        (_formula(100), {}),
+        ({}, _formula(100)),
+        ({}, {}),
+    ],
+    ids=["edited", "other JSON type", "definition lost", "definition gained", "no definitions"],
+)
+def test_formula_text_is_compared_without_the_same_definition(old_formula, new_formula):
+    assert _formula_text_change(old_formula, new_formula) == ["formula_text"]
+
+
+def test_aa_formula_text_is_always_compared():
+    """The AA model keeps the outer filters only in the text, not in the formula."""
+    assert _formula_text_change(_formula(100), _formula(100), platform="aa") == ["formula_text"]
+
+
 def test_volatile_fields_are_ignored():
     old = _impl(
         metrics=[

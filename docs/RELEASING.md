@@ -400,7 +400,8 @@ and nothing else about the corpus is public.
 Advance `TESTED_THROUGH_GENERATOR_VERSION` only to generator versions actually
 exercised by this run. Then write the export contracts again with that exporter, as
 `scripts/refresh_export_contract.py` describes, and read what changed in
-`tests/contracts/`. If the corpus contradicts a structure or performance
+`tests/contracts/`. The script keeps the export of the version before, and a test
+fails when the new version alone gives a change in the report. If the corpus contradicts a structure or performance
 limit, the candidate is not ready; fix or recalibrate the limit with tests and
 rerun the complete gate.
 

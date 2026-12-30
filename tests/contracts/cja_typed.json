@@ -233,12 +233,12 @@
   "summary": {
    "data_view_id": "dv_contract",
    "data_view_name": "Contract view",
-   "total_calculated_metrics": 57,
+   "total_calculated_metrics": 59,
    "governance": {
     "approved_count": 0,
-    "unapproved_count": 57,
+    "unapproved_count": 59,
     "shared_count": 0,
-    "tagged_count": 57
+    "tagged_count": 59
    },
    "complexity": {
     "average": 7.9,
@@ -247,15 +247,16 @@
     "elevated_complexity_count": 0
    },
    "function_usage": {
-    "Metric Reference": 54,
+    "Metric Reference": 56,
+    "Multiplication": 2,
     "Addition": 2,
     "Segment Filter": 2,
     "Greater Than": 2,
     "Greater Than or Equal": 2,
     "Less Than or Equal": 2,
+    "Percentile": 2,
     "Attr": 2,
     "Division": 1,
-    "Multiplication": 1,
     "Subtraction": 1,
     "Negation": 1,
     "Absolute Value": 1,
@@ -285,7 +286,6 @@
     "Not Equals": 1,
     "Less Than": 1,
     "Median": 1,
-    "Percentile": 1,
     "Variance": 1,
     "Standard Deviation": 1,
     "Correlation": 1,
@@ -357,7 +357,9 @@
     "tag-cm_approximate-count-distinct": 1,
     "tag-cm_visualization-group": 1,
     "tag-cm_nested": 1,
-    "tag-cm_nested_prefixed": 1
+    "tag-cm_nested_prefixed": 1,
+    "tag-cm_plain_number": 1,
+    "tag-cm_percentile_95": 1
    }
   },
   "metrics": [
@@ -1627,6 +1629,46 @@
     "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"exp\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
    },
    {
+    "metric_id": "cm_plain_number",
+    "metric_name": "Name of cm_plain_number",
+    "description": "About cm_plain_number",
+    "owner": "Owner of cm_plain_number",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_plain_number"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.5,
+    "functions_used": [
+     "Metric Reference",
+     "Multiplication"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "multiply"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 1,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "Multiplication of metrics",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"multiply\",\"col1\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"col2\":100}}"
+   },
+   {
     "metric_id": "cm_calc-metric",
     "metric_name": "Name of cm_calc-metric",
     "description": "About cm_calc-metric",
@@ -2425,6 +2467,46 @@
     "metric_type": "decimal",
     "precision": 2,
     "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"visualization-group\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"}}}"
+   },
+   {
+    "metric_id": "cm_percentile_95",
+    "metric_name": "Name of cm_percentile_95",
+    "description": "About cm_percentile_95",
+    "owner": "Owner of cm_percentile_95",
+    "owner_id": "9",
+    "approved": false,
+    "favorite": false,
+    "tags": [
+     "tag-cm_percentile_95"
+    ],
+    "created": "2026-11-03T04:05:06Z",
+    "modified": "2026-11-07T08:09:10Z",
+    "shares": [],
+    "shared_to_count": 0,
+    "data_view_id": "",
+    "site_title": "",
+    "complexity_score": 7.0,
+    "functions_used": [
+     "Metric Reference",
+     "Percentile"
+    ],
+    "functions_used_internal": [
+     "metric",
+     "percentile"
+    ],
+    "nesting_depth": 1,
+    "operator_count": 0,
+    "metric_references": [
+     "orders"
+    ],
+    "segment_references": [],
+    "dimension_references": [],
+    "conditional_count": 0,
+    "formula_summary": "Percentile(orders)",
+    "polarity": "negative",
+    "metric_type": "decimal",
+    "precision": 2,
+    "definition_json": "{\"func\":\"calc-metric\",\"version\":[1,0,0],\"formula\":{\"func\":\"percentile\",\"col\":{\"func\":\"metric\",\"name\":\"metrics/orders\"},\"n\":95}}"
    },
    {
     "metric_id": "cm_distinct-count",
@@ -3893,7 +3975,7 @@
    {
     "family": "calculated_metrics",
     "state": "collected",
-    "count": 57,
+    "count": 59,
     "detail": "Collected"
    },
    {

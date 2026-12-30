@@ -16,7 +16,7 @@ They run in this order, from the fastest to the slowest.
 | Types | `uv run mypy`, `[tool.mypy]` in `pyproject.toml` | A value from a snapshot that is used before a check of its type. JSON is `object` in the code, and `Any` is not allowed in the modules that read or shape snapshots. |
 | Lint | `uv run ruff check`, `[tool.ruff.lint]` in `pyproject.toml` | Functions with one safe owner in this project, e.g., `print`, `subprocess.run`, `signal.signal`. Text files without an encoding. A shell. |
 | Pattern rules | `uv run ast-grep scan src`, `lint/rules/` | Patterns that ruff and mypy cannot express, in Python, JavaScript and CSS. Each rule names its bug and has examples in `lint/tests/`. |
-| Export contract | `tests/test_export_contract.py` | A value that the exporters write and the report drops. The snapshots in `tests/contracts/` come from the code of the exporters. |
+| Export contract | `tests/test_export_contract.py` | A value that the exporters write and the report drops. A new exporter version that gives changes in a comparison although nobody edited anything. The snapshots in `tests/contracts/` come from the code of the exporters. |
 | Damaged exports | `tests/test_damaged_exports.py` | A crash, broken JSON or Python text such as `None`, for each kind of wrong value at every place of an export. |
 | Option matrix | `tests/test_option_matrix.py` | An option that crashes, is ignored, writes over an input or breaks the published schema. The options come from the parsers. |
 | Snapshot folders | `tests/test_snapshot_folders.py` | A damaged file or an unusual filename that changes which snapshot is read. |

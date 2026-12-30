@@ -150,6 +150,7 @@ NOT_IN_REPORT = {
 _CAPTURE = "says which snapshot this is"
 _VOLATILE = "a time or a score that changes with every edit"
 _DEFINITION = "a definition is compared by its references, its summary and its settings"
+_WORDING = "a CJA formula text is compared only when the definition is not the same"
 NOT_IN_CHANGES = {
     "cja": {
         "metadata": _CAPTURE,
@@ -162,6 +163,7 @@ NOT_IN_CHANGES = {
             for name in ("created", "modified")
         },
         "calculated_metrics.metrics[].complexity_score": _VOLATILE,
+        "calculated_metrics.metrics[].formula_summary": _WORDING,
         "calculated_metrics.metrics[].definition_json": _DEFINITION,
         "segments.segments[].definition_json": _DEFINITION,
         "derived_fields.fields[].component_references": _DEFINITION,
@@ -177,6 +179,7 @@ NOT_IN_CHANGES = {
 NOT_COMPARED = {
     **dict.fromkeys(("created_at", "modified_at", "complexity_score"), _VOLATILE),
     **dict.fromkeys(("definition", "formula"), _DEFINITION),
+    "formula_text": _WORDING,
     "component_type": "the list that holds the component gives its type",
     "platform_specific": "the values that have no field of their own",
 }
@@ -484,6 +487,17 @@ def test_every_change_of_a_shown_value_is_in_changes(platform: str) -> None:
     listed = NOT_IN_REPORT[platform] | NOT_IN_CHANGES[platform]
     missed = [path for path in _unused(platform, changes) if not _is_listed(path, listed)]
     assert missed == [], "Changes and Trend do not report an edit of these values"
+
+
+@pytest.mark.parametrize("platform", PLATFORMS)
+def test_a_new_exporter_version_alone_is_not_a_change(platform: str) -> None:
+    """Both files have the same made-up components, so nobody changed anything."""
+    adapter = ADAPTERS[platform]
+    old, new = (adapter.adapt(_load(platform, variant)) for variant in ("previous", "export"))
+    assert old.adapter_version != new.adapter_version
+    changes = diff_implementations(old, new)
+    # A new version can know more functions, and each one is a row of the contract.
+    assert (changes["removed"], changes["modified"]) == ([], [])
 
 
 @pytest.mark.parametrize("platform", PLATFORMS)
