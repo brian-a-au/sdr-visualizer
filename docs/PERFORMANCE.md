@@ -38,9 +38,9 @@ bytes, applied once. At the 20,000-component tier, a comparison that adds more t
 that to a report already close to 16 MB is valid, but its file can be larger than the
 target.
 
-The build time of a trend grows with the number of snapshots. The gate checks the
-build target with three snapshots of 20,000 components and with six of 10,000. A
-trend of 60 large snapshots takes longer.
+The build time of a trend grows with the number of snapshots. At the
+20,000-component tier, the build target holds for a trend of three snapshots. A
+longer trend of that size is valid, but it can take more time.
 
 The size of a trend also depends on how much changes between the snapshots,
 because the report lists the ID of every added, removed and modified component.
@@ -55,9 +55,9 @@ instead of 500,000, the same as the 500-component tier. The normalized usage may
 be up to 3,145,728 bytes, which leaves room for a result for each of 2,000
 requested components. At the two small tiers, a report reaches its HTML limit
 before that cap.
-A report with usage and more than 2,000 components has a limit of 16,000,000 bytes,
-with that size still accepted. The comparison/trend allowance does not raise this
-limit. The other limits are the same with or without usage. The build time and
+A report with usage and more than 2,000 components or 8,000 edges has a limit of
+16,000,000 bytes, that size included. The comparison/trend allowance does not raise
+this limit. The other limits are the same with or without usage. The build time and
 browser targets in the table do not change.
 
 The HTML writes each `<` as the six-byte escape `\u003c`, and the cap on the
@@ -114,7 +114,9 @@ accept/reject limits.
 
 The node limit counts every value in the JSON. The exporter samples in
 `tests/contracts/` have 37 to 45 values for each component, so a snapshot with such
-components reaches the limit of 1,000,000 at about 22,000 to 27,000 components. The
+components reaches the limit of 1,000,000 at about 22,000 to 27,000 components. A snapshot with
+many long segments or formulas has more values for each component and reaches it
+sooner. The
 synthetic snapshots of the performance gates have about 10 values for each one.
 
 ## What happens when a view reaches its display limit
@@ -124,8 +126,9 @@ HTML must fit the smallest containing tier (decimal UTF-8 byte limits: 2,000,000
 2,000,000; 4,000,000; 8,000,000), plus the existing 500,000-byte comparison/trend
 allowance once. These limits hold up to 100, 500, 1,000 and 2,000 components, and
 the allowance applies only to them. The
-100-component limit differs from the table above, as described there. Above 2,000
-components or 8,000 edges, supplemented HTML is capped at 16,000,000 bytes. The
+100-component limit differs from the table above, as described there. These four
+limits are strict. Above 2,000 components or 8,000 edges, supplemented HTML may have
+up to 16,000,000 bytes, that size included. The
 speed targets hold up to 20,000 components and 8,000 edges, with or without usage.
 Full JSON output with usage is capped at 16,000,000 bytes, and its normalized
 usage branch at 3,145,728 bytes. The HTML size is counted as described under

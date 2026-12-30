@@ -214,10 +214,12 @@ Workspace project lists render lazily in pages of 50, retaining all accepted
 projects in the payload. Usage-specific file, project, subprocess, and output
 caps are documented in [WORKSPACE_USAGE.md](WORKSPACE_USAGE.md#bounds-persistence-and-privacy).
 These new rejection limits apply only when usage is enabled. They do not loosen
-the existing report budgets or change no-usage acceptance. One usage limit is
-larger than the matching report budget. At the 100-component tier, HTML with
-usage may be up to 2,000,000 bytes, while the budget for a report without usage
-stays at 500,000 bytes. [PERFORMANCE.md](PERFORMANCE.md#published-performance-budgets)
+the existing report budgets or change no-usage acceptance. The usage limit differs
+from the matching report budget in two places. At the 100-component tier, HTML with
+usage must be smaller than 2,000,000 bytes, while the budget for a report without
+usage stays at 500,000 bytes. Above 2,000 components or 8,000 edges, HTML with usage
+may have up to 16,000,000 bytes, and a comparison or a trend does not raise that.
+[PERFORMANCE.md](PERFORMANCE.md#published-performance-budgets)
 gives the reason. The HTML size check for a report with usage counts each `<`
 in the usage data as one byte, as the usage cap does, although the file holds
 it as a six-byte escape. The written file can therefore be up to 15,728,640

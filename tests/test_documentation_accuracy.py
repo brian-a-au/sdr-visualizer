@@ -242,8 +242,10 @@ def test_the_performance_table_holds_the_budgets_of_the_gate() -> None:
     assert spec and spec.loader
     browser = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(browser)
+    assert browser.LARGEST_CASES
+    seconds, size = gate.MAX_BUILD_BUDGET_S, gate.MAX_SIZE_BUDGET_BYTES // 10**6
     for case in browser.LARGEST_CASES:
-        row = f"| {case.expected_components:,} components | < 12 s | < 16 MB |"
+        row = f"| {case.expected_components:,} components | < {seconds:g} s | < {size} MB |"
         assert (
             f"{row} < {case.render_budget_ms / 1000:g} s | < {case.filter_budget_ms:g} ms |"
             in table

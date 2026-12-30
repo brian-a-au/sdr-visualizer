@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
+from sdr_visualizer.adapters.aa import adapt
 from sdr_visualizer.core import structure_limits
 from sdr_visualizer.core.exceptions import InvalidSnapshotError
 from sdr_visualizer.core.structure_limits import (
@@ -18,6 +22,9 @@ from sdr_visualizer.core.structure_limits import (
     validate_structure,
 )
 from sdr_visualizer.core.workspace_usage import snapshot_digest
+from sdr_visualizer.render.renderer import build_payload_with_options, render_payload
+
+CONTRACTS = Path(__file__).parent / "contracts"
 
 
 def _nested(depth: int):
@@ -41,11 +48,30 @@ def test_snapshot_node_boundary_accepts_1000000_and_rejects_next():
         validate_snapshot_structure([0] * MAX_SNAPSHOT_NODES, label="test snapshot")
 
 
-def test_the_largest_tier_fits_the_node_limit_with_the_densest_exporter_records():
-    # The densest exporter sample, aa_export.json, has 45 values per component on average.
-    # The synthetic fixtures have about 10, so they do not show this limit.
-    record = {f"field_{index}": 0 for index in range(44)}
-    validate_snapshot_structure([record] * 20_000, label="test snapshot")
+def test_the_largest_tier_accepts_and_renders_components_as_the_exporter_writes_them():
+    # The synthetic fixtures have about 10 values per component, so they do not show this
+    # limit. Copies of the exporter sample, mostly segments and formulas, have about 45.
+    sample = json.loads((CONTRACTS / "aa_export.json").read_text(encoding="utf-8"))
+    families = ("dimensions", "metrics", "segments", "calculated_metrics")
+    copies = 20_000 // sum(len(sample[family]) for family in families)
+
+    def repeat(records):
+        ids = [json.dumps(record["id"]) for record in records]
+        texts = [json.dumps(record) for record in records]
+        return [
+            json.loads(text.replace(old, f'{old[:-1]}_{copy}"'))
+            for copy in range(copies)
+            for old, text in zip(ids, texts, strict=True)
+        ]
+
+    snapshot = {**sample, **{family: repeat(sample[family]) for family in families}}
+    snapshot["references"] = {
+        key: repeat(value) if key in families else value
+        for key, value in sample["references"].items()
+    }
+    payload = build_payload_with_options(adapt(snapshot))
+    assert payload["meta"]["component_count"] == 20_000
+    assert len(render_payload(payload).encode("utf-8")) < 16_000_000
 
 
 def test_other_structures_keep_the_250000_node_boundary():

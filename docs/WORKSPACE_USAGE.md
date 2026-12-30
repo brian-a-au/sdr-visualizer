@@ -431,8 +431,8 @@ from exporter time and the local
 [build/render budgets](PERFORMANCE.md). With usage enabled, HTML must fit the
 limit for its size, plus the comparison/trend allowance where it applies. The limits are
 2,000,000 bytes up to 500 components, 4,000,000 up to 1,000, and 8,000,000 up
-to 2,000. Above 2,000 components or 8,000 reference edges, the limit is
-16,000,000 bytes. The comparison/trend allowance adds 500,000 bytes to the limits up
+to 2,000. A report must be smaller than these limits. Above 2,000 components or 8,000
+reference edges, it may have up to 16,000,000 bytes, that size included. The comparison/trend allowance adds 500,000 bytes to the limits up
 to 2,000 components, not to the limit of 16,000,000. The 100-component
 tier uses the same 2,000,000-byte limit as the 500-component tier, which is
 larger than the 500,000-byte budget for a report without usage. The usage cap
